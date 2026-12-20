@@ -7,9 +7,10 @@ export default {
       return new Response(
         JSON.stringify({
           success: false,
-          message: "Esta función todavía está en desarrollo."
+          message: "La API de DRIVE AI todavía está en desarrollo."
         }),
         {
+          status: 200,
           headers: {
             "Content-Type": "application/json",
             "Access-Control-Allow-Origin": "*"
@@ -18,6 +19,20 @@ export default {
       );
     }
 
-    return env.ASSETS.fetch(request);
+    try {
+      const response = await env.ASSETS.fetch(
+        new Request(
+          new URL("/index.html", request.url),
+          request
+        )
+      );
+
+      return response;
+    } catch (error) {
+      return new Response(
+        "Error al cargar DRIVE AI: " + error.message,
+        { status: 500 }
+      );
+    }
   }
 };
