@@ -232,5 +232,67 @@ map.addLayer({
 }
 });
 </script>
+
+<!-- DRIVE AI - ASISTENTE DE VOZ -->
+<div id="voicePanel" style="
+position:fixed;
+bottom:20px;
+right:20px;
+z-index:9999;
+background:#101b2d;
+color:white;
+padding:15px;
+border-radius:15px;
+box-shadow:0 4px 20px #0008;
+font-family:Arial;
+width:240px;
+">
+  <h3 style="margin:0 0 12px">🔊 DRIVE AI VOICE</h3>
+
+  <button onclick="driveSpeak('Bienvenido a DRIVE AI. Preparado para navegar.')">
+    🔊 Probar voz
+  </button>
+
+  <button onclick="driveVoiceOn()">
+    Activar voz
+  </button>
+
+  <button onclick="driveVoiceOff()">
+    Silenciar
+  </button>
+
+  <p id="voiceStatus">Voz disponible</p>
+</div>
+
+<script>
+function driveSpeak(message) {
+  if (!window.speechSynthesis || !driveVoiceEnabled) return;
+
+  speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(message);
+  speech.lang = "es-ES";
+  speech.rate = 1;
+  speech.pitch = 1;
+
+  speechSynthesis.speak(speech);
+}
+
+let driveVoiceEnabled = true;
+
+function driveVoiceOn() {
+  driveVoiceEnabled = true;
+  document.getElementById("voiceStatus").textContent = "Voz activada";
+  driveSpeak("Voz de DRIVE AI activada.");
+}
+
+function driveVoiceOff() {
+  driveVoiceEnabled = false;
+  speechSynthesis.cancel();
+  document.getElementById("voiceStatus").textContent = "Voz silenciada";
+}
+</script>
+
+  
 </body>
 </html>
