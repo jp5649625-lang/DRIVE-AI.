@@ -1,0 +1,11 @@
+
+{
+  "name": "drive-ai",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-20",
+  "assets": {
+    "directory": "./",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash"
+  }
+}
