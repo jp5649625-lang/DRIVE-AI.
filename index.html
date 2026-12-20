@@ -3,56 +3,74 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DRIVE AI - Futuristic Navigation</title>
-
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DRIVE AI - Intelligent Navigation</title>
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#07111e;color:white;font-family:Arial,sans-serif}
-header{height:65px;background:#0b1929;border-bottom:1px solid #173650;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
-.logo{font-size:23px;font-weight:bold;color:#36e5ff;letter-spacing:2px}
-.status{font-size:12px;color:#43f5a2}
-main{display:grid;grid-template-columns:310px 1fr;height:calc(100vh - 65px)}
-.sidebar{background:#0b1929;padding:20px;overflow-y:auto;border-right:1px solid #173650}
-h2{font-size:17px;color:#36e5ff;margin-top:5px}
-.section{background:#102238;border:1px solid #1c3d58;border-radius:12px;padding:14px;margin:15px 0}
-label{display:block;font-size:12px;color:#a8c5d9;margin:12px 0 6px}
-select,input{width:100%;padding:12px;background:#071727;color:white;border:1px solid #28506b;border-radius:8px}
-button{width:100%;padding:12px;border:0;border-radius:8px;background:#08bde0;color:#00131d;font-weight:bold;cursor:pointer;margin-top:10px}
-button:hover{background:#55e6ff}
+body{margin:0;background:#06101d;color:white;font-family:Arial,sans-serif}
+header{height:65px;background:#091a2b;border-bottom:1px solid #17415b;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.logo{font-size:23px;font-weight:bold;letter-spacing:3px;color:#32e5ff}
+.online{color:#40eaa0;font-size:12px}
+main{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 65px)}
+.sidebar{padding:16px;background:#0a1a2b;overflow:auto;border-right:1px solid #173c56}
+h3{color:#32e5ff;font-size:14px;letter-spacing:1px;margin:15px 0}
+.panel{background:#10243a;border:1px solid #1d4662;border-radius:12px;padding:13px;margin-bottom:14px}
+label{display:block;color:#a8c5d9;font-size:12px;margin:12px 0 6px}
+select,input{width:100%;padding:11px;border-radius:8px;border:1px solid #28516d;background:#071727;color:white}
+button{width:100%;padding:12px;background:#08bde0;border:0;border-radius:8px;font-weight:bold;margin-top:9px;cursor:pointer;color:#00141e}
+button.secondary{background:#183a53;color:white;border:1px solid #28617e}
+.car{height:100px;display:flex;align-items:center;justify-content:center;font-size:65px;filter:drop-shadow(0 0 12px #22dfff)}
+.info{font-size:12px;color:#9ebbd0;line-height:1.6}
+.alert{padding:10px;background:#0b1d30;border-left:3px solid #24d9ff;border-radius:5px;margin:8px 0;font-size:12px}
 #map{width:100%;height:100%;background:#102238}
-.vehicle{font-size:38px;text-align:center;padding:10px}
-.info{font-size:12px;color:#a8c5d9;line-height:1.6}
-.alert{border-left:3px solid #36e5ff;padding:9px;background:#102238;margin-top:10px;font-size:12px}
-.footer{font-size:11px;color:#7894a9;margin-top:20px;line-height:1.5}
+.map-label{position:absolute;top:78px;right:15px;background:#091a2bde;padding:12px;border:1px solid #23617b;border-radius:8px;font-size:11px;z-index:2}
+#carMarker{font-size:42px;filter:drop-shadow(0 0 8px #00eaff);line-height:1}
+.small{font-size:10px;color:#829eb4;margin-top:15px;line-height:1.5}
 @media(max-width:700px){
 main{display:flex;flex-direction:column;height:auto}
-.sidebar{order:2}
 #map{height:55vh;order:1}
+.sidebar{order:2}
 header{height:58px}
 }
 </style>
 </head>
-
 <body>
-
 <header>
 <div class="logo">DRIVE AI</div>
-<div class="status">● SISTEMA EN LÍNEA</div>
+<div class="online">● NAVIGATION SYSTEM</div>
 </header>
 
 <main>
 <aside class="sidebar">
+<h3>VEHICLE CONFIGURATION</h3>
+<div class="panel">
+<div class="car" id="carPreview">🚘</div>
 
-<h2>CONTROL DE VEHÍCULO</h2>
+<label>Marca del vehículo</label>
+<select id="brand">
+<option value="Chevrolet">Chevrolet</option>
+<option value="Toyota">Toyota</option>
+<option value="BMW">BMW</option>
+<option value="Mercedes-Benz">Mercedes-Benz</option>
+<option value="Ford">Ford</option>
+<option value="Hyundai">Hyundai</option>
+<option value="Kia">Kia</option>
+<option value="Nissan">Nissan</option>
+<option value="Volkswagen">Volkswagen</option>
+<option value="Honda">Honda</option>
+</select>
 
-<div class="section">
-<div class="vehicle" id="vehicleIcon">🚘</div>
+<label>Modelo</label>
+<select id="model">
+<option>Camaro</option>
+<option>Silverado</option>
+<option>Tracker</option>
+<option>Onix</option>
+</select>
 
-<label>Selecciona tu vehículo</label>
-<select id="vehicle">
+<label>Tipo de vehículo</label>
+<select id="type">
 <option value="🚘">Sedán</option>
 <option value="🏎️">Deportivo</option>
 <option value="🚙">SUV</option>
@@ -60,110 +78,159 @@ header{height:58px}
 <option value="🚐">Familiar</option>
 </select>
 
-<label>Color del vehículo</label>
-<select id="vehicleColor">
-<option>Azul eléctrico</option>
-<option>Rojo</option>
-<option>Negro</option>
-<option>Blanco</option>
-<option>Plateado</option>
+<label>Color</label>
+<select id="color">
+<option value="#00dfff">Azul eléctrico</option>
+<option value="#ff3030">Rojo</option>
+<option value="#ffffff">Blanco</option>
+<option value="#222222">Negro</option>
+<option value="#b9c4d0">Plateado</option>
 </select>
 </div>
 
-<h2>NAVEGACIÓN GPS</h2>
-
-<div class="section">
+<h3>GPS NAVIGATION</h3>
+<div class="panel">
 <label>Destino</label>
-<input id="destination" placeholder="Escribe tu destino">
-
-<button onclick="searchDestination()">BUSCAR DESTINO</button>
-<button onclick="locateMe()">MI UBICACIÓN</button>
-<p class="info" id="gpsStatus">Esperando ubicación GPS...</p>
+<input id="destination" placeholder="Escribe una ciudad o lugar">
+<button onclick="searchPlace()">BUSCAR DESTINO</button>
+<button class="secondary" onclick="locateMe()">MI UBICACIÓN GPS</button>
+<p class="info" id="gpsStatus">Esperando ubicación...</p>
 </div>
 
-<h2>ASISTENTE INTELIGENTE</h2>
-
-<div class="section">
-<div class="alert">🌧️ Clima: integración pendiente</div>
-<div class="alert">🚧 Tráfico: integración pendiente</div>
-<div class="alert">👁️ Detección de obstáculos: requiere sensores compatibles</div>
-<div class="alert">😴 Asistente de descanso: integración pendiente</div>
-<div class="alert">🆘 Emergencias: integración pendiente</div>
+<h3>SMART ASSISTANT</h3>
+<div class="panel">
+<div class="alert">🌦️ Información meteorológica: pendiente</div>
+<div class="alert">🚦 Tráfico en tiempo real: pendiente</div>
+<div class="alert">🚧 Alertas de carretera: pendiente</div>
+<div class="alert">🛡️ Asistencia de seguridad: pendiente</div>
 </div>
-
-<div class="footer">
-DRIVE AI · Navegación inteligente futurista.<br>
-Las funciones de seguridad avanzadas todavía no están implementadas. No sustituyen los sistemas de seguridad del vehículo.
-</div>
-
+<p class="small">DRIVE AI · Prototipo de navegación. El vehículo animado es una representación visual, no un control real del automóvil. Las funciones de seguridad requieren integraciones y validación independientes.</p>
 </aside>
 
+<section style="position:relative;min-height:350px">
 <div id="map"></div>
+<div class="map-label">DRIVE AI 3D<br><span style="color:#39e5ff">MAP SYSTEM ACTIVE</span></div>
+</section>
 </main>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-
 <script>
-const map = new maplibregl.Map({
- container:'map',
- style:'https://tiles.openfreemap.org/styles/liberty',
- center:[-75.0152,-9.19],
- zoom:5
+const map=new maplibregl.Map({
+container:'map',
+style:'https://tiles.openfreemap.org/styles/liberty',
+center:[-75.0152,-9.19],
+zoom:5,
+pitch:45,
+bearing:-10,
+antialias:true
 });
 
 map.addControl(new maplibregl.NavigationControl(),'top-right');
 
-let marker=null;
+let carMarker=null;
+let currentColor='#00dfff';
 
-document.getElementById('vehicle').addEventListener('change',function(){
- document.getElementById('vehicleIcon').textContent=this.value;
+function updateCar(){
+const type=document.getElementById('type').value;
+const color=document.getElementById('color').value;
+currentColor=color;
+document.getElementById('carPreview').textContent=type;
+document.getElementById('carPreview').style.filter='drop-shadow(0 0 12px '+color+')';
+if(carMarker){
+carMarker.getElement().style.filter='drop-shadow(0 0 12px '+color+')';
+}
+}
+
+['brand','model','type','color'].forEach(id=>{
+document.getElementById(id).addEventListener('change',updateCar);
 });
 
+document.getElementById('brand').addEventListener('change',function(){
+const models={
+'Chevrolet':['Camaro','Silverado','Tracker','Onix','Equinox'],
+'Toyota':['Corolla','Hilux','RAV4','Yaris','Fortuner'],
+'BMW':['Serie 3','Serie 5','X3','X5','M4'],
+'Mercedes-Benz':['Clase A','Clase C','Clase E','GLC','GLE'],
+'Ford':['Mustang','Ranger','Everest','Territory','Explorer'],
+'Hyundai':['Accent','Tucson','Santa Fe','Creta','Elantra'],
+'Kia':['Rio','Sportage','Sorento','Seltos','K3'],
+'Nissan':['Versa','Sentra','Frontier','X-Trail','Kicks'],
+'Volkswagen':['Polo','Jetta','Tiguan','Amarok','T-Cross'],
+'Honda':['Civic','Accord','CR-V','HR-V','City']
+};
+const model=document.getElementById('model');
+model.innerHTML='';
+models[this.value].forEach(name=>{
+const option=document.createElement('option');
+option.textContent=name;
+model.appendChild(option);
+});
+});
+
+function placeCar(lng,lat){
+const el=document.createElement('div');
+el.id='carMarker';
+el.textContent=document.getElementById('type').value;
+el.style.filter='drop-shadow(0 0 12px '+currentColor+')';
+if(carMarker)carMarker.remove();
+carMarker=new maplibregl.Marker({element:el,anchor:'center'})
+.setLngLat([lng,lat]).addTo(map);
+}
+
 function locateMe(){
- const status=document.getElementById('gpsStatus');
-
- if(!navigator.geolocation){
-  status.textContent='Tu navegador no permite ubicación GPS.';
-  return;
- }
-
- status.textContent='Buscando tu ubicación...';
-
- navigator.geolocation.getCurrentPosition(
-  function(position){
-   const lng=position.coords.longitude;
-   const lat=position.coords.latitude;
-
-   map.flyTo({center:[lng,lat],zoom:16});
-
-   if(marker) marker.remove();
-
-   marker=new maplibregl.Marker({color:'#00d9ff'})
-    .setLngLat([lng,lat])
-    .setPopup(new maplibregl.Popup().setText('Tu ubicación actual'))
-    .addTo(map);
-
-   status.textContent='Ubicación GPS encontrada.';
-  },
-  function(error){
-   status.textContent='No se pudo obtener la ubicación. Comprueba los permisos GPS.';
-  },
-  {enableHighAccuracy:true,timeout:15000}
- );
+const status=document.getElementById('gpsStatus');
+if(!navigator.geolocation){
+status.textContent='GPS no disponible en este navegador.';
+return;
+}
+status.textContent='Buscando ubicación GPS...';
+navigator.geolocation.getCurrentPosition(position=>{
+const lng=position.coords.longitude;
+const lat=position.coords.latitude;
+map.flyTo({center:[lng,lat],zoom:16,pitch:60,duration:1800});
+placeCar(lng,lat);
+status.textContent='Ubicación GPS encontrada.';
+},()=>{
+status.textContent='No se pudo obtener la ubicación. Comprueba los permisos.';
+},{enableHighAccuracy:true,timeout:15000});
 }
 
-function searchDestination(){
- const destination=document.getElementById('destination').value.trim();
-
- if(!destination){
-  alert('Escribe un destino primero.');
-  return;
- }
-
- alert('La búsqueda de destinos y el cálculo de rutas se incorporarán en la siguiente etapa.');
+async function searchPlace(){
+const destination=document.getElementById('destination').value.trim();
+if(!destination){alert('Escribe un destino.');return;}
+const status=document.getElementById('gpsStatus');
+status.textContent='Buscando destino...';
+try{
+const response=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(destination));
+const results=await response.json();
+if(!results.length){status.textContent='No encontramos ese destino.';return;}
+const lng=Number(results[0].lon);
+const lat=Number(results[0].lat);
+map.flyTo({center:[lng,lat],zoom:15,pitch:60,duration:1800});
+status.textContent='Destino encontrado: '+results[0].display_name;
+}catch(error){
+status.textContent='No se pudo buscar el destino. Intenta de nuevo.';
 }
+}
+map.on('load',()=>{
+const layers=map.getStyle().layers;
+const labelLayer=layers.find(layer=>layer.type==='symbol');
+if(labelLayer){
+map.addLayer({
+'id':'3d-buildings',
+'source':'openmaptiles',
+'source-layer':'building',
+'type':'fill-extrusion',
+'minzoom':14,
+'paint':{
+'fill-extrusion-color':'#527d9b',
+'fill-extrusion-height':['coalesce',['get','render_height'],['get','height'],0],
+'fill-extrusion-base':['coalesce',['get','render_min_height'],['get','min_height'],0],
+'fill-extrusion-opacity':0.75
+}
+},labelLayer.id);
+}
+});
 </script>
-
 </body>
 </html>
-
