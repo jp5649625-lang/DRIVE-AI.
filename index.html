@@ -191,6 +191,7 @@ status.textContent='Buscando ubicación GPS...';
 navigator.geolocation.getCurrentPosition(position=>{
 const lng=position.coords.longitude;
 const lat=position.coords.latitude;
+currentPosition = [lng, lat];
 map.flyTo({center:[lng,lat],zoom:16,pitch:60,duration:1800});
 placeCar(lng,lat);
 status.textContent='Ubicación GPS encontrada.';
