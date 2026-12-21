@@ -6,63 +6,33 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DRIVE AI — FUTURE NAVIGATION</title>
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-
 <style>
 *{box-sizing:border-box}
 :root{--cyan:#00eaff;--blue:#087bff;--purple:#925cff;--green:#00ffc3}
-body{
- margin:0;color:#e9faff;
- background:radial-gradient(ellipse at 50% -20%,#12335b,transparent 55%),linear-gradient(135deg,#020611,#071426 60%,#030711);
- font-family:Arial,sans-serif;overflow-x:hidden
-}
-body:before{
- content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.13;
- background-image:linear-gradient(#00dcff20 1px,transparent 1px),linear-gradient(90deg,#00dcff20 1px,transparent 1px);
- background-size:45px 45px
-}
-header{
- height:76px;padding:0 25px;display:flex;align-items:center;justify-content:space-between;
- background:#030a17ed;border-bottom:1px solid #00e1ff45;position:relative;z-index:2
-}
+body{margin:0;color:#e9faff;background:radial-gradient(ellipse at 50% -20%,#12335b,transparent 55%),linear-gradient(135deg,#020611,#071426 60%,#030711);font-family:Arial,sans-serif;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.13;background-image:linear-gradient(#00dcff20 1px,transparent 1px),linear-gradient(90deg,#00dcff20 1px,transparent 1px);background-size:45px 45px}
+header{height:76px;padding:0 25px;display:flex;align-items:center;justify-content:space-between;background:#030a17ed;border-bottom:1px solid #00e1ff45;position:relative;z-index:2}
 .logo{font-size:25px;font-weight:1000;letter-spacing:4px;color:var(--cyan);text-shadow:0 0 18px #00dfff}
 .logo span{color:white}
 .status{color:var(--green);font-size:10px;letter-spacing:2px}
 main{max-width:1750px;margin:auto;padding:18px;position:relative;z-index:1}
-.panel{
- background:linear-gradient(145deg,#0d203af2,#050d1bf5);
- border:1px solid #00e1ff45;border-radius:16px;padding:17px;margin-bottom:15px;
- box-shadow:0 8px 35px #0008,inset 0 0 25px #00bfff08;position:relative
-}
-.panel:before{
- content:"";position:absolute;top:0;left:12%;width:76%;height:1px;
- background:linear-gradient(90deg,transparent,var(--cyan),transparent)
-}
+.panel{background:linear-gradient(145deg,#0d203af2,#050d1bf5);border:1px solid #00e1ff45;border-radius:16px;padding:17px;margin-bottom:15px;box-shadow:0 8px 35px #0008,inset 0 0 25px #00bfff08;position:relative}
+.panel:before{content:"";position:absolute;top:0;left:12%;width:76%;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent)}
 h3{color:var(--cyan);font-size:11px;letter-spacing:2.5px;margin:0 0 15px;text-transform:uppercase}
 .subtitle{font-size:10px;color:#779bb7;letter-spacing:1.5px;margin-top:-8px;margin-bottom:13px}
 .controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-input,select,button{
- width:100%;min-width:0;padding:13px;border-radius:9px;border:1px solid #244866;
- background:#0a1b30;color:#e8faff;font-size:12px;outline:none
-}
+input,select,button{width:100%;min-width:0;padding:13px;border-radius:9px;border:1px solid #244866;background:#0a1b30;color:#e8faff;font-size:12px;outline:none}
 input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 14px #00dfff33}
-button{
- cursor:pointer;font-weight:bold;letter-spacing:1px;background:linear-gradient(100deg,#006b9e,#087ee7);
- border:1px solid #00dfff66;box-shadow:0 0 15px #00bfff25;transition:.2s
-}
+button{cursor:pointer;font-weight:bold;letter-spacing:1px;background:linear-gradient(100deg,#006b9e,#087ee7);border:1px solid #00dfff66;box-shadow:0 0 15px #00bfff25;transition:.2s}
 button:hover{filter:brightness(1.3);box-shadow:0 0 22px #00cfff66}
 button.secondary{background:linear-gradient(100deg,#152b48,#203d60)}
 button.stop{background:linear-gradient(100deg,#671d42,#a12d4d);border-color:#ff477c66}
 #message{font-size:11px;color:#9bc7df;margin-top:13px;min-height:17px}
 .vehicle-layout{display:grid;grid-template-columns:1fr 1.2fr;gap:15px}
 #map{width:100%;height:465px;border-radius:12px;overflow:hidden;border:1px solid #1c5573}
-.scene-wrap{
- position:relative;width:100%;height:465px;border-radius:12px;overflow:hidden;
- border:1px solid #12658a;background:#020b18;box-shadow:inset 0 0 35px #00dfff16
-}
+.scene-wrap{position:relative;width:100%;height:465px;border-radius:12px;overflow:hidden;border:1px solid #12658a;background:#020b18;box-shadow:inset 0 0 35px #00dfff16}
 #scene{width:100%;height:100%;display:block}
-.hud-top,.hud-bottom{
- position:absolute;left:13px;right:13px;display:flex;justify-content:space-between;pointer-events:none
-}
+.hud-top,.hud-bottom{position:absolute;left:13px;right:13px;display:flex;justify-content:space-between;pointer-events:none}
 .hud-top{top:12px}.hud-bottom{bottom:12px}
 .hud-tag{padding:8px 10px;background:#06172bd9;border:1px solid #00dfff55;border-radius:7px;color:#7eeeff;font-size:9px;letter-spacing:1.5px}
 .hud-bottom span{font-size:9px;color:#8beeff;letter-spacing:1.5px;text-shadow:0 0 10px #00cfff}
@@ -73,20 +43,14 @@ button.stop{background:linear-gradient(100deg,#671d42,#a12d4d);border-color:#ff4
 .metric small{color:#8caec4;font-size:9px;letter-spacing:1.5px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
 @media(max-width:850px){.vehicle-layout{grid-template-columns:1fr}#map,.scene-wrap{height:360px}.controls{grid-template-columns:1fr 1fr}}
-@media(max-width:480px){
- main{padding:9px}header{padding:0 12px;height:65px}.logo{font-size:20px}.status{font-size:8px}
- .controls{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}
- #map,.scene-wrap{height:300px}.panel{padding:12px}
-}
+@media(max-width:480px){main{padding:9px}header{padding:0 12px;height:65px}.logo{font-size:20px}.status{font-size:8px}.controls{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}#map,.scene-wrap{height:300px}.panel{padding:12px}}
 </style>
 </head>
-
 <body>
 <header>
  <div class="logo">DRIVE <span>AI</span></div>
  <div class="status">● FUTURE NAVIGATION SYSTEM</div>
 </header>
-
 <main>
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente</h3>
@@ -99,7 +63,6 @@ button.stop{background:linear-gradient(100deg,#671d42,#a12d4d);border-color:#ff4
  </div>
  <div id="message">DRIVE AI conectado. Activa GPS para comenzar.</div>
 </section>
-
 <section class="vehicle-layout">
  <div class="panel">
   <h3>◈ Mapa inteligente</h3>
@@ -115,13 +78,12 @@ button.stop{background:linear-gradient(100deg,#671d42,#a12d4d);border-color:#ff4
     <div class="hud-tag" id="sceneStatus">SYSTEM READY</div>
    </div>
    <div class="hud-bottom">
-    <span>NEURAL DRIVE</span><span>LANE CONTROL ACTIVE</span>
+    <span>NEURAL DRIVE</span><span>FUTURE ROAD</span>
    </div>
   </div>
-  <div class="vehicle-info">CABINA DIGITAL · CÁMARA CINEMATOGRÁFICA · ILUMINACIÓN NEÓN</div>
+  <div class="vehicle-info">CARRETERAS FUTURISTAS · TÚNELES · CIUDADES NEÓN</div>
  </div>
 </section>
-
 <section class="panel">
  <h3>◈ Personalización del vehículo</h3>
  <div class="controls">
@@ -143,7 +105,6 @@ button.stop{background:linear-gradient(100deg,#671d42,#a12d4d);border-color:#ff4
  </div>
  <div class="vehicle-info" id="vehicleLabel">Chevrolet · Deportivo eléctrico</div>
 </section>
-
 <section class="panel">
  <h3>◈ Centro de instrumentos digitales</h3>
  <div class="metrics">
@@ -173,7 +134,7 @@ map.addControl(new maplibregl.NavigationControl());
 
 let currentPosition=null,marker=null,routeCoordinates=[];
 let routeCurve=null,simulation=false,progress=0,lastFrame=0;
-let voiceEnabled=false,watchId=null;
+let voiceEnabled=false,watchId=null,simulationDuration=45,routeMeters=0;
 
 function say(text){
  if(!voiceEnabled||!("speechSynthesis" in window))return;
@@ -220,7 +181,7 @@ async function searchDestination(){
 }
 async function calculateRoute(start,end){
  try{
-  simulation=false;show("Calculando ruta...");
+  simulation=false;$("speed").textContent="0";show("Calculando ruta...");
   const url=`https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`;
   const response=await fetch(url),data=await response.json();
   if(!data.routes?.length){show("No encontramos una ruta.");return}
@@ -228,19 +189,16 @@ async function calculateRoute(start,end){
   if(map.getLayer("route-line"))map.removeLayer("route-line");
   if(map.getSource("route"))map.removeSource("route");
   map.addSource("route",{type:"geojson",data:{type:"Feature",geometry:route.geometry,properties:{}}});
-  map.addLayer({
-   id:"route-line",type:"line",source:"route",
-   layout:{"line-cap":"round","line-join":"round"},
-   paint:{"line-color":"#00eaff","line-width":6,"line-opacity":.95}
-  });
+  map.addLayer({id:"route-line",type:"line",source:"route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#00eaff","line-width":6,"line-opacity":.95}});
   const bounds=new maplibregl.LngLatBounds();
   routeCoordinates.forEach(p=>bounds.extend(p));
   map.fitBounds(bounds,{padding:55,duration:1200});
   $("distance").textContent=(route.distance/1000).toFixed(1)+" km";
   $("duration").textContent=Math.round(route.duration/60)+" min";
+  routeMeters=route.distance;
   create3DRoad(routeCoordinates);
   $("sceneStatus").textContent="ROUTE READY";
-  show("Ruta calculada. Vehículo preparado en su carril.");
+  show("Ruta calculada. Escenario futurista preparado.");
   say("Ruta calculada correctamente.");
  }catch(error){console.error(error);show("No se pudo calcular la ruta.")}
 }
@@ -256,7 +214,7 @@ renderer.toneMappingExposure=1.35;
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x030b18);
-scene.fog=new THREE.Fog(0x030b18,90,260);
+scene.fog=new THREE.Fog(0x030b18,75,240);
 const camera=new THREE.PerspectiveCamera(48,1,.1,1000);
 camera.position.set(0,7,15);
 scene.add(new THREE.HemisphereLight(0x8bdfff,0x101323,2.2));
@@ -267,8 +225,7 @@ blueLight.position.set(0,10,-12);scene.add(blueLight);
 const purpleLight=new THREE.PointLight(0x7d4dff,65,90);
 purpleLight.position.set(18,5,0);scene.add(purpleLight);
 
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),
- new THREE.MeshStandardMaterial({color:0x071525,roughness:.85,metalness:.25}));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),new THREE.MeshStandardMaterial({color:0x071525,roughness:.85,metalness:.25}));
 ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;scene.add(ground);
 const grid=new THREE.GridHelper(500,100,0x07517b,0x102c48);
 grid.position.y=-.14;scene.add(grid);
@@ -276,9 +233,7 @@ grid.position.y=-.14;scene.add(grid);
 const world=new THREE.Group();scene.add(world);
 let car=new THREE.Group();scene.add(car);
 const wheels=[];
-function mat(color,metalness=.4,roughness=.3){
- return new THREE.MeshStandardMaterial({color,metalness,roughness});
-}
+function mat(color,metalness=.4,roughness=.3){return new THREE.MeshStandardMaterial({color,metalness,roughness})}
 function addBox(parent,w,h,d,x,y,z,material){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
  mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
@@ -330,149 +285,142 @@ function createCar(){
  scene.add(car);
 }
 
-/* CARRETERA FUTURISTA Y TRAYECTORIA SUAVIZADA */
+/* CARRETERA FUTURISTA */
 let smoothYaw=0,cameraLookTarget=new THREE.Vector3(),cameraInitialized=false;
 
 function create3DRoad(coords){
  world.clear();routeCurve=null;cameraInitialized=false;
  if(!coords||coords.length<2)return;
-
  const origin=coords[0],latitude=origin[1]*Math.PI/180;
  const mx=111320*Math.cos(latitude),my=111320;
-
- // Reducir puntos excesivos y suavizar pequeñas irregularidades GPS.
- const stride=Math.max(1,Math.floor(coords.length/180));
+ const stride=Math.max(1,Math.floor(coords.length/220));
  let selected=coords.filter((p,i)=>i===0||i===coords.length-1||i%stride===0);
  if(selected.length<2)selected=coords;
-
- let raw=selected.map(([lon,lat])=>new THREE.Vector3(
-  (lon-origin[0])*mx,0,-(lat-origin[1])*my
- ));
-
- // Suavizado moderado de puntos interiores, sin mover los extremos.
+ let raw=selected.map(([lon,lat])=>new THREE.Vector3((lon-origin[0])*mx,0,-(lat-origin[1])*my));
  if(raw.length>4){
-  const smooth=raw.map((p,i)=>{
-   if(i===0||i===raw.length-1)return p.clone();
-   return raw[i-1].clone().multiplyScalar(.2)
-    .add(p.clone().multiplyScalar(.6))
-    .add(raw[i+1].clone().multiplyScalar(.2));
-  });
-  raw=smooth;
+  raw=raw.map((p,i)=>i===0||i===raw.length-1?p.clone():raw[i-1].clone().multiplyScalar(.2).add(p.clone().multiplyScalar(.6)).add(raw[i+1].clone().multiplyScalar(.2)));
  }
-
  const maxDistance=Math.max(...raw.map(p=>Math.hypot(p.x,p.z)),1);
  const scale=Math.min(180/maxDistance,1);
  raw.forEach(p=>p.multiplyScalar(scale));
  const center=new THREE.Vector3();
  raw.forEach(p=>center.add(p));center.divideScalar(raw.length);
  raw.forEach(p=>p.sub(center));
-
- // Curva continua: evita que cada pequeño segmento GPS cambie bruscamente el volante.
  const curve=new THREE.CatmullRomCurve3(raw,false,"centripetal",.12);
  const curveLength=curve.getLength();
  if(curveLength<.001)return;
  routeCurve=curve;
-
  const segments=Math.max(500,Math.min(1400,Math.ceil(curveLength*5)));
- const sampled=[];
- const halfWidth=5.2;
-
+ const sampled=[],halfWidth=5.2;
  for(let i=0;i<=segments;i++){
   const t=i/segments,p=curve.getPointAt(t),tangent=curve.getTangentAt(t).normalize();
   const right=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
   sampled.push({p,tangent,right});
  }
-
- // Base de carretera tecnológica.
  const vertices=[],indices=[];
  sampled.forEach(({p,right})=>{
   const a=p.clone().addScaledVector(right,-halfWidth);
   const b=p.clone().addScaledVector(right,halfWidth);
   vertices.push(a.x,.025,a.z,b.x,.025,b.z);
  });
- for(let i=0;i<segments;i++){
-  const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);
- }
+ for(let i=0;i<segments;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
  geometry.setIndex(indices);geometry.computeVertexNormals();
- const road=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
-  color:0x101f35,metalness:.72,roughness:.34,side:THREE.DoubleSide
- }));
+ const road=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:0x101f35,metalness:.72,roughness:.34,side:THREE.DoubleSide}));
  road.receiveShadow=true;world.add(road);
 
- // Franjas luminosas laterales.
+ // Bordes de neón y líneas de carretera.
  for(const side of [-1,1]){
   const points=sampled.map(s=>s.p.clone().addScaledVector(s.right,side*halfWidth).setY(.09));
-  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),
-   new THREE.LineBasicMaterial({color:side===1?0x00eaff:0x925cff}));
-  world.add(line);
+  world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:side===1?0x00eaff:0x925cff})));
   const inner=sampled.map(s=>s.p.clone().addScaledVector(s.right,side*3.5).setY(.055));
-  world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(inner),
-   new THREE.LineBasicMaterial({color:0x267da8,transparent:true,opacity:.8})));
+  world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(inner),new THREE.LineBasicMaterial({color:0x267da8,transparent:true,opacity:.8})));
  }
-
- // Línea central segmentada con iluminación.
  for(let i=0;i<segments;i+=12){
   const points=[];
-  for(let j=i;j<Math.min(i+7,segments);j+=1){
-   points.push(sampled[j].p.clone().setY(.075));
-  }
-  if(points.length>1)world.add(new THREE.Line(
-   new THREE.BufferGeometry().setFromPoints(points),
-   new THREE.LineBasicMaterial({color:0x9df7ff})
-  ));
+  for(let j=i;j<Math.min(i+7,segments);j++)points.push(sampled[j].p.clone().setY(.075));
+  if(points.length>1)world.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x9df7ff})));
  }
-
- // Paneles de luz incrustados en el asfalto.
+ // Paneles tecnológicos en el suelo.
  for(let i=0;i<segments;i+=18){
   const s=sampled[i];
-  const tile=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,1.3),
-   new THREE.MeshBasicMaterial({color:0x00aaff}));
-  tile.position.set(s.p.x,.065,s.p.z);tile.rotation.y=Math.atan2(-s.tangent.x,-s.tangent.z);
+  const tile=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,1.3),new THREE.MeshBasicMaterial({color:0x00aaff}));
+  tile.position.set(s.p.x,.065,s.p.z);
+  tile.rotation.y=Math.atan2(-s.tangent.x,-s.tangent.z);
   world.add(tile);
  }
 
- // Pórticos futuristas a lo largo de la vía.
- for(let i=8;i<segments-5;i+=Math.max(24,Math.floor(segments/18))){
-  const s=sampled[i],group=new THREE.Group();
-  const archMat=new THREE.MeshStandardMaterial({color:0x164b70,metalness:.85,roughness:.2,emissive:0x00304a});
-  const left=new THREE.Mesh(new THREE.BoxGeometry(.22,5.5,.22),archMat);
-  left.position.set(-6,2.75,0);group.add(left);
-  const right=new THREE.Mesh(new THREE.BoxGeometry(.22,5.5,.22),archMat);
-  right.position.set(6,2.75,0);group.add(right);
-  const top=new THREE.Mesh(new THREE.BoxGeometry(12,.22,.22),archMat);
-  top.position.set(0,5.5,0);group.add(top);
-  const glow=new THREE.Mesh(new THREE.BoxGeometry(11,.07,.24),
-   new THREE.MeshBasicMaterial({color:0x00dfff}));
-  glow.position.set(0,5.35,0);group.add(glow);
-  group.position.set(s.p.x,0,s.p.z);
-  group.rotation.y=Math.atan2(-s.tangent.x,-s.tangent.z);
-  world.add(group);
- }
+ // TÚNELES: secciones completas y claramente delimitadas.
+ // No se colocan pórticos sueltos sobre toda la carretera.
+ const tunnelStarts=[.24,.68];
+ tunnelStarts.forEach((start,index)=>{
+  const end=start+.105;
+  const tunnelMat=new THREE.MeshStandardMaterial({color:0x102a45,metalness:.82,roughness:.22,side:THREE.DoubleSide});
+  for(let k=0;k<=12;k++){
+   const t=start+(end-start)*k/12;
+   const s=sampled[Math.min(segments,Math.floor(t*segments))];
+   const group=new THREE.Group();
+   const left=new THREE.Mesh(new THREE.BoxGeometry(.45,5.3,.45),tunnelMat);
+   left.position.set(-5.3,2.65,0);group.add(left);
+   const right=new THREE.Mesh(new THREE.BoxGeometry(.45,5.3,.45),tunnelMat);
+   right.position.set(5.3,2.65,0);group.add(right);
+   const roof=new THREE.Mesh(new THREE.BoxGeometry(10.9,.42,.65),tunnelMat);
+   roof.position.set(0,5.25,0);group.add(roof);
+   const strip=new THREE.Mesh(new THREE.BoxGeometry(9.5,.08,.7),new THREE.MeshBasicMaterial({color:index===0?0x00eaff:0x925cff}));
+   strip.position.set(0,5.02,0);group.add(strip);
+   group.position.set(s.p.x,0,s.p.z);
+   group.rotation.y=Math.atan2(-s.tangent.x,-s.tangent.z);
+   world.add(group);
+   if(k%2===0){
+    const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.3,.08,.25),new THREE.MeshBasicMaterial({color:0xc8faff}));
+    lamp.position.set(s.p.x,4.75,s.p.z);
+    world.add(lamp);
+   }
+  }
+ });
 
- // Balizas laterales y edificios de ambiente.
- for(let i=0;i<sampled.length;i+=Math.max(1,Math.floor(segments/60))){
+ // Balizas laterales.
+ for(let i=0;i<sampled.length;i+=Math.max(1,Math.floor(segments/70))){
   const s=sampled[i];
   for(const side of [-1,1]){
    const pos=s.p.clone().addScaledVector(s.right,side*6.1);
-   const pole=new THREE.Mesh(new THREE.BoxGeometry(.12,.9,.12),
-    new THREE.MeshBasicMaterial({color:side===1?0x00eaff:0x925cff}));
+   const pole=new THREE.Mesh(new THREE.BoxGeometry(.12,.9,.12),new THREE.MeshBasicMaterial({color:side===1?0x00eaff:0x925cff}));
    pole.position.set(pos.x,.45,pos.z);world.add(pole);
+   const lamp=new THREE.PointLight(side===1?0x00cfff:0x925cff,2.5,9);
+   lamp.position.set(pos.x,1,pos.z);world.add(lamp);
   }
  }
- for(let i=0;i<42;i++){
-  const t=(i+1)/43,p=curve.getPointAt(t),tangent=curve.getTangentAt(t).normalize();
+
+ // Ciudad futurista a ambos lados de la carretera.
+ for(let i=0;i<65;i++){
+  const t=.025+(i/65)*.94;
+  const p=curve.getPointAt(t),tangent=curve.getTangentAt(t).normalize();
   const right=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
-  const side=i%2===0?-1:1,h=7+Math.random()*18;
-  const pos=p.clone().addScaledVector(right,side*(15+Math.random()*12));
-  const building=new THREE.Mesh(new THREE.BoxGeometry(5+Math.random()*5,h,6+Math.random()*5),
-   new THREE.MeshStandardMaterial({color:0x102a43,metalness:.65,roughness:.35,emissive:0x071a32}));
+  const side=i%2===0?-1:1;
+  const h=7+(i%7)*2.8;
+  const offset=13+(i%5)*5;
+  const pos=p.clone().addScaledVector(right,side*offset);
+  const width=4+(i%3)*1.8,depth=5+(i%4);
+  const building=new THREE.Mesh(new THREE.BoxGeometry(width,h,depth),new THREE.MeshStandardMaterial({color:i%2?0x102a43:0x182342,metalness:.7,roughness:.3,emissive:i%2?0x071a32:0x100b2c}));
   building.position.set(pos.x,h/2,pos.z);world.add(building);
-  for(let w=0;w<3;w++){
-   const window=new THREE.Mesh(new THREE.BoxGeometry(2.5,.09,.09),
-    new THREE.MeshBasicMaterial({color:w%2?0x00aaff:0x925cff}));
-   window.position.set(pos.x,h*(.35+w*.2),pos.z-3.04);world.add(window);
+  for(let w=0;w<4;w++){
+   const window=new THREE.Mesh(new THREE.BoxGeometry(width*.62,.12,.08),new THREE.MeshBasicMaterial({color:w%2?0x00cfff:0x925cff}));
+   window.position.set(pos.x,h*(.22+w*.16),pos.z-depth/2-.05);world.add(window);
+  }
+  const roofLight=new THREE.Mesh(new THREE.BoxGeometry(width*.8,.12,depth*.8),new THREE.MeshBasicMaterial({color:i%2?0x00bfff:0x925cff}));
+  roofLight.position.set(pos.x,h+.08,pos.z);world.add(roofLight);
+ }
+
+ // Puentes laterales y torres de energía sin cubrir la carretera.
+ for(let i=0;i<sampled.length;i+=Math.max(35,Math.floor(segments/10))){
+  const s=sampled[i];
+  for(const side of [-1,1]){
+   const pos=s.p.clone().addScaledVector(s.right,side*9);
+   const tower=new THREE.Mesh(new THREE.CylinderGeometry(.12,.3,8,8),new THREE.MeshStandardMaterial({color:0x24618b,metalness:.8,emissive:0x063b65}));
+   tower.position.set(pos.x,4,pos.z);world.add(tower);
+   const crown=new THREE.Mesh(new THREE.SphereGeometry(.38,12,12),new THREE.MeshBasicMaterial({color:0x00eaff}));
+   crown.position.set(pos.x,8.2,pos.z);world.add(crown);
   }
  }
  createCar();progress=0;
@@ -481,7 +429,7 @@ function create3DRoad(coords){
  updateCar(0,.016);
 }
 
-/* MOVIMIENTO DEL VEHÍCULO */
+/* MOVIMIENTO SUAVE */
 function updateCar(t,delta=.016){
  if(!routeCurve)return;
  t=Math.max(0,Math.min(1,t));
@@ -491,36 +439,34 @@ function updateCar(t,delta=.016){
  let diff=targetYaw-smoothYaw;
  while(diff>Math.PI)diff-=Math.PI*2;
  while(diff<-Math.PI)diff+=Math.PI*2;
- const turnSmooth=1-Math.exp(-delta*4.2);
+ const turnSmooth=1-Math.exp(-delta*2.6);
  smoothYaw+=diff*turnSmooth;
-
- // Posición lateral constante: el vehículo permanece en su carril.
  const right=new THREE.Vector3(-direction.z,0,direction.x).normalize();
- const lanePosition=p.clone().addScaledVector(right,1.55);
+ const lanePosition=p.clone().addScaledVector(right,1.25);
  car.position.set(lanePosition.x,.12,lanePosition.z);
  const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
  car.quaternion.slerp(rotation,turnSmooth);
-
- // Cámara con seguimiento amortiguado.
- const behind=new THREE.Vector3(0,5.5,12.5).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
+ const behind=new THREE.Vector3(0,5.5,13).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
  const desired=car.position.clone().add(behind);
- const cameraSmooth=1-Math.exp(-delta*2.2);
+ const cameraSmooth=1-Math.exp(-delta*1.7);
  camera.position.lerp(desired,cameraSmooth);
  const look=car.position.clone().addScaledVector(direction,7);look.y=1.3;
  if(!cameraInitialized){cameraLookTarget.copy(look);cameraInitialized=true}
  else cameraLookTarget.lerp(look,cameraSmooth);
  camera.lookAt(cameraLookTarget);
- wheels.forEach(w=>w.rotation.x-=delta*5);
+ wheels.forEach(w=>w.rotation.x-=delta*4);
 }
 
 function startSimulation(){
  if(!routeCurve){show("Primero calcula una ruta.");return}
  simulation=true;progress=0;lastFrame=performance.now();
+ simulationDuration=Math.max(25,Math.min(90,routeCurve.getLength()/3));
  const d=routeCurve.getTangentAt(0).normalize();
  smoothYaw=Math.atan2(-d.x,-d.z);cameraInitialized=false;
  updateCar(0,.016);
  $("sceneStatus").textContent="DRIVE ACTIVE";
- show("Conducción 3D iniciada. Trayectoria suave y carril fijo.");
+ $("speed").textContent="0";
+ show("Conducción 3D iniciada. Movimiento suave activado.");
  say("Iniciando conducción.");
 }
 function stopSimulation(){
@@ -530,13 +476,16 @@ function stopSimulation(){
 function animate(time){
  requestAnimationFrame(animate);
  if(simulation&&routeCurve){
-  const delta=Math.min((time-lastFrame)/1000,.05);lastFrame=time;
-  progress+=delta/45;
+  const delta=Math.min((time-lastFrame)/1000,.04);lastFrame=time;
+  progress+=delta/simulationDuration;
   if(progress>=1){
    progress=1;simulation=false;$("speed").textContent="0";
    $("sceneStatus").textContent="ARRIVED";
    show("Simulación finalizada. Has llegado al destino.");say("Has llegado a tu destino.");
-  }else $("speed").textContent="60";
+  }else{
+   const calculatedSpeed=(routeCurve.getLength()/simulationDuration)*3.6;
+   $("speed").textContent=Math.round(calculatedSpeed);
+  }
   updateCar(progress,delta);
  }
  renderer.render(scene,camera);
@@ -546,7 +495,8 @@ requestAnimationFrame(animate);
 function resize(){
  const width=canvas.clientWidth,height=canvas.clientHeight;
  if(!width||!height)return;
- renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();
+ renderer.setSize(width,height,false);
+ camera.aspect=width/height;camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(canvas);resize();
 
