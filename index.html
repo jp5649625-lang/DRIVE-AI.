@@ -277,6 +277,14 @@ const results=await response.json();
 if(!results.length){status.textContent='No encontramos ese destino.';return;}
 const lng=Number(results[0].lon);
 const lat=Number(results[0].lat);
+destinationPosition = [lng, lat];
+
+if (!currentPosition) {
+  status.textContent = 'Primero pulsa MI UBICACIÓN GPS para obtener el punto de partida.';
+  return;
+}
+
+await calculateRoute(currentPosition, destinationPosition);  
 map.flyTo({center:[lng,lat],zoom:15,pitch:60,duration:1800});
 status.textContent='Destino encontrado: '+results[0].display_name;
 }catch(error){
