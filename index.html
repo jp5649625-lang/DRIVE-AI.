@@ -43,7 +43,7 @@ h3{
  letter-spacing:1px;margin-top:10px;
 }
 .controls{
- display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
  gap:10px;
 }
 input,select,button{
@@ -57,6 +57,7 @@ button{
 }
 button:hover{filter:brightness(1.2)}
 button.secondary{background:#172d47}
+button.listening{background:#0b6e5b;border-color:#00ffc3}
 button.stop{background:#852c43}
 #message{font-size:11px;color:#9bc7df;margin-top:13px;min-height:17px}
 .vehicle-layout{display:grid;grid-template-columns:1fr 1.2fr;gap:15px}
@@ -95,10 +96,12 @@ button.stop{background:#852c43}
 .metric small{color:#8caec4;font-size:9px;letter-spacing:1px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
 
+@media(max-width:1100px){
+ .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(max-width:850px){
  .vehicle-layout{grid-template-columns:1fr}
  #map,.scene-wrap{height:360px}
- .controls{grid-template-columns:1fr 1fr}
 }
 @media(max-width:480px){
  main{padding:9px}
@@ -130,6 +133,7 @@ button.stop{background:#852c43}
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
   <button id="gpsBtn" class="secondary">◎ MI UBICACIÓN GPS</button>
   <button id="voiceBtn" class="secondary">♫ ACTIVAR VOZ</button>
+  <button id="askBtn" class="secondary">🎙 PREGUNTAR AL GPS</button>
  </div>
  <div id="message">DRIVE AI conectado. Entorno 3D preparado.</div>
 </section>
@@ -230,6 +234,7 @@ const DEFAULT_ORIGIN=[-76.2504,-13.8333]; // Paracas, Ica
 let currentPosition=null;
 let marker=null;
 let destinationMarker=null;
+let destinationName="";
 let routeCoordinates=[];
 let routeManeuvers=[];
 let routeCurve=null;
@@ -246,6 +251,8 @@ let hasRealRoute=false;
 let currentSpeedKmh=0;
 let announcedEtaMilestones=new Set();
 let pendingVoiceTimer=null;
+let recognition=null;
+let isListening=false;
 
 /* =====================================================
    2. MAPA
@@ -311,11 +318,11 @@ function syncMapVehicle(coords,t,yawRad){
 }
 
 /* =====================================================
-   3. VOZ, TIEMPO RESTANTE E INDICACIONES DE GIRO
+   3. VOZ, PREGUNTAS DEL CONDUCTOR E INDICACIONES
 ===================================================== */
 
-function say(text,delayMs=0){
- if(!voiceEnabled||!("speechSynthesis" in window))return;
+function say(text,delayMs=0,force=false){
+ if((!voiceEnabled&&!force)||!("speechSynthesis" in window))return;
  if(pendingVoiceTimer)clearTimeout(pendingVoiceTimer);
 
  const speakNow=()=>{
@@ -424,6 +431,100 @@ function extractManeuvers(route){
  return maneuvers;
 }
 
+function getNextManeuver(t,totalMeters){
+ if(!routeManeuvers.length||!totalMeters)return null;
+ const currentDist=t*totalMeters;
+ let nextManeuver=null;
+ let remaining=Infinity;
+
+ for(const m of routeManeuvers){
+  const diff=m.distanceFromStart-currentDist;
+  if(diff>=-25&&diff<remaining){
+   remaining=diff;
+   nextManeuver=m;
+  }
+ }
+ return nextManeuver?{maneuver:nextManeuver,remainingMeters:Math.max(0,remaining)}:null;
+}
+
+function answerDriverQuestion(transcript){
+ const q=(transcript||"").toLowerCase().trim();
+ if(!hasRealRoute||!routeDurationSeconds){
+  const msg="Aún no hay una ruta activa. Busca un destino como Lima primero.";
+  show(msg);
+  say(msg,0,true);
+  return;
+ }
+
+ const remainingSeconds=Math.max(0,(1-progress)*routeDurationSeconds);
+ const remainingKm=Math.max(0,(1-progress)*(routeMeters/1000));
+ const etaText=formatDurationSpanish(remainingSeconds);
+ const destText=destinationName||"su destino";
+
+ let reply;
+ if(q.includes("giro")||q.includes("izquierda")||q.includes("derecha")||q.includes("dónde")||q.includes("donde")){
+  const next=getNextManeuver(progress,routeMeters);
+  if(next){
+   const distLabel=next.remainingMeters>1000
+    ?`${(next.remainingMeters/1000).toFixed(1)} kilómetros`
+    :`${Math.round(next.remainingMeters)} metros`;
+   reply=`Próxima maniobra: ${next.maneuver.phrase} en ${distLabel}.`;
+  }else{
+   reply=`Continúe recto hacia ${destText}.`;
+  }
+ }else if(q.includes("distancia")||q.includes("kilómetro")||q.includes("kilometro")||q.includes("lejos")){
+  reply=`Faltan ${remainingKm.toFixed(1)} kilómetros y estamos a ${etaText} de ${destText}.`;
+ }else{
+  reply=`Estamos a ${etaText} de ${destText}, faltan ${remainingKm.toFixed(1)} kilómetros.`;
+ }
+
+ show(`Conductor: "${transcript}" → GPS: ${reply}`);
+ say(reply,0,true);
+}
+
+function toggleVoiceQuestion(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){
+  answerDriverQuestion("cuanto tiempo falta");
+  return;
+ }
+
+ if(isListening&&recognition){
+  recognition.stop();
+  return;
+ }
+
+ recognition=new SpeechRecognition();
+ recognition.lang="es-PE";
+ recognition.interimResults=false;
+ recognition.maxAlternatives=1;
+
+ recognition.onstart=()=>{
+  isListening=true;
+  $("askBtn").classList.add("listening");
+  $("askBtn").textContent="🎙 ESCUCHANDO...";
+  show("Escuchando tu pregunta al GPS...");
+ };
+
+ recognition.onresult=event=>{
+  const text=event.results?.[0]?.[0]?.transcript||"";
+  answerDriverQuestion(text);
+ };
+
+ recognition.onerror=()=>{
+  show("No pude escuchar tu pregunta. Consultando el tiempo restante...");
+  answerDriverQuestion("cuanto tiempo falta");
+ };
+
+ recognition.onend=()=>{
+  isListening=false;
+  $("askBtn").classList.remove("listening");
+  $("askBtn").textContent="🎙 PREGUNTAR AL GPS";
+ };
+
+ recognition.start();
+}
+
 function updateEtaGuidance(t){
  if(!routeDurationSeconds)return;
  const remainingSeconds=Math.max(0,(1-t)*routeDurationSeconds);
@@ -444,25 +545,13 @@ function updateEtaGuidance(t){
 }
 
 function updateTurnGuidance(t,totalMeters){
- if(!routeManeuvers.length||!totalMeters)return;
- const currentDist=t*totalMeters;
-
- let nextManeuver=null;
- let remaining=Infinity;
-
- for(const m of routeManeuvers){
-  const diff=m.distanceFromStart-currentDist;
-  if(diff>=-25&&diff<remaining){
-   remaining=diff;
-   nextManeuver=m;
-  }
- }
-
- if(!nextManeuver){
+ const next=getNextManeuver(t,totalMeters);
+ if(!next){
   $("turnCue").textContent="MANIOBRA: RECTO";
   return;
  }
 
+ const {maneuver:nextManeuver,remainingMeters:remaining}=next;
  const metersText=remaining>1000
   ?`${(remaining/1000).toFixed(1)} km`
   :`${Math.max(0,Math.round(remaining))} m`;
@@ -554,6 +643,7 @@ async function searchDestination(){
   return;
  }
 
+ destinationName=destination;
  const startCoords=currentPosition||DEFAULT_ORIGIN;
 
  try{
@@ -1334,7 +1424,7 @@ function createDemoRoad(){
  $("sceneStatus").textContent="3D DEMO READY";
  $("turnCue").textContent="MANIOBRA: --";
  $("etaCue").textContent="RESTA: --";
- show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver la ruta real, giros y tiempo restante.");
+ show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver la ruta real, giros y preguntar al GPS.");
 }
 
 /* =====================================================
@@ -1470,6 +1560,7 @@ $("gpsBtn").addEventListener("click",locateMe);
 $("searchBtn").addEventListener("click",searchDestination);
 $("simulateBtn").addEventListener("click",startSimulation);
 $("stopBtn").addEventListener("click",stopSimulation);
+$("askBtn").addEventListener("click",toggleVoiceQuestion);
 
 $("destination").addEventListener("keydown",event=>{
  if(event.key==="Enter")searchDestination();
