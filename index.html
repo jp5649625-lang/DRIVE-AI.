@@ -73,7 +73,7 @@ button.stop{background:#852c43}
 .hud-top,.hud-bottom{
  position:absolute;left:13px;right:13px;
  display:flex;justify-content:space-between;
- pointer-events:none;gap:8px;
+ pointer-events:none;gap:8px;flex-wrap:wrap;
 }
 .hud-top{top:12px}.hud-bottom{bottom:12px}
 .hud-tag{
@@ -148,6 +148,7 @@ button.stop{background:#852c43}
    <canvas id="scene"></canvas>
    <div class="hud-top">
     <div class="hud-tag" id="turnCue">MANIOBRA: --</div>
+    <div class="hud-tag" id="etaCue">RESTA: --</div>
     <div class="hud-tag" id="sceneStatus">3D DEMO READY</div>
    </div>
    <div class="hud-bottom">
@@ -224,6 +225,8 @@ proj4.defs("WGS84","+proj=longlat +datum=WGS84 +no_defs");
 proj4.defs("EPSG:4978",ECEF_DEF);
 proj4.defs("ECEF",ECEF_DEF);
 
+const DEFAULT_ORIGIN=[-76.2504,-13.8333]; // Paracas, Ica
+
 let currentPosition=null;
 let marker=null;
 let destinationMarker=null;
@@ -231,6 +234,7 @@ let routeCoordinates=[];
 let routeManeuvers=[];
 let routeCurve=null;
 let routeMeters=0;
+let routeDurationSeconds=0;
 let simulation=false;
 let progress=0;
 let lastFrame=0;
@@ -240,6 +244,8 @@ let voiceEnabled=false;
 let watchId=null;
 let hasRealRoute=false;
 let currentSpeedKmh=0;
+let announcedEtaMilestones=new Set();
+let pendingVoiceTimer=null;
 
 /* =====================================================
    2. MAPA
@@ -248,7 +254,7 @@ let currentSpeedKmh=0;
 const map=new maplibregl.Map({
  container:"map",
  style:"https://tiles.openfreemap.org/styles/liberty",
- center:[-76.20,-13.71],
+ center:DEFAULT_ORIGIN,
  zoom:8,
  pitch:42
 });
@@ -305,18 +311,46 @@ function syncMapVehicle(coords,t,yawRad){
 }
 
 /* =====================================================
-   3. VOZ E INDICACIONES DE GIRO
+   3. VOZ, TIEMPO RESTANTE E INDICACIONES DE GIRO
 ===================================================== */
 
-function say(text){
+function say(text,delayMs=0){
  if(!voiceEnabled||!("speechSynthesis" in window))return;
+ if(pendingVoiceTimer)clearTimeout(pendingVoiceTimer);
 
- speechSynthesis.cancel();
+ const speakNow=()=>{
+  speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(text);
+  utterance.lang="es-ES";
+  utterance.rate=1;
+  speechSynthesis.speak(utterance);
+ };
 
- const utterance=new SpeechSynthesisUtterance(text);
- utterance.lang="es-ES";
- utterance.rate=1;
- speechSynthesis.speak(utterance);
+ if(delayMs>0){
+  pendingVoiceTimer=setTimeout(speakNow,delayMs);
+ }else{
+  speakNow();
+ }
+}
+
+function formatDurationSpanish(seconds){
+ const totalMin=Math.max(0,Math.round(seconds/60));
+ if(totalMin<1)return"menos de un minuto";
+ const hours=Math.floor(totalMin/60);
+ const mins=totalMin%60;
+ if(hours===0)return mins===1?"1 minuto":`${mins} minutos`;
+ if(mins===0)return hours===1?"1 hora":`${hours} horas`;
+ const hLabel=hours===1?"1 hora":`${hours} horas`;
+ const mLabel=mins===1?"1 minuto":`${mins} minutos`;
+ return`${hLabel} y ${mLabel}`;
+}
+
+function formatEtaBadge(seconds){
+ const totalMin=Math.max(0,Math.round(seconds/60));
+ if(totalMin<60)return`RESTA: ${totalMin} min`;
+ const h=Math.floor(totalMin/60);
+ const m=totalMin%60;
+ return`RESTA: ${h}h ${m}m`;
 }
 
 function haversineMeters(a,b){
@@ -388,6 +422,25 @@ function extractManeuvers(route){
  }
 
  return maneuvers;
+}
+
+function updateEtaGuidance(t){
+ if(!routeDurationSeconds)return;
+ const remainingSeconds=Math.max(0,(1-t)*routeDurationSeconds);
+ $("etaCue").textContent=formatEtaBadge(remainingSeconds);
+
+ const remainingMinutes=remainingSeconds/60;
+ const milestones=[180,120,60,30,15,5,1];
+
+ for(const m of milestones){
+  if(remainingMinutes<=m&&!announcedEtaMilestones.has(m)){
+   announcedEtaMilestones.add(m);
+   const text=`Estamos a ${formatDurationSpanish(remainingSeconds)} de su destino.`;
+   show(text);
+   say(text,1200);
+   break;
+  }
+ }
 }
 
 function updateTurnGuidance(t,totalMeters){
@@ -501,7 +554,7 @@ async function searchDestination(){
   return;
  }
 
- const startCoords=currentPosition||[-76.2036,-13.7103];
+ const startCoords=currentPosition||DEFAULT_ORIGIN;
 
  try{
 
@@ -580,10 +633,12 @@ async function calculateRoute(start,end){
 
   map.fitBounds(bounds,{padding:55,duration:1200});
 
-  $("distance").textContent=(route.distance/1000).toFixed(1)+" km";
-  $("duration").textContent=Math.round(route.duration/60)+" min";
-
   routeMeters=route.distance;
+  routeDurationSeconds=route.duration;
+
+  $("distance").textContent=(route.distance/1000).toFixed(1)+" km";
+  $("duration").textContent=formatDurationSpanish(route.duration);
+  $("etaCue").textContent=formatEtaBadge(route.duration);
 
   create3DRoad(routeCoordinates,true);
 
@@ -591,9 +646,9 @@ async function calculateRoute(start,end){
 
   $("sceneStatus").textContent="ROUTE READY";
 
-  show("Ruta calculada. Pista futurista 3D y voz de giros listas.");
-
-  say("Ruta calculada correctamente.");
+  const readyText=`Ruta calculada. Tiempo estimado: ${formatDurationSpanish(route.duration)}.`;
+  show(readyText);
+  say(readyText);
 
  }catch(error){
   console.error(error);
@@ -1265,8 +1320,7 @@ function updateCar(t,delta=.016){
 function createDemoRoad(){
 
  const demo=[];
- const originLon=-76.2036;
- const originLat=-13.7103;
+ const [originLon,originLat]=DEFAULT_ORIGIN;
 
  for(let i=0;i<=180;i++){
   const t=i/180;
@@ -1279,7 +1333,8 @@ function createDemoRoad(){
 
  $("sceneStatus").textContent="3D DEMO READY";
  $("turnCue").textContent="MANIOBRA: --";
- show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver la ruta real en mapa y pista 3D.");
+ $("etaCue").textContent="RESTA: --";
+ show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver la ruta real, giros y tiempo restante.");
 }
 
 /* =====================================================
@@ -1299,6 +1354,7 @@ function startSimulation(){
  }
 
  routeManeuvers.forEach(m=>{m.announced=false;});
+ announcedEtaMilestones.clear();
 
  simulation=true;
  progress=0;
@@ -1321,14 +1377,17 @@ function startSimulation(){
  updateCar(0,.016);
  syncMapVehicle(routeCoordinates,0,smoothYaw);
  updateTurnGuidance(0,lengthMeters);
+ updateEtaGuidance(0);
 
- show("Conducción 3D sincronizada con el mapa GPS.");
- say("Iniciando conducción.");
+ const startMsg=`Iniciando conducción. Estamos a ${formatDurationSpanish(routeDurationSeconds)} de su destino.`;
+ show(startMsg);
+ say(startMsg);
 }
 
 function stopSimulation(){
 
  simulation=false;
+ if(pendingVoiceTimer)clearTimeout(pendingVoiceTimer);
  currentSpeedKmh=0;
  $("speed").textContent="0";
  $("sceneStatus").textContent=hasRealRoute?"ROUTE READY":"3D DEMO READY";
@@ -1359,12 +1418,14 @@ function animate(time){
    $("speed").textContent="0";
    $("sceneStatus").textContent="ARRIVED";
    $("turnCue").textContent="MANIOBRA: DESTINO";
-   show("Simulación finalizada. Has llegado al destino.");
+   $("etaCue").textContent="RESTA: 0 min";
+   show("Simulación finalizada. Has llegado a tu destino.");
    say("Has llegado a tu destino.");
   }else{
    currentSpeedKmh=Math.min(115,(lengthMeters/simulationDuration)*3.6);
    $("speed").textContent=Math.round(currentSpeedKmh);
    updateTurnGuidance(progress,lengthMeters);
+   updateEtaGuidance(progress);
   }
 
   updateCar(progress,delta);
