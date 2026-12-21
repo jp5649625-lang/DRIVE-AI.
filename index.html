@@ -201,6 +201,72 @@ status.textContent='No se pudo obtener la ubicación. Comprueba los permisos.';
 }
 
 async function searchPlace(){
+async function calculateRoute(start, end) {
+  const status = document.getElementById('gpsStatus');
+  status.textContent = 'Calculando ruta para automóvil...';
+
+  try {
+    const url =
+      `https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson&steps=true`;
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (data.code !== 'Ok' || !data.routes.length) {
+      status.textContent = 'No encontramos una ruta disponible.';
+      return;
+    }
+
+    const route = data.routes[0];
+
+    routeDistance = route.distance / 1000;
+    routeDuration = route.duration / 60;
+
+    const geometry = route.geometry;
+
+    if (map.getSource('drive-route')) {
+      map.getSource('drive-route').setData({
+        type: 'Feature',
+        properties: {},
+        geometry
+      });
+    } else {
+      map.addSource('drive-route', {
+        type: 'geojson',
+        data: {
+          type: 'Feature',
+          properties: {},
+          geometry
+        }
+      });
+
+      map.addLayer({
+        id: 'drive-route-line',
+        type: 'line',
+        source: 'drive-route',
+        paint: {
+          'line-color': '#00dfff',
+          'line-width': 6,
+          'line-opacity': 0.9
+        }
+      });
+    }
+
+    const coordinates = geometry.coordinates;
+    const bounds = coordinates.reduce(
+      (bounds, coordinate) => bounds.extend(coordinate),
+      new maplibregl.LngLatBounds(coordinates[0], coordinates[0])
+    );
+
+    map.fitBounds(bounds, { padding: 70 });
+
+    status.textContent =
+      `Ruta: ${routeDistance.toFixed(1)} km · ${Math.round(routeDuration)} minutos`;
+
+  } catch (error) {
+    status.textContent = 'Error al calcular la ruta. Intenta nuevamente.';
+  }
+}  
 const destination=document.getElementById('destination').value.trim();
 if(!destination){alert('Escribe un destino.');return;}
 const status=document.getElementById('gpsStatus');
