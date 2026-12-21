@@ -217,650 +217,829 @@ async function calculateRoute(start,end){
  }
 }
 
+
 // ==========================================
-// BLOQUE 2 — MOTOR 3D Y CARRETERA FUTURISTA
+// BLOQUE 2 — MOTOR 3D DRIVE AI
+// AUTOMÓVIL · CÁMARA · AUTOPISTA · CIUDAD
 // ==========================================
 
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x030916);
-scene.fog=new THREE.FogExp2(0x030916,0.0022);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07101e);
+scene.fog = new THREE.FogExp2(0x07101e, 0.0018);
 
-const camera=new THREE.PerspectiveCamera(65,1,0.1,3000);
-camera.position.set(0,7,15);
+const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 2500);
+camera.position.set(0, 6, 16);
 
-const renderer=new THREE.WebGLRenderer({
- canvas:$("scene"),
- antialias:true,
- powerPreference:"high-performance"
+const renderer = new THREE.WebGLRenderer({
+ canvas: $("scene"),
+ antialias: true,
+ powerPreference: "high-performance"
 });
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.25;
 
-scene.add(new THREE.HemisphereLight(0x9bdfff,0x101525,2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
 
-const mainLight=new THREE.DirectionalLight(0xffffff,2.2);
-mainLight.position.set(-30,60,30);
-mainLight.castShadow=true;
-scene.add(mainLight);
+scene.add(new THREE.HemisphereLight(0xb8e5ff, 0x111827, 2));
 
-const blueLight=new THREE.PointLight(0x008cff,35,180);
-blueLight.position.set(-15,12,-30);
+const sunlight = new THREE.DirectionalLight(0xe4f4ff, 2.5);
+sunlight.position.set(-35, 65, 30);
+sunlight.castShadow = true;
+sunlight.shadow.mapSize.set(2048, 2048);
+sunlight.shadow.camera.left = -100;
+sunlight.shadow.camera.right = 100;
+sunlight.shadow.camera.top = 100;
+sunlight.shadow.camera.bottom = -100;
+scene.add(sunlight);
+
+const blueLight = new THREE.PointLight(0x008cff, 45, 220);
+blueLight.position.set(-18, 15, -35);
 scene.add(blueLight);
 
-const purpleLight=new THREE.PointLight(0x8b42ff,30,180);
-purpleLight.position.set(18,10,-70);
+const purpleLight = new THREE.PointLight(0x8b42ff, 35, 220);
+purpleLight.position.set(20, 12, -85);
 scene.add(purpleLight);
 
-let roadGroup=new THREE.Group();
-let cityGroup=new THREE.Group();
-let carGroup=new THREE.Group();
-scene.add(roadGroup,cityGroup,carGroup);
+const roadGroup = new THREE.Group();
+const cityGroup = new THREE.Group();
+const carGroup = new THREE.Group();
 
-let roadPoints=[];
-let roadLength=0;
-let carPosition=0;
-let roadWidth=19;
+scene.add(roadGroup, cityGroup, carGroup);
 
-function makeAsphaltTexture(){
- const canvas=document.createElement("canvas");
- canvas.width=512;
- canvas.height=512;
- const ctx=canvas.getContext("2d");
+let roadPoints = [];
+let routeCurve = null;
+let roadLength = 0;
+let roadWidth = 19;
+let carPosition = 0;
+let wheelMeshes = [];
+let cameraReady = false;
 
- ctx.fillStyle="#252b35";
- ctx.fillRect(0,0,512,512);
+// ------------------------------------------
+// LIMPIEZA SEGURA DE ESCENARIOS
+// ------------------------------------------
 
- for(let i=0;i<18000;i++){
-  const x=Math.random()*512;
-  const y=Math.random()*512;
-  const shade=35+Math.random()*55;
-  ctx.fillStyle=`rgba(${shade},${shade+3},${shade+8},${Math.random()*.35})`;
-  ctx.fillRect(x,y,1+Math.random()*2,1+Math.random()*2);
+function clearGroup(group) {
+ const geometries = new Set();
+ const materials = new Set();
+
+ group.traverse(object => {
+  if (object.geometry) geometries.add(object.geometry);
+
+  if (object.material) {
+   if (Array.isArray(object.material)) {
+    object.material.forEach(material => materials.add(material));
+   } else {
+    materials.add(object.material);
+   }
+  }
+ });
+
+ group.clear();
+
+ geometries.forEach(geometry => geometry.dispose());
+ materials.forEach(material => material.dispose());
+}
+
+// ------------------------------------------
+// TEXTURA DEL ASFALTO
+// ------------------------------------------
+
+function makeAsphaltTexture() {
+ const canvas = document.createElement("canvas");
+ canvas.width = 512;
+ canvas.height = 512;
+
+ const ctx = canvas.getContext("2d");
+ ctx.fillStyle = "#292e37";
+ ctx.fillRect(0, 0, 512, 512);
+
+ for (let i = 0; i < 26000; i++) {
+  const x = Math.random() * 512;
+  const y = Math.random() * 512;
+  const shade = 35 + Math.random() * 65;
+  const alpha = Math.random() * 0.35;
+
+  ctx.fillStyle = `rgba(${shade},${shade + 3},${shade + 8},${alpha})`;
+  ctx.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random() * 2);
  }
 
- for(let i=0;i<45;i++){
-  ctx.strokeStyle="rgba(170,190,210,.035)";
-  ctx.lineWidth=1;
+ for (let i = 0; i < 80; i++) {
+  ctx.strokeStyle = "rgba(190,210,230,0.045)";
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(Math.random()*512,Math.random()*512);
-  ctx.lineTo(Math.random()*512,Math.random()*512);
+  ctx.moveTo(Math.random() * 512, Math.random() * 512);
+  ctx.lineTo(Math.random() * 512, Math.random() * 512);
   ctx.stroke();
  }
 
- const texture=new THREE.CanvasTexture(canvas);
- texture.wrapS=THREE.RepeatWrapping;
- texture.wrapT=THREE.RepeatWrapping;
- texture.repeat.set(2,Math.max(5,roadLength/18));
- texture.colorSpace=THREE.SRGBColorSpace;
+ const texture = new THREE.CanvasTexture(canvas);
+ texture.wrapS = THREE.RepeatWrapping;
+ texture.wrapT = THREE.RepeatWrapping;
+ texture.repeat.set(2, Math.max(5, roadLength / 12));
+ texture.colorSpace = THREE.SRGBColorSpace;
+ texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
  return texture;
 }
 
-function clearGroup(group){
- while(group.children.length){
-  const object=group.children.pop();
-  object.traverse?.(child=>{
-   if(child.geometry)child.geometry.dispose();
-   if(child.material){
-    if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
-    else child.material.dispose();
-   }
-  });
- }
-}
+// ------------------------------------------
+// CONSTRUIR SUPERFICIES DE LA CARRETERA
+// ------------------------------------------
 
+function createRoadStrip(points, offset, width, height, material) {
+ const vertices = [];
+ const indices = [];
+ const uvs = [];
 
-function createRoadStrip(points,offset,width,height,material){
- const vertices=[];
- const indices=[];
- const uvs=[];
+ for (let i = 0; i < points.length; i++) {
+  const before = points[Math.max(0, i - 1)];
+  const after = points[Math.min(points.length - 1, i + 1)];
 
- for(let i=0;i<points.length;i++){
-  const before=points[Math.max(0,i-1)];
-  const after=points[Math.min(points.length-1,i+1)];
+  const dx = after.x - before.x;
+  const dz = after.z - before.z;
+  const len = Math.hypot(dx, dz) || 1;
 
-  const dx=after.x-before.x;
-  const dz=after.z-before.z;
-  const length=Math.hypot(dx,dz)||1;
+  const nx = -dz / len;
+  const nz = dx / len;
 
-  const nx=-dz/length;
-  const nz=dx/length;
-
-  const centerX=points[i].x+nx*offset;
-  const centerZ=points[i].z+nz*offset;
+  const cx = points[i].x + nx * offset;
+  const cz = points[i].z + nz * offset;
 
   vertices.push(
-   centerX+nx*width/2,height,centerZ+nz*width/2,
-   centerX-nx*width/2,height,centerZ-nz*width/2
+   cx + nx * width / 2, height, cz + nz * width / 2,
+   cx - nx * width / 2, height, cz - nz * width / 2
   );
 
-  uvs.push(0,i/8,1,i/8);
+  uvs.push(0, i / 8, 1, i / 8);
 
-  if(i<points.length-1){
-   const a=i*2;
-
-   // Orientación corregida: superficie visible desde arriba.
-   indices.push(
-    a,a+2,a+1,
-    a+1,a+2,a+3
-   );
+  if (i < points.length - 1) {
+   const a = i * 2;
+   indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
   }
  }
 
- const geometry=new THREE.BufferGeometry();
-
- geometry.setAttribute(
-  "position",
-  new THREE.Float32BufferAttribute(vertices,3)
- );
-
- geometry.setAttribute(
-  "uv",
-  new THREE.Float32BufferAttribute(uvs,2)
- );
-
+ const geometry = new THREE.BufferGeometry();
+ geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+ geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
  geometry.setIndex(indices);
  geometry.computeVertexNormals();
 
- const mesh=new THREE.Mesh(geometry,material);
- mesh.receiveShadow=true;
-
+ const mesh = new THREE.Mesh(geometry, material);
+ mesh.receiveShadow = true;
  roadGroup.add(mesh);
+
  return mesh;
 }
 
+function createRoadLine(points, offset, color, width, height) {
+ const vertices = [];
 
- 
-function createRoadLine(points,offset,color,width,height){
- const vertices=[];
+ for (let i = 0; i < points.length; i++) {
+  const before = points[Math.max(0, i - 1)];
+  const after = points[Math.min(points.length - 1, i + 1)];
 
- for(let i=0;i<points.length;i++){
-  const before=points[Math.max(0,i-1)];
-  const after=points[Math.min(points.length-1,i+1)];
-  const dx=after.x-before.x;
-  const dz=after.z-before.z;
-  const len=Math.hypot(dx,dz)||1;
-  const nx=-dz/len;
-  const nz=dx/len;
+  const dx = after.x - before.x;
+  const dz = after.z - before.z;
+  const len = Math.hypot(dx, dz) || 1;
 
-  vertices.push(
-   points[i].x+nx*offset,
+  const nx = -dz / len;
+  const nz = dx / len;
+
+  vertices.push(new THREE.Vector3(
+   points[i].x + nx * offset,
    height,
-   points[i].z+nz*offset
-  );
+   points[i].z + nz * offset
+  ));
  }
 
- const geometry=new THREE.BufferGeometry();
- geometry.setFromPoints(vertices.map(p=>new THREE.Vector3(p.x,p.y,p.z)));
+ const geometry = new THREE.BufferGeometry().setFromPoints(vertices);
 
- const line=new THREE.Line(
+ const line = new THREE.Line(
   geometry,
   new THREE.LineBasicMaterial({
    color,
-   transparent:true,
-   opacity:.95
+   linewidth: width,
+   transparent: true,
+   opacity: 0.95
   })
  );
+
  roadGroup.add(line);
  return line;
 }
 
-function create3DRoad(coords){
- clearGroup(roadGroup);
- clearGroup(cityGroup);
+// ------------------------------------------
+// LÍNEAS DISCONTINUAS DE LOS CARRILES
+// ------------------------------------------
 
- if(!coords||coords.length<2)return;
+function createDashedRoadLine(points, offset) {
+ for (let i = 0; i < points.length - 1; i += 12) {
+  const segment = points.slice(i, Math.min(i + 7, points.length));
 
- const origin=coords[0];
- const latitude=origin[1]*Math.PI/180;
- const raw=coords.map(point=>({
-  x:(point[0]-origin[0])*111320*Math.cos(latitude),
-  z:-(point[1]-origin[1])*111320
- }));
-
- let maxDistance=0;
- raw.forEach(p=>{
-  maxDistance=Math.max(maxDistance,Math.hypot(p.x,p.z));
- });
-
- const scale=Math.min(1,420/(maxDistance||1));
- const scaled=raw.map(p=>({
-  x:p.x*scale,
-  z:p.z*scale
- }));
-
- const curve=new THREE.CatmullRomCurve3(
-  scaled.map(p=>new THREE.Vector3(p.x,0,p.z)),
-  false,
-  "centripetal"
- );
-
- const divisions=Math.max(120,Math.min(900,scaled.length*8));
- roadPoints=curve.getPoints(divisions);
- routeCurve=curve;
- roadLength=curve.getLength();
- roadWidth=19;
-
- const asphaltTexture=makeAsphaltTexture();
-
- const asphalt=new THREE.MeshStandardMaterial({
-  map:asphaltTexture,
-  color:0xb9c4d2,
-  roughness:.88,
-  metalness:.08
- });
-
- const shoulder=new THREE.MeshStandardMaterial({
-  color:0x343d49,
-  roughness:.9
- });
-
- const edgeMaterial=new THREE.MeshStandardMaterial({
-  color:0x00cfff,
-  emissive:0x006caa,
-  emissiveIntensity:1.7,
-  metalness:.6,
-  roughness:.35
- });
-
- const roadSurface=new THREE.MeshStandardMaterial({
-  color:0x202833,
-  roughness:.9
- });
-
- createRoadStrip(roadPoints,0,roadWidth,0,asphalt);
- createRoadStrip(roadPoints,-11.2,3.4,-.04,shoulder);
- createRoadStrip(roadPoints,11.2,3.4,-.04,shoulder);
-
- // Bordes luminosos de la autopista
- createRoadLine(roadPoints,-9.35,0x00dfff,.16,.045);
- createRoadLine(roadPoints,9.35,0x00dfff,.16,.045);
-
- // Líneas blancas de carriles
- createRoadLine(roadPoints,-4.65,0xdceaf5,.12,.035);
- createRoadLine(roadPoints,4.65,0xdceaf5,.12,.035);
-
- // Separador central discontinuo
- for(let i=0;i<roadPoints.length-1;i+=8){
-  const segment=roadPoints.slice(i,Math.min(i+5,roadPoints.length));
-  if(segment.length>1){
-   createRoadLine(segment,0,0xffffff,.15,.04);
+  if (segment.length > 1) {
+   createRoadLine(segment, offset, 0xe8f5ff, 0.15, 0.045);
   }
  }
+}
 
- // Barreras laterales metálicas
- const barrierMaterial=new THREE.MeshStandardMaterial({
-  color:0x637d91,
-  metalness:.8,
-  roughness:.3
+// ------------------------------------------
+// BARRERAS Y SOPORTES LATERALES
+// ------------------------------------------
+
+function createBarriers(points) {
+ const railMaterial = new THREE.MeshStandardMaterial({
+  color: 0x647d91,
+  metalness: 0.85,
+  roughness: 0.28
  });
 
- [-1,1].forEach(side=>{
-  const railPoints=roadPoints.map((p,i)=>{
-   const before=roadPoints[Math.max(0,i-1)];
-   const after=roadPoints[Math.min(roadPoints.length-1,i+1)];
-   const dx=after.x-before.x;
-   const dz=after.z-before.z;
-   const len=Math.hypot(dx,dz)||1;
+ const supportMaterial = new THREE.MeshStandardMaterial({
+  color: 0x243b50,
+  metalness: 0.7,
+  roughness: 0.4
+ });
+
+ [-1, 1].forEach(side => {
+  const railPoints = points.map((p, i) => {
+   const before = points[Math.max(0, i - 1)];
+   const after = points[Math.min(points.length - 1, i + 1)];
+
+   const dx = after.x - before.x;
+   const dz = after.z - before.z;
+   const len = Math.hypot(dx, dz) || 1;
+
    return new THREE.Vector3(
-    p.x+(-dz/len)*side*12.7,
-    1.15,
-    p.z+(dx/len)*side*12.7
+    p.x + (-dz / len) * side * 12.7,
+    1.1,
+    p.z + (dx / len) * side * 12.7
    );
   });
 
-  const railCurve=new THREE.CatmullRomCurve3(railPoints);
-  const rail=new THREE.Mesh(
-   new THREE.TubeGeometry(railCurve,divisions,0.13,8,false),
-   barrierMaterial
+  const curve = new THREE.CatmullRomCurve3(railPoints);
+
+  const rail = new THREE.Mesh(
+   new THREE.TubeGeometry(curve, Math.max(80, points.length), 0.12, 8, false),
+   railMaterial
   );
+
+  rail.castShadow = true;
   roadGroup.add(rail);
 
-  for(let i=12;i<roadPoints.length;i+=18){
-   const p=railPoints[i];
-   const post=new THREE.Mesh(
-    new THREE.BoxGeometry(.18,1.1,.18),
-    barrierMaterial
+  for (let i = 8; i < railPoints.length; i += 15) {
+   const post = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 1.1, 0.18),
+    supportMaterial
    );
-   post.position.set(p.x,.55,p.z);
+
+   post.position.copy(railPoints[i]);
+   post.position.y = 0.55;
+   post.castShadow = true;
    roadGroup.add(post);
   }
  });
+}
 
- // Suelo de la ciudad
- const ground=new THREE.Mesh(
-  new THREE.PlaneGeometry(1800,1800),
+// ------------------------------------------
+// CIUDAD FUTURISTA
+// ------------------------------------------
+
+function createCity(points) {
+ const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(2200, 2200),
   new THREE.MeshStandardMaterial({
-   color:0x071321,
-   roughness:1
+   color: 0x081522,
+   roughness: 1
   })
  );
- ground.rotation.x=-Math.PI/2;
- ground.position.y=-.25;
- ground.position.z=-roadLength*.35;
- ground.receiveShadow=true;
+
+ ground.rotation.x = -Math.PI / 2;
+ ground.position.set(0, -0.3, -roadLength * 0.35);
+ ground.receiveShadow = true;
  cityGroup.add(ground);
 
- // Edificios futuristas a ambos lados
- const buildingMaterials=[
-  0x10283e,0x142d49,0x17243d,0x1b3150,0x101f35
- ].map(color=>new THREE.MeshStandardMaterial({
+ const buildingMaterials = [
+  0x10283e,
+  0x142d49,
+  0x17243d,
+  0x1b3150,
+  0x101f35
+ ].map(color => new THREE.MeshStandardMaterial({
   color,
-  metalness:.55,
-  roughness:.48
+  metalness: 0.55,
+  roughness: 0.42
  }));
 
- const windowMaterial=new THREE.MeshStandardMaterial({
-  color:0x54dfff,
-  emissive:0x168acb,
-  emissiveIntensity:1.4
- });
+ const windowMaterials = [
+  new THREE.MeshStandardMaterial({
+   color: 0x55dfff,
+   emissive: 0x168acb,
+   emissiveIntensity: 1.8
+  }),
+  new THREE.MeshStandardMaterial({
+   color: 0x9a6aff,
+   emissive: 0x5422bb,
+   emissiveIntensity: 1.5
+  })
+ ];
 
- const buildingCount=Math.min(150,Math.max(55,Math.floor(roadLength/3)));
+ const buildingCount = Math.min(
+  130,
+  Math.max(55, Math.floor(roadLength / 3))
+ );
 
- for(let i=0;i<buildingCount;i++){
-  const index=Math.floor(Math.random()*roadPoints.length);
-  const p=roadPoints[index];
-  const before=roadPoints[Math.max(0,index-1)];
-  const after=roadPoints[Math.min(roadPoints.length-1,index+1)];
+ for (let i = 0; i < buildingCount; i++) {
+  const index = Math.floor(Math.random() * points.length);
+  const p = points[index];
 
-  const dx=after.x-before.x;
-  const dz=after.z-before.z;
-  const len=Math.hypot(dx,dz)||1;
-  const side=Math.random()<.5?-1:1;
-  const distance=24+Math.random()*100;
+  const before = points[Math.max(0, index - 1)];
+  const after = points[Math.min(points.length - 1, index + 1)];
 
-  const x=p.x+(-dz/len)*side*distance;
-  const z=p.z+(dx/len)*side*distance;
+  const dx = after.x - before.x;
+  const dz = after.z - before.z;
+  const len = Math.hypot(dx, dz) || 1;
 
-  const w=7+Math.random()*13;
-  const h=12+Math.random()*65;
-  const d=8+Math.random()*15;
+  const side = Math.random() < 0.5 ? -1 : 1;
+  const distance = 27 + Math.random() * 100;
 
-  const building=new THREE.Mesh(
-   new THREE.BoxGeometry(w,h,d),
-   buildingMaterials[Math.floor(Math.random()*buildingMaterials.length)]
+  const x = p.x + (-dz / len) * side * distance;
+  const z = p.z + (dx / len) * side * distance;
+
+  const w = 8 + Math.random() * 14;
+  const h = 15 + Math.random() * 65;
+  const d = 9 + Math.random() * 17;
+
+  const material = buildingMaterials[
+   Math.floor(Math.random() * buildingMaterials.length)
+  ];
+
+  const building = new THREE.Mesh(
+   new THREE.BoxGeometry(w, h, d),
+   material
   );
 
-  building.position.set(x,h/2-.1,z);
-  building.castShadow=true;
-  building.receiveShadow=true;
+  building.position.set(x, h / 2 - 0.1, z);
+  building.castShadow = true;
+  building.receiveShadow = true;
   cityGroup.add(building);
 
-  // Luces de ventanas
-  for(let floor=1;floor<h/4;floor++){
-   if(Math.random()>.45)continue;
+  const windowMaterial = windowMaterials[
+   Math.floor(Math.random() * windowMaterials.length)
+  ];
 
-   const windowMesh=new THREE.Mesh(
-    new THREE.BoxGeometry(.65,.55,.08),
+  for (let floor = 1; floor < h / 4; floor++) {
+   if (Math.random() > 0.55) continue;
+
+   const windowMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.8, 0.65, 0.08),
     windowMaterial
    );
+
    windowMesh.position.set(
-    x-w*.25+Math.random()*w*.5,
-    floor*3.2,
-    z-d/2-.06
+    x - w * 0.35 + Math.random() * w * 0.7,
+    floor * 3.2,
+    z - d / 2 - 0.06
    );
+
    cityGroup.add(windowMesh);
   }
+
+  // Iluminación vertical de algunos edificios
+  if (Math.random() > 0.55) {
+   const strip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, h * 0.8, 0.12),
+    windowMaterials[0]
+   );
+
+   strip.position.set(x + w / 2 + 0.08, h / 2, z);
+   cityGroup.add(strip);
+  }
  }
+}
+
+// ------------------------------------------
+// CREAR CARRETERA COMPLETA
+// ------------------------------------------
+
+function create3DRoad(coords) {
+ clearGroup(roadGroup);
+ clearGroup(cityGroup);
+
+ if (!coords || coords.length < 2) return;
+
+ const origin = coords[0];
+ const latitude = origin[1] * Math.PI / 180;
+
+ const raw = coords.map(point => ({
+  x: (point[0] - origin[0]) * 111320 * Math.cos(latitude),
+  z: -(point[1] - origin[1]) * 111320
+ }));
+
+ let maxDistance = 0;
+
+ raw.forEach(p => {
+  maxDistance = Math.max(maxDistance, Math.hypot(p.x, p.z));
+ });
+
+ const scale = Math.min(1, 420 / (maxDistance || 1));
+
+ const scaled = raw.map(p => ({
+  x: p.x * scale,
+  z: p.z * scale
+ }));
+
+ routeCurve = new THREE.CatmullRomCurve3(
+  scaled.map(p => new THREE.Vector3(p.x, 0, p.z)),
+  false,
+  "centripetal",
+  0.35
+ );
+
+ const divisions = Math.max(180, Math.min(1000, scaled.length * 10));
+
+ roadPoints = routeCurve.getPoints(divisions);
+ roadLength = routeCurve.getLength();
+ roadWidth = 19;
+
+ const asphaltTexture = makeAsphaltTexture();
+
+ const asphalt = new THREE.MeshStandardMaterial({
+  map: asphaltTexture,
+  color: 0xd0d7df,
+  roughness: 0.88,
+  metalness: 0.08
+ });
+
+ const shoulder = new THREE.MeshStandardMaterial({
+  color: 0x343d49,
+  roughness: 0.92
+ });
+
+ const edgeMaterial = new THREE.MeshStandardMaterial({
+  color: 0x00cfff,
+  emissive: 0x006caa,
+  emissiveIntensity: 1.8,
+  metalness: 0.55,
+  roughness: 0.3
+ });
+
+ const roadEdge = new THREE.MeshStandardMaterial({
+  color: 0x8796a5,
+  roughness: 0.8
+ });
+
+ // Arcén y superficie principal
+ createRoadStrip(roadPoints, 0, roadWidth, 0, asphalt);
+ createRoadStrip(roadPoints, -11.2, 3.4, -0.04, shoulder);
+ createRoadStrip(roadPoints, 11.2, 3.4, -0.04, shoulder);
+
+ // Bordes exteriores y líneas de luz
+ createRoadStrip(roadPoints, -9.55, 0.12, 0.035, edgeMaterial);
+ createRoadStrip(roadPoints, 9.55, 0.12, 0.035, edgeMaterial);
+
+ // Carriles blancos
+ createRoadLine(roadPoints, -4.65, 0xe8f3ff, 0.15, 0.04);
+ createRoadLine(roadPoints, 4.65, 0xe8f3ff, 0.15, 0.04);
+
+ // Separadores discontinuos
+ createDashedRoadLine(roadPoints, 0);
+
+ // Límites de los arcenes
+ createRoadLine(roadPoints, -12.9, 0x8da4b7, 0.12, 0.02);
+ createRoadLine(roadPoints, 12.9, 0x8da4b7, 0.12, 0.02);
+
+ createBarriers(roadPoints);
+ createCity(roadPoints);
 
  createCar();
- carPosition=0;
- updateCar(0);
+
+ progress = 0;
+ carPosition = 0;
+ cameraReady = false;
+
+ updateCar(0, 0.016);
 }
 
 // ==========================================
-// MODELO 3D DEL AUTOMÓVIL
+// AUTOMÓVIL 3D DETALLADO
 // ==========================================
 
-function createCar(){
+function createCar() {
  clearGroup(carGroup);
+ wheelMeshes = [];
 
- const color=$("vehicleColor").value||"#16bde8";
+ const color = $("vehicleColor").value || "#16bde8";
+ const type = $("vehicleType").value;
 
- const bodyMaterial=new THREE.MeshPhysicalMaterial({
+ const isSUV = type === "suv" || type === "offroad";
+ const isPickup = type === "pickup";
+
+ const width = isSUV ? 2.2 : 1.95;
+ const length = isPickup ? 4.8 : 4.35;
+ const bodyHeight = isSUV ? 0.95 : 0.78;
+
+ const bodyMaterial = new THREE.MeshPhysicalMaterial({
   color,
-  metalness:.78,
-  roughness:.22,
-  clearcoat:1,
-  clearcoatRoughness:.12
+  metalness: 0.72,
+  roughness: 0.2,
+  clearcoat: 1,
+  clearcoatRoughness: 0.12
  });
 
- const darkMaterial=new THREE.MeshStandardMaterial({
-  color:0x07101b,
-  metalness:.65,
-  roughness:.3
+ const darkMaterial = new THREE.MeshStandardMaterial({
+  color: 0x080e16,
+  metalness: 0.55,
+  roughness: 0.35
  });
 
- const glassMaterial=new THREE.MeshPhysicalMaterial({
-  color:0x102c43,
-  metalness:.55,
-  roughness:.12,
-  transparent:true,
-  opacity:.85
+ const glassMaterial = new THREE.MeshPhysicalMaterial({
+  color: 0x102d43,
+  metalness: 0.45,
+  roughness: 0.12,
+  clearcoat: 1,
+  transparent: true,
+  opacity: 0.9
  });
 
- const tireMaterial=new THREE.MeshStandardMaterial({
-  color:0x080b10,
-  roughness:.9
+ const tireMaterial = new THREE.MeshStandardMaterial({
+  color: 0x080a0e,
+  roughness: 0.95
  });
 
- const wheelMetal=new THREE.MeshStandardMaterial({
-  color:0x8da9bc,
-  metalness:.9,
-  roughness:.2
+ const rimMaterial = new THREE.MeshStandardMaterial({
+  color: 0xa8bac9,
+  metalness: 0.95,
+  roughness: 0.2
  });
 
- const headlightMaterial=new THREE.MeshStandardMaterial({
-  color:0xbaf8ff,
-  emissive:0x00cfff,
-  emissiveIntensity:4
+ const headlightMaterial = new THREE.MeshStandardMaterial({
+  color: 0xd9fbff,
+  emissive: 0x6beaff,
+  emissiveIntensity: 3
  });
 
- const tailMaterial=new THREE.MeshStandardMaterial({
-  color:0xff244e,
-  emissive:0xff0033,
-  emissiveIntensity:3
+ const tailMaterial = new THREE.MeshStandardMaterial({
+  color: 0xff234f,
+  emissive: 0xff0033,
+  emissiveIntensity: 2.5
  });
 
- const type=$("vehicleType").value;
- let width=type==="suv"||type==="offroad"?2.25:1.95;
- let length=type==="pickup"?4.8:4.3;
- let height=type==="suv"||type==="offroad"?1.25:0.85;
+ function addBox(w, h, d, material, x, y, z, bevel = false) {
+  const mesh = new THREE.Mesh(
+   new THREE.BoxGeometry(w, h, d),
+   material
+  );
 
- const body=new THREE.Mesh(
-  new THREE.BoxGeometry(width,height,length),
-  bodyMaterial
- );
- body.position.y=1.05;
- body.castShadow=true;
- carGroup.add(body);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  carGroup.add(mesh);
 
- const cabin=new THREE.Mesh(
-  new THREE.BoxGeometry(width*.78,.85,length*.48),
-  glassMaterial
- );
- cabin.position.set(0,1.83,-.2);
- cabin.castShadow=true;
- carGroup.add(cabin);
+  return mesh;
+ }
 
- const roof=new THREE.Mesh(
-  new THREE.BoxGeometry(width*.72,.13,length*.45),
-  bodyMaterial
- );
- roof.position.set(0,2.28,-.2);
- carGroup.add(roof);
+ // Chasis inferior
+ addBox(width * 0.94, 0.28, length * 0.94, darkMaterial, 0, 0.72, 0);
+
+ // Carrocería principal
+ addBox(width, bodyHeight, length, bodyMaterial, 0, 1.05, 0);
 
  // Capó delantero
- const hood=new THREE.Mesh(
-  new THREE.BoxGeometry(width*.9,.2,length*.28),
-  bodyMaterial
- );
- hood.position.set(0,1.45,-1.42);
- carGroup.add(hood);
+ addBox(width * 0.9, 0.16, 1.18, bodyMaterial, 0, 1.48, -1.48);
 
- // Parachoques
- const bumper=new THREE.Mesh(
-  new THREE.BoxGeometry(width*1.04,.25,.25),
-  darkMaterial
- );
- bumper.position.set(0,.75,-2.15);
- carGroup.add(bumper);
+ // Parte trasera
+ addBox(width * 0.94, 0.2, 0.72, bodyMaterial, 0, 1.35, 1.78);
 
- // Faros delanteros
- [-1,1].forEach(side=>{
-  const light=new THREE.Mesh(
-   new THREE.BoxGeometry(.48,.13,.12),
-   headlightMaterial
-  );
-  light.position.set(side*width*.32,1.28,-2.18);
-  carGroup.add(light);
+ // Cabina
+ addBox(width * 0.78, 0.78, length * 0.47, glassMaterial, 0, 1.88, -0.15);
 
-  const rearLight=new THREE.Mesh(
-   new THREE.BoxGeometry(.42,.13,.1),
-   tailMaterial
-  );
-  rearLight.position.set(side*width*.32,1.25,2.18);
-  carGroup.add(rearLight);
+ // Techo
+ addBox(width * 0.76, 0.13, length * 0.43, bodyMaterial, 0, 2.29, -0.15);
 
-  const wheel=new THREE.Mesh(
-   new THREE.CylinderGeometry(.48,.48,.28,32),
-   tireMaterial
-  );
-  wheel.rotation.z=Math.PI/2;
-  wheel.position.set(side*(width/2+.04),.55,-1.35);
-  wheel.castShadow=true;
-  carGroup.add(wheel);
+ // Parachoques delantero y trasero
+ addBox(width * 1.04, 0.22, 0.2, darkMaterial, 0, 0.76, -2.2);
+ addBox(width * 1.04, 0.22, 0.2, darkMaterial, 0, 0.76, 2.2);
 
-  const rearWheel=wheel.clone();
-  rearWheel.position.z=1.35;
-  carGroup.add(rearWheel);
+ // Parrilla delantera
+ addBox(width * 0.43, 0.28, 0.045, darkMaterial, 0, 1.05, -2.22);
 
-  const hub=new THREE.Mesh(
-   new THREE.CylinderGeometry(.22,.22,.3,24),
-   wheelMetal
-  );
-  hub.rotation.z=Math.PI/2;
-  hub.position.set(side*(width/2+.05),.55,-1.35);
-  carGroup.add(hub);
+ // Faros y luces traseras
+ [-1, 1].forEach(side => {
+  addBox(0.5, 0.14, 0.1, headlightMaterial, side * width * 0.32, 1.35, -2.18);
+  addBox(0.48, 0.15, 0.1, tailMaterial, side * width * 0.32, 1.32, 2.18);
 
-  const rearHub=hub.clone();
-  rearHub.position.z=1.35;
-  carGroup.add(rearHub);
+  // Retrovisores
+  addBox(0.22, 0.15, 0.3, darkMaterial, side * width * 0.53, 1.7, -0.55);
+
+  // Ruedas y llantas
+  [-1.42, 1.42].forEach(z => {
+   const wheel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.47, 0.47, 0.3, 32),
+    tireMaterial
+   );
+
+   wheel.rotation.z = Math.PI / 2;
+   wheel.position.set(side * (width / 2 + 0.05), 0.55, z);
+   wheel.castShadow = true;
+   carGroup.add(wheel);
+   wheelMeshes.push(wheel);
+
+   const rim = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.27, 0.27, 0.32, 24),
+    rimMaterial
+   );
+
+   rim.rotation.z = Math.PI / 2;
+   rim.position.set(side * (width / 2 + 0.06), 0.55, z);
+   carGroup.add(rim);
+
+   // Centro de la llanta
+   const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.34, 16),
+    darkMaterial
+   );
+
+   hub.rotation.z = Math.PI / 2;
+   hub.position.copy(rim.position);
+   carGroup.add(hub);
+  });
  });
 
- carGroup.position.y=0;
+ // Luces inferiores azules
+ const underglow = new THREE.PointLight(0x00bfff, 2.5, 7);
+ underglow.position.set(0, 0.25, 0);
+ carGroup.add(underglow);
+
+ // Escape trasero
+ [-0.55, 0.55].forEach(x => {
+  const exhaust = new THREE.Mesh(
+   new THREE.CylinderGeometry(0.09, 0.09, 0.18, 16),
+   rimMaterial
+  );
+
+  exhaust.rotation.x = Math.PI / 2;
+  exhaust.position.set(x, 0.62, 2.2);
+  carGroup.add(exhaust);
+ });
+
+ carGroup.position.y = 0;
 }
 
 // ==========================================
-// MOVIMIENTO Y CÁMARA
+// MOVIMIENTO SUAVE Y CÁMARA DE SEGUIMIENTO
 // ==========================================
 
+const cameraLookTarget = new THREE.Vector3();
+const desiredCameraPosition = new THREE.Vector3();
+const desiredLookPosition = new THREE.Vector3();
 
-function updateCar(distance){
- if(!roadPoints.length)return;
+function updateCar(distance, delta = 0.016) {
+ if (!routeCurve || !roadPoints.length) return;
 
- const index=Math.max(0,Math.min(
-  roadPoints.length-2,
-  Math.floor(distance*(roadPoints.length-1))
- ));
+ const t = THREE.MathUtils.clamp(distance, 0, 1);
 
- const p=roadPoints[index];
- const next=roadPoints[index+1];
+ const position = routeCurve.getPointAt(t);
+ const tangent = routeCurve.getTangentAt(t).normalize();
 
- const dx=next.x-p.x;
- const dz=next.z-p.z;
+ // Orientación correcta: el frontal del vehículo apunta a -Z
+ const angle = Math.atan2(-tangent.x, -tangent.z);
 
- const angle=Math.atan2(dx,-dz);
+ carGroup.position.set(position.x, 0, position.z);
+ carGroup.rotation.y = angle;
 
- // Posición y orientación del automóvil
- carGroup.position.set(p.x,0,p.z);
- carGroup.rotation.y=-angle;
+ // Giro visual de las ruedas
+ wheelMeshes.forEach(wheel => {
+  wheel.rotation.x += delta * 3.5;
+ });
 
- // Cámara detrás y ligeramente elevada
- const cameraOffset=new THREE.Vector3(
-  -Math.sin(angle)*12,
-  5.2,
-  Math.cos(angle)*12
+ // Cámara detrás del automóvil, siguiendo la dirección real
+ const cameraDistance = 11.5;
+ const cameraHeight = 5.1;
+
+ desiredCameraPosition.set(
+  position.x - tangent.x * cameraDistance,
+  cameraHeight,
+  position.z - tangent.z * cameraDistance
  );
 
- const targetCamera=carGroup.position.clone().add(cameraOffset);
-
- camera.position.lerp(targetCamera,.16);
-
- // La cámara mira hacia delante de la carretera
- const lookTarget=new THREE.Vector3(
-  p.x+Math.sin(angle)*18,
+ // La cámara mira un poco más adelante que el coche
+ desiredLookPosition.set(
+  position.x + tangent.x * 17,
   1.2,
-  p.z-Math.cos(angle)*18
+  position.z + tangent.z * 17
  );
 
- camera.lookAt(lookTarget);
+ if (!cameraReady) {
+  camera.position.copy(desiredCameraPosition);
+  cameraLookTarget.copy(desiredLookPosition);
+  cameraReady = true;
+ } else {
+  const smooth = 1 - Math.exp(-4.5 * Math.max(delta, 0.001));
+
+  camera.position.lerp(desiredCameraPosition, smooth);
+  cameraLookTarget.lerp(desiredLookPosition, smooth);
+ }
+
+ camera.lookAt(cameraLookTarget);
+ carPosition = t;
 }
 
-function startSimulation(){
- if(!realRouteAvailable||roadPoints.length<2){
+// ==========================================
+// INICIO Y DETENCIÓN DE LA CONDUCCIÓN
+// ==========================================
+
+function startSimulation() {
+ if (!realRouteAvailable || roadPoints.length < 2) {
   show("Primero activa el GPS y calcula una ruta.");
   return;
  }
 
- simulation=true;
- progress=0;
- lastFrame=performance.now();
- $("sceneStatus").textContent="DRIVING";
+ simulation = true;
+ progress = 0;
+ lastFrame = performance.now();
+ cameraReady = false;
+
+ updateCar(0, 0.016);
+
+ $("sceneStatus").textContent = "DRIVING";
  show("Conducción 3D iniciada.");
  say("Iniciando conducción.");
 }
 
-function stopSimulation(){
- simulation=false;
- $("speed").textContent="0";
- $("sceneStatus").textContent="ROUTE READY";
+function stopSimulation() {
+ simulation = false;
+ $("speed").textContent = "0";
+ $("sceneStatus").textContent = realRouteAvailable ? "ROUTE READY" : "3D DEMO READY";
  show("Simulación detenida.");
 }
 
-function animate(time){
+// ==========================================
+// ANIMACIÓN PRINCIPAL
+// ==========================================
+
+function animate(time) {
  requestAnimationFrame(animate);
 
- if(simulation&&roadPoints.length>1){
-  const delta=Math.min((time-lastFrame)/1000,.05);
-  progress+=delta/simulationDuration;
+ const delta = lastFrame
+  ? Math.min((time - lastFrame) / 1000, 0.05)
+  : 0.016;
 
-  if(progress>=1){
-   progress=1;
-   simulation=false;
-   $("speed").textContent="0";
-   $("sceneStatus").textContent="ARRIVED";
+ if (simulation && roadPoints.length > 1) {
+  progress += delta / simulationDuration;
+
+  if (progress >= 1) {
+   progress = 1;
+   simulation = false;
+
+   $("speed").textContent = "0";
+   $("sceneStatus").textContent = "ARRIVED";
+
    show("Has llegado al final de la ruta.");
    say("Has llegado a tu destino.");
-  }else{
-   $("speed").textContent=String(Math.round(70+Math.sin(time*.001)*8));
+  } else {
+   $("speed").textContent = String(
+    Math.round(75 + Math.sin(time * 0.001) * 7)
+   );
   }
 
-  updateCar(progress);
+  updateCar(progress, delta);
  }
 
- lastFrame=time;
- renderer.render(scene,camera);
+ // Movimiento suave de iluminación ambiental
+ blueLight.position.x = -18 + Math.sin(time * 0.0002) * 5;
+ purpleLight.position.x = 20 + Math.cos(time * 0.00018) * 5;
+
+ renderer.render(scene, camera);
+ lastFrame = time;
 }
 
-function resizeScene(){
- const canvas=$("scene");
- const width=canvas.clientWidth;
- const height=canvas.clientHeight;
+// ==========================================
+// AJUSTE DE TAMAÑO
+// ==========================================
 
- if(!width||!height)return;
+function resizeScene() {
+ const canvas = $("scene");
+ const width = canvas.clientWidth;
+ const height = canvas.clientHeight;
 
- renderer.setSize(width,height,false);
- camera.aspect=width/height;
+ if (!width || !height) return;
+
+ renderer.setSize(width, height, false);
+
+ camera.aspect = width / height;
  camera.updateProjectionMatrix();
 }
 
-window.addEventListener("resize",resizeScene);
+window.addEventListener("resize", resizeScene);
+window.addEventListener("orientationchange", () => {
+ setTimeout(resizeScene, 300);
+});
+
 resizeScene();
 requestAnimationFrame(animate);
+
 
 // ==========================================
 // BLOQUE 3 — CONTROLES Y CONEXIÓN DEL SISTEMA
