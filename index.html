@@ -3,859 +3,634 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI - Intelligent Navigation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRIVE AI — Futuristic Navigation</title>
 
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
 
 <style>
-:root{
-  --cyan:#00e5ff;
-  --blue:#087cff;
-  --panel:rgba(5,17,35,.94);
-  --text:#eafaff;
-}
 *{box-sizing:border-box}
-body{
-  margin:0;
-  background:#06101d;
-  color:var(--text);
-  font-family:Arial,sans-serif;
-  overflow:hidden;
+body{margin:0;background:#050b14;color:#eaf6ff;font-family:Arial,sans-serif}
+header{height:65px;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;background:#091523;border-bottom:1px solid #17334b}
+.logo{font-size:23px;font-weight:900;letter-spacing:3px;color:#45d9ff}
+.logo span{color:white}
+.status{font-size:12px;color:#57e8ad}
+main{padding:14px;max-width:1600px;margin:auto}
+.panel{background:#0b1928;border:1px solid #183a52;border-radius:13px;padding:14px;margin-bottom:13px}
+.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+input,select,button{width:100%;padding:13px;border-radius:8px;border:1px solid #25475d;background:#102337;color:white;font-size:14px}
+button{cursor:pointer;background:#087da6;border:0;font-weight:bold}
+button:hover{background:#09a8d4}
+button.secondary{background:#18354a}
+button.stop{background:#8c293b}
+.vehicle-layout{display:grid;grid-template-columns:1.5fr 1fr;gap:13px}
+h3{font-size:14px;color:#58dfff;letter-spacing:1px;margin:0 0 12px}
+#map{height:410px;border-radius:10px;overflow:hidden}
+#scene{height:410px;width:100%;display:block;border-radius:10px;background:#071321}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.metric{background:#102337;padding:12px;border-radius:8px;text-align:center}
+.metric strong{display:block;font-size:20px;color:#50dcff;margin-bottom:5px}
+.metric small{font-size:10px;color:#9db7ca}
+#message{font-size:13px;color:#a8c9dc;min-height:20px;margin-top:10px}
+.vehicle-info{font-size:12px;color:#9cb9ce;margin-top:10px}
+@media(max-width:800px){
+ .vehicle-layout{grid-template-columns:1fr}
+ .controls{grid-template-columns:1fr 1fr}
+ #map,#scene{height:320px}
 }
-#map{
-  position:absolute;
-  inset:0;
-  background:#071525;
-}
-.topbar{
-  position:absolute;
-  z-index:5;
-  top:14px;
-  left:14px;
-  right:14px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  pointer-events:none;
-}
-.brand,.gps-pill{
-  background:var(--panel);
-  border:1px solid #00dfff66;
-  border-radius:14px;
-  padding:12px 16px;
-  box-shadow:0 0 20px #00cfff22;
-  pointer-events:auto;
-}
-.brand strong{
-  color:var(--cyan);
-  letter-spacing:3px;
-  font-size:19px;
-}
-.brand small{
-  display:block;
-  color:#9ab7cb;
-  margin-top:4px;
-  font-size:10px;
-  letter-spacing:2px;
-}
-.gps-pill{
-  font-size:12px;
-  color:#9df7ff;
-}
-.panel{
-  position:absolute;
-  z-index:5;
-  top:90px;
-  left:14px;
-  width:310px;
-  max-height:calc(100vh - 110px);
-  overflow:auto;
-  padding:16px;
-  background:var(--panel);
-  border:1px solid #00dfff66;
-  border-radius:18px;
-  box-shadow:0 0 30px #001e3d88;
-  backdrop-filter:blur(14px);
-}
-.panel h2{
-  font-size:14px;
-  letter-spacing:2px;
-  color:var(--cyan);
-  margin:2px 0 14px;
-}
-.field-label{
-  display:block;
-  color:#9bb9cc;
-  font-size:11px;
-  margin:12px 0 6px;
-}
-input,select{
-  width:100%;
-  padding:12px;
-  border:1px solid #1d6482;
-  border-radius:9px;
-  color:white;
-  background:#081b30;
-  outline:none;
-  font-size:14px;
-}
-button{
-  border:1px solid #00dfff88;
-  border-radius:9px;
-  padding:11px;
-  color:white;
-  background:linear-gradient(120deg,#07538a,#087bd2);
-  cursor:pointer;
-  font-weight:bold;
-  font-size:12px;
-}
-button:hover{filter:brightness(1.2)}
-button.secondary{background:#102a40}
-button.danger{background:#46202d;border-color:#b44c69}
-.actions{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:8px;
-  margin-top:12px;
-}
-.actions button{width:100%}
-.full{width:100%;margin-top:9px}
-.status{
-  margin-top:12px;
-  padding:11px;
-  border-radius:9px;
-  background:#061323;
-  border:1px solid #16415d;
-  color:#a9eaff;
-  font-size:12px;
-  line-height:1.5;
-  overflow-wrap:anywhere;
-}
-.stats{
-  position:absolute;
-  z-index:5;
-  bottom:18px;
-  left:50%;
-  transform:translateX(-50%);
-  width:min(570px,calc(100% - 28px));
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:8px;
-}
-.stat{
-  padding:13px 8px;
-  text-align:center;
-  border-radius:13px;
-  border:1px solid #00dfff66;
-  background:var(--panel);
-  box-shadow:0 0 20px #001e3d66;
-}
-.stat strong{
-  display:block;
-  font-size:19px;
-  color:var(--cyan);
-}
-.stat span{
-  display:block;
-  color:#9bb9cc;
-  font-size:10px;
-  margin-top:5px;
-}
-.voicebox{
-  position:absolute;
-  z-index:5;
-  right:14px;
-  bottom:18px;
-  width:190px;
-  padding:13px;
-  background:var(--panel);
-  border:1px solid #00dfff66;
-  border-radius:14px;
-}
-.voicebox h3{
-  font-size:12px;
-  color:var(--cyan);
-  margin:0 0 9px;
-}
-.voicebox button{width:100%;margin-top:6px}
-#voiceStatus{
-  font-size:10px;
-  color:#9bb9cc;
-  margin:8px 0 0;
-}
-.car-marker{
-  font-size:34px;
-  line-height:1;
-  filter:drop-shadow(0 0 10px #00e5ff);
-  transform-origin:center;
-}
-.maplibregl-ctrl-group{
-  background:#071a2b!important;
-}
-.maplibregl-ctrl-group button{
-  background-color:#071a2b!important;
-}
-.maplibregl-ctrl button .maplibregl-ctrl-icon{
-  filter:invert(1);
-}
-@media(max-width:700px){
-  .topbar{top:8px;left:8px;right:8px}
-  .brand,.gps-pill{padding:9px 11px}
-  .brand strong{font-size:15px}
-  .panel{
-    top:68px;
-    left:8px;
-    width:min(285px,calc(100% - 16px));
-    max-height:48vh;
-    padding:12px;
-  }
-  .voicebox{
-    right:8px;
-    bottom:91px;
-    width:145px;
-    padding:9px;
-  }
-  .stats{
-    bottom:8px;
-    width:calc(100% - 16px);
-    gap:5px;
-  }
-  .stat{padding:10px 4px}
-  .stat strong{font-size:16px}
+@media(max-width:460px){
+ .controls{grid-template-columns:1fr}
 }
 </style>
 </head>
 
 <body>
+<header>
+ <div class="logo">DRIVE <span>AI</span></div>
+ <div class="status">● SYSTEM ONLINE</div>
+</header>
 
-<div id="map"></div>
-
-<div class="topbar">
-  <div class="brand">
-    <strong>DRIVE AI</strong>
-    <small>INTELLIGENT NAVIGATION</small>
+<main>
+ <section class="panel">
+  <h3>DESTINO Y NAVEGACIÓN</h3>
+  <div class="controls">
+   <input id="destination" placeholder="¿A dónde quieres ir?">
+   <button id="searchBtn">BUSCAR DESTINO</button>
+   <button id="gpsBtn" class="secondary">MI UBICACIÓN GPS</button>
+   <button id="voiceBtn" class="secondary">ACTIVAR VOZ</button>
   </div>
-  <div class="gps-pill" id="gpsIndicator">
-    ● GPS DESCONECTADO
-  </div>
-</div>
+  <div id="message">Sistema preparado. Busca un destino o activa tu ubicación.</div>
+ </section>
 
-<div class="panel">
-  <h2>DESTINO Y NAVEGACIÓN</h2>
-
-  <label class="field-label" for="destination">¿A DÓNDE QUIERES IR?</label>
-  <input id="destination" placeholder="Ciudad, dirección o lugar">
-
-  <button class="full" id="searchButton">
-    BUSCAR DESTINO
-  </button>
-
-  <label class="field-label" for="vehicleType">SELECCIONA TU VEHÍCULO</label>
-  <select id="vehicleType">
-    <option value="🚗">Automóvil</option>
-    <option value="🏎️">Deportivo</option>
-    <option value="🚙">SUV</option>
-    <option value="🛻">Camioneta</option>
-    <option value="🚕">Taxi</option>
-    <option value="🚐">Van</option>
-  </select>
-
-  <div class="actions">
-    <button id="gpsButton">MI UBICACIÓN GPS</button>
-    <button id="simulateButton" class="secondary">SIMULAR VIAJE</button>
+ <section class="vehicle-layout">
+  <div class="panel">
+   <h3>MAPA GPS EN TIEMPO REAL</h3>
+   <div id="map"></div>
   </div>
 
-  <button id="stopButton" class="full danger">
-    DETENER RECORRIDO
-  </button>
+  <div class="panel">
+   <h3>SIMULACIÓN DE CONDUCCIÓN 3D</h3>
+   <canvas id="scene"></canvas>
+   <div class="vehicle-info">
+    Modelo visual 3D · Cámara dinámica · Simulación
+   </div>
+  </div>
+ </section>
 
-  <div class="status" id="gpsStatus">
-    DRIVE AI preparado. Activa el GPS para comenzar.
-  </div>
-</div>
+ <section class="panel">
+  <h3>PERSONALIZACIÓN DEL VEHÍCULO</h3>
+  <div class="controls">
+   <select id="vehicleType">
+    <option value="sport">Deportivo</option>
+    <option value="sedan">Sedán</option>
+    <option value="suv">SUV / Camioneta</option>
+    <option value="pickup">Pickup</option>
+    <option value="offroad">Todoterreno 4x4</option>
+   </select>
 
-<div class="stats">
-  <div class="stat">
-    <strong id="distanceValue">-- km</strong>
-    <span>DISTANCIA</span>
-  </div>
-  <div class="stat">
-    <strong id="durationValue">-- min</strong>
-    <span>TIEMPO ESTIMADO</span>
-  </div>
-  <div class="stat">
-    <strong id="speedValue">--</strong>
-    <span>VELOCIDAD GPS</span>
-  </div>
-</div>
+   <select id="vehicleBrand">
+    <option>Chevrolet</option>
+    <option>Toyota</option>
+    <option>BMW</option>
+    <option>Mercedes-Benz</option>
+    <option>Ford</option>
+    <option>Porsche</option>
+    <option>Tesla</option>
+    <option>Jeep</option>
+    <option>Nissan</option>
+    <option>Hyundai</option>
+    <option>Kia</option>
+    <option>Volkswagen</option>
+    <option>Audi</option>
+    <option>Honda</option>
+   </select>
 
-<div class="voicebox">
-  <h3>🔊 DRIVE AI VOICE</h3>
-  <button id="voiceOnButton">ACTIVAR VOZ</button>
-  <button id="voiceOffButton" class="secondary">SILENCIAR</button>
-  <p id="voiceStatus">Voz disponible</p>
-</div>
+   <input id="vehicleModel" placeholder="Modelo (ej. Hilux, Camaro, X5)">
+   <input id="vehicleColor" type="color" value="#16bde8">
+  </div>
+  <div class="vehicle-info" id="vehicleLabel">Chevrolet · Deportivo</div>
+ </section>
+
+ <section class="panel">
+  <h3>INSTRUMENTOS DE NAVEGACIÓN</h3>
+  <div class="metrics">
+   <div class="metric"><strong id="distance">--</strong><small>DISTANCIA</small></div>
+   <div class="metric"><strong id="duration">--</strong><small>TIEMPO ESTIMADO</small></div>
+   <div class="metric"><strong id="speed">0</strong><small>VELOCIDAD SIMULADA km/h</small></div>
+  </div>
+  <div class="controls" style="margin-top:12px">
+   <button id="simulateBtn">▶ SIMULAR VIAJE</button>
+   <button id="stopBtn" class="stop">■ DETENER SIMULACIÓN</button>
+  </div>
+ </section>
+</main>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 
-<script>
-const statusBox = document.getElementById('gpsStatus');
-const gpsIndicator = document.getElementById('gpsIndicator');
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
-let currentPosition = null;
-let destinationPosition = null;
-let carMarker = null;
-let routeCoordinates = [];
-let routeSteps = [];
-let watchId = null;
-let simulationFrame = null;
-let simulationRunning = false;
-let voiceEnabled = false;
-let lastAnnouncedStep = -1;
-let routeDistance = 0;
-let routeDuration = 0;
-let currentSpeed = 0;
+/* ---------------- MAPA ---------------- */
 
+const message = document.getElementById("message");
 const map = new maplibregl.Map({
-  container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/liberty',
-  center: [-75.0152, -9.19],
-  zoom: 5,
-  pitch: 55,
-  bearing: -15,
-  antialias: true
+ container:"map",
+ style:"https://tiles.openfreemap.org/styles/liberty",
+ center:[-76.15,-13.71],
+ zoom:6,
+ pitch:35
 });
 
-map.addControl(
-  new maplibregl.NavigationControl(),
-  'top-right'
-);
+map.addControl(new maplibregl.NavigationControl());
 
-map.on('load', () => {
-  const layers = map.getStyle().layers || [];
-  const labelLayer = layers.find(layer => layer.type === 'symbol');
+let currentPosition=null;
+let currentMarker=null;
+let routeCoordinates=[];
+let routeCurve=null;
+let simulation=false;
+let progress=0;
+let lastFrame=0;
+let voiceEnabled=false;
+let watchId=null;
 
-  if (
-    labelLayer &&
-    map.getSource('openmaptiles') &&
-    !map.getLayer('drive-3d-buildings')
-  ) {
-    try {
-      map.addLayer({
-        id: 'drive-3d-buildings',
-        source: 'openmaptiles',
-        'source-layer': 'building',
-        type: 'fill-extrusion',
-        minzoom: 14,
-        paint: {
-          'fill-extrusion-color': '#527d9b',
-          'fill-extrusion-height': [
-            'coalesce',
-            ['get', 'render_height'],
-            ['get', 'height'],
-            0
-          ],
-          'fill-extrusion-base': [
-            'coalesce',
-            ['get', 'render_min_height'],
-            ['get', 'min_height'],
-            0
-          ],
-          'fill-extrusion-opacity': 0.65
-        }
-      }, labelLayer.id);
-    } catch (error) {
-      console.log('Edificios 3D no disponibles:', error);
-    }
-  }
-});
-
-function setStatus(message) {
-  statusBox.textContent = message;
+function say(text){
+ if(!voiceEnabled || !("speechSynthesis" in window)) return;
+ speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang="es-ES";
+ utterance.rate=1;
+ speechSynthesis.speak(utterance);
 }
 
-function placeCar(lng, lat, bearing = 0) {
-  if (!carMarker) {
-    const element = document.createElement('div');
-    element.className = 'car-marker';
-    element.id = 'driveCar';
-
-    carMarker = new maplibregl.Marker({
-      element,
-      anchor: 'center',
-      rotationAlignment: 'map'
-    }).setLngLat([lng, lat]).addTo(map);
-  }
-
-  const carElement = document.getElementById('driveCar');
-  carElement.textContent = document.getElementById('vehicleType').value;
-  carMarker.setLngLat([lng, lat]);
-  carMarker.setRotation(bearing);
+function show(text){
+ message.textContent=text;
 }
 
-document.getElementById('vehicleType').addEventListener('change', () => {
-  if (carMarker) {
-    const position = carMarker.getLngLat();
-    placeCar(position.lng, position.lat);
-  }
-});
+function updateGPSMarker(position){
+ currentPosition=[position.coords.longitude,position.coords.latitude];
 
-function locateMe() {
-  if (!navigator.geolocation) {
-    setStatus('Este navegador no permite utilizar GPS.');
-    return;
-  }
+ if(!currentMarker){
+  const element=document.createElement("div");
+  element.style.cssText="width:20px;height:20px;border-radius:50%;background:#19d9ff;border:4px solid white;box-shadow:0 0 18px #00cfff";
+  currentMarker=new maplibregl.Marker({element})
+   .setLngLat(currentPosition).addTo(map);
+ }else{
+  currentMarker.setLngLat(currentPosition);
+ }
 
-  setStatus('Buscando tu ubicación GPS...');
-
-  navigator.geolocation.getCurrentPosition(
-    position => {
-      const lng = position.coords.longitude;
-      const lat = position.coords.latitude;
-
-      currentPosition = [lng, lat];
-      currentSpeed = position.coords.speed || 0;
-
-      gpsIndicator.textContent = '● GPS CONECTADO';
-      document.getElementById('speedValue').textContent =
-        (currentSpeed * 3.6).toFixed(0) + ' km/h';
-
-      placeCar(lng, lat);
-
-      map.flyTo({
-        center: currentPosition,
-        zoom: 16,
-        pitch: 60,
-        duration: 1800
-      });
-
-      setStatus('Ubicación GPS encontrada correctamente.');
-      startGpsTracking();
-    },
-    error => {
-      setStatus('Error GPS: ' + error.message);
-      gpsIndicator.textContent = '● GPS NO DISPONIBLE';
-    },
-    {
-      enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: 5000
-    }
-  );
+ map.easeTo({center:currentPosition,duration:700});
 }
 
-function startGpsTracking() {
-  if (!navigator.geolocation) return;
-
-  if (watchId !== null) {
-    navigator.geolocation.clearWatch(watchId);
+function locateMe(){
+ if(!navigator.geolocation){
+  show("Este navegador no admite geolocalización.");
+  return;
+ }
+ show("Buscando tu ubicación GPS...");
+ navigator.geolocation.getCurrentPosition(position=>{
+  updateGPSMarker(position);
+  show("Ubicación GPS encontrada.");
+  if(!watchId){
+   watchId=navigator.geolocation.watchPosition(updateGPSMarker,
+    ()=>show("No se pudo actualizar la ubicación GPS."),
+    {enableHighAccuracy:true,maximumAge:3000,timeout:15000});
   }
-
-  watchId = navigator.geolocation.watchPosition(
-    position => {
-      currentPosition = [
-        position.coords.longitude,
-        position.coords.latitude
-      ];
-
-      currentSpeed = position.coords.speed || 0;
-
-      document.getElementById('speedValue').textContent =
-        (currentSpeed * 3.6).toFixed(0) + ' km/h';
-
-      if (!simulationRunning) {
-        placeCar(currentPosition[0], currentPosition[1]);
-        checkNavigationProgress(currentPosition);
-      }
-    },
-    error => {
-      console.log('Actualización GPS:', error.message);
-    },
-    {
-      enableHighAccuracy: true,
-      maximumAge: 3000,
-      timeout: 15000
-    }
-  );
+ },()=>{
+  show("No se pudo obtener la ubicación. Comprueba los permisos del navegador.");
+ },{enableHighAccuracy:true,timeout:15000});
 }
 
-function haversine(a, b) {
-  const R = 6371000;
-  const rad = value => value * Math.PI / 180;
+/* ---------------- BÚSQUEDA Y RUTA ---------------- */
 
-  const lat1 = rad(a[1]);
-  const lat2 = rad(b[1]);
-  const dLat = rad(b[1] - a[1]);
-  const dLng = rad(b[0] - a[0]);
+async function searchDestination(){
+ const destination=document.getElementById("destination").value.trim();
+ if(!destination){show("Escribe primero un destino.");return;}
+ if(!currentPosition){show("Primero activa tu ubicación GPS.");return;}
 
-  const value =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) *
-    Math.sin(dLng / 2) ** 2;
+ try{
+  show("Buscando destino...");
+  const url="https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(destination);
+  const response=await fetch(url);
+  const results=await response.json();
 
-  return 2 * R * Math.atan2(
-    Math.sqrt(value),
-    Math.sqrt(1 - value)
-  );
+  if(!results.length){show("No encontramos ese destino.");return;}
+
+  const end=[Number(results[0].lon),Number(results[0].lat)];
+  await calculateRoute(currentPosition,end);
+ }catch(error){
+  show("Error buscando el destino. Inténtalo nuevamente.");
+ }
 }
 
-function translateInstruction(step) {
-  const maneuver = step.maneuver || {};
-  const type = maneuver.type || '';
-  const modifier = maneuver.modifier || '';
-  const road = step.name ? ' por ' + step.name : '';
+async function calculateRoute(start,end){
+ try{
+  show("Calculando ruta...");
+  const url=`https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson&steps=true`;
+  const response=await fetch(url);
+  const data=await response.json();
 
-  const directions = {
-    left: 'a la izquierda',
-    right: 'a la derecha',
-    straight: 'de frente',
-    'slight left': 'ligeramente a la izquierda',
-    'slight right': 'ligeramente a la derecha',
-    'sharp left': 'pronunciadamente a la izquierda',
-    'sharp right': 'pronunciadamente a la derecha',
-    uturn: 'en U'
-  };
-
-  if (type === 'arrive') return 'Has llegado a tu destino.';
-  if (type === 'depart') return 'Inicia el recorrido' + road + '.';
-  if (type === 'turn') {
-    return 'Gira ' + (directions[modifier] || 'según la ruta') + road + '.';
+  if(!data.routes || !data.routes.length){
+   show("No se encontró una ruta para este destino.");
+   return;
   }
-  if (type === 'roundabout' || type === 'rotary') {
-    return 'Entra en la rotonda y sigue las indicaciones.';
+
+  const route=data.routes[0];
+  routeCoordinates=route.geometry.coordinates;
+
+  if(map.getSource("route")){
+   map.removeLayer("route-line");
+   map.removeSource("route");
   }
-  if (type === 'merge') return 'Incorpórate a la vía' + road + '.';
-  if (type === 'fork') {
-    return 'Toma la salida indicada' + road + '.';
-  }
-  if (type === 'on ramp') return 'Incorpórate a la vía' + road + '.';
-  if (type === 'off ramp') return 'Toma la salida' + road + '.';
 
-  return 'Continúa' + road + '.';
-}
-
-function driveSpeak(message) {
-  if (!voiceEnabled || !window.speechSynthesis) return;
-
-  speechSynthesis.cancel();
-
-  const speech = new SpeechSynthesisUtterance(message);
-  speech.lang = 'es-ES';
-  speech.rate = 1;
-  speech.pitch = 1;
-
-  speechSynthesis.speak(speech);
-}
-
-function checkNavigationProgress(position) {
-  if (!routeSteps.length) return;
-
-  let closestIndex = -1;
-  let closestDistance = Infinity;
-
-  routeSteps.forEach((step, index) => {
-    if (!step.location) return;
-
-    const distance = haversine(position, step.location);
-
-    if (distance < closestDistance) {
-      closestDistance = distance;
-      closestIndex = index;
-    }
+  map.addSource("route",{
+   type:"geojson",
+   data:{type:"Feature",geometry:route.geometry}
   });
 
-  if (
-    closestIndex >= 0 &&
-    closestDistance < 120 &&
-    closestIndex > lastAnnouncedStep
-  ) {
-    lastAnnouncedStep = closestIndex;
-    const instruction = routeSteps[closestIndex].instruction;
+  map.addLayer({
+   id:"route-line",
+   type:"line",
+   source:"route",
+   layout:{"line-cap":"round","line-join":"round"},
+   paint:{"line-color":"#00cfff","line-width":6,"line-opacity":0.9}
+  });
 
-    setStatus(instruction);
-    driveSpeak(instruction);
-  }
+  const bounds=new maplibregl.LngLatBounds();
+  routeCoordinates.forEach(point=>bounds.extend(point));
+  map.fitBounds(bounds,{padding:55,duration:1200});
+
+  document.getElementById("distance").textContent=(route.distance/1000).toFixed(1)+" km";
+  document.getElementById("duration").textContent=Math.round(route.duration/60)+" min";
+
+  create3DRoad(routeCoordinates);
+  show("Ruta calculada correctamente. Puedes iniciar la simulación.");
+  say("Ruta calculada. Puedes iniciar la simulación.");
+ }catch(error){
+  show("No se pudo calcular la ruta. Comprueba tu conexión.");
+ }
 }
 
-async function searchPlace() {
-  const destination = document.getElementById('destination').value.trim();
+/* ---------------- ESCENARIO 3D ---------------- */
 
-  if (!destination) {
-    setStatus('Escribe un destino antes de buscar.');
-    return;
-  }
+const canvas=document.getElementById("scene");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
 
-  if (!currentPosition) {
-    setStatus('Primero pulsa MI UBICACIÓN GPS.');
-    return;
-  }
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x071525);
+scene.fog=new THREE.Fog(0x071525,100,450);
 
-  setStatus('Buscando destino...');
+const camera=new THREE.PerspectiveCamera(55,1,0.1,1000);
+camera.position.set(0,8,15);
 
-  try {
-    const geocodeUrl =
-      'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' +
-      encodeURIComponent(destination);
+scene.add(new THREE.HemisphereLight(0x9edcff,0x182538,2));
 
-    const geoResponse = await fetch(geocodeUrl);
-    if (!geoResponse.ok) throw new Error('No se pudo buscar el destino.');
+const sun=new THREE.DirectionalLight(0xffffff,2.5);
+sun.position.set(-30,60,25);
+sun.castShadow=true;
+scene.add(sun);
 
-    const results = await geoResponse.json();
+const ground=new THREE.Mesh(
+ new THREE.PlaneGeometry(1000,1000),
+ new THREE.MeshStandardMaterial({color:0x101c29,roughness:1})
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-0.12;
+ground.receiveShadow=true;
+scene.add(ground);
 
-    if (!results.length) {
-      setStatus('No encontramos ese destino.');
-      return;
-    }
+const world=new THREE.Group();
+scene.add(world);
 
-    const lng = Number(results[0].lon);
-    const lat = Number(results[0].lat);
+let car=new THREE.Group();
+scene.add(car);
 
-    destinationPosition = [lng, lat];
-
-    setStatus('Destino encontrado. Calculando ruta...');
-
-    await calculateRoute(currentPosition, destinationPosition);
-
-  } catch (error) {
-    setStatus('No se pudo buscar el destino. Intenta de nuevo.');
-    console.error(error);
-  }
+function material(color,metalness=0.2,roughness=0.35){
+ return new THREE.MeshStandardMaterial({color,metalness,roughness});
 }
 
-async function calculateRoute(start, end) {
-  setStatus('Calculando ruta para automóvil...');
-
-  try {
-    const url =
-      'https://router.project-osrm.org/route/v1/driving/' +
-      start[0] + ',' + start[1] + ';' +
-      end[0] + ',' + end[1] +
-      '?overview=full&geometries=geojson&steps=true';
-
-    const response = await fetch(url);
-    if (!response.ok) throw new Error('Error de conexión con el servicio de rutas.');
-
-    const data = await response.json();
-
-    if (data.code !== 'Ok' || !data.routes || !data.routes.length) {
-      setStatus('No encontramos una ruta disponible.');
-      return;
-    }
-
-    const route = data.routes[0];
-
-    routeDistance = route.distance / 1000;
-    routeDuration = route.duration / 60;
-    routeCoordinates = route.geometry.coordinates;
-
-    routeSteps = [];
-    let accumulatedDistance = 0;
-
-    const steps = route.legs[0].steps || [];
-
-    steps.forEach(step => {
-      accumulatedDistance += step.distance || 0;
-
-      routeSteps.push({
-        distance: accumulatedDistance,
-        location: step.maneuver ? step.maneuver.location : null,
-        instruction: translateInstruction(step)
-      });
-    });
-
-    lastAnnouncedStep = -1;
-
-    document.getElementById('distanceValue').textContent =
-      routeDistance.toFixed(1) + ' km';
-
-    document.getElementById('durationValue').textContent =
-      Math.round(routeDuration) + ' min';
-
-    const feature = {
-      type: 'Feature',
-      properties: {},
-      geometry: route.geometry
-    };
-
-    if (map.getSource('drive-route')) {
-      map.getSource('drive-route').setData(feature);
-    } else {
-      map.addSource('drive-route', {
-        type: 'geojson',
-        data: feature
-      });
-
-      map.addLayer({
-        id: 'drive-route-line',
-        type: 'line',
-        source: 'drive-route',
-        layout: {
-          'line-join': 'round',
-          'line-cap': 'round'
-        },
-        paint: {
-          'line-color': '#00dfff',
-          'line-width': 7,
-          'line-opacity': 0.9
-        }
-      });
-    }
-
-    const bounds = routeCoordinates.reduce(
-      (bounds, point) => bounds.extend(point),
-      new maplibregl.LngLatBounds(
-        routeCoordinates[0],
-        routeCoordinates[0]
-      )
-    );
-
-    map.fitBounds(bounds, {
-      padding: window.innerWidth < 700 ? 45 : 90,
-      duration: 1600
-    });
-
-    setStatus(
-      'Ruta calculada: ' +
-      routeDistance.toFixed(1) +
-      ' km · ' +
-      Math.round(routeDuration) +
-      ' minutos. Pulsa SIMULAR VIAJE para probar el movimiento.'
-    );
-
-  } catch (error) {
-    console.error(error);
-    setStatus('Error al calcular la ruta. Intenta nuevamente.');
-  }
+function box(parent,w,h,d,x,y,z,mat){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ parent.add(mesh);
+ return mesh;
 }
 
-function getBearing(a, b) {
-  const toRad = value => value * Math.PI / 180;
-  const toDeg = value => value * 180 / Math.PI;
+function createCar(){
+ scene.remove(car);
+ car=new THREE.Group();
 
-  const lat1 = toRad(a[1]);
-  const lat2 = toRad(b[1]);
-  const dLng = toRad(b[0] - a[0]);
+ const color=document.getElementById("vehicleColor").value;
+ const type=document.getElementById("vehicleType").value;
 
-  const y = Math.sin(dLng) * Math.cos(lat2);
-  const x =
-    Math.cos(lat1) * Math.sin(lat2) -
-    Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+ const paint=material(color,0.75,0.22);
+ const glass=new THREE.MeshPhysicalMaterial({
+  color:0x122b42,metalness:0.3,roughness:0.12,
+  transparent:true,opacity:0.88
+ });
+ const black=material(0x10151b,0.15,0.65);
+ const tireMat=material(0x080b10,0,0.9);
+ const rimMat=material(0x9bc6d5,0.8,0.2);
+ const lightMat=new THREE.MeshBasicMaterial({color:0x7deaff});
+ const redLight=new THREE.MeshBasicMaterial({color:0xff183d});
 
-  return (toDeg(Math.atan2(y, x)) + 360) % 360;
+ let length=4.5,width=1.9,height=1.1;
+ if(type==="sport"){length=4.5;width=1.95;height=0.85;}
+ if(type==="sedan"){length=4.8;width=1.9;height=1.05;}
+ if(type==="suv"){length=4.9;width=2;height=1.5;}
+ if(type==="pickup"){length=5.5;width=2.05;height=1.45;}
+ if(type==="offroad"){length=4.8;width=2.1;height=1.6;}
+
+ box(car,width,height*0.42,length,-0.0,height*0.4,0,paint);
+
+ const cabinLength=type==="sport"?1.8:2.35;
+ const cabinHeight=type==="sport"?0.72:1.05;
+ box(car,width*0.79,cabinHeight,cabinLength,0,height*0.4+cabinHeight*0.45,-0.25,glass);
+
+ if(type==="pickup"){
+  box(car,width*0.92,0.55,1.5,0,height*0.52,1.65,paint);
+  box(car,width*0.85,0.12,1.35,0,height*0.8,1.65,black);
+ }
+
+ if(type==="offroad"){
+  box(car,width*0.95,0.18,length*0.88,0,height*0.95,0,black);
+ }
+
+ const wheelPositions=[
+  [-width/2-0.03,0.42,-length*0.32],
+  [ width/2+0.03,0.42,-length*0.32],
+  [-width/2-0.03,0.42,length*0.32],
+  [ width/2+0.03,0.42,length*0.32]
+ ];
+
+ wheelPositions.forEach(([x,y,z])=>{
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.43,0.25,32),tireMat);
+  wheel.rotation.z=Math.PI/2;
+  wheel.position.set(x,y,z);
+  wheel.castShadow=true;
+  car.add(wheel);
+
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(0.23,0.23,0.27,24),rimMat);
+  rim.rotation.z=Math.PI/2;
+  rim.position.set(x,y,z);
+  car.add(rim);
+ });
+
+ for(const x of [-0.65,0.65]){
+  box(car,0.38,0.13,0.08,x,height*0.55,-length/2-0.03,lightMat);
+  box(car,0.38,0.13,0.08,x,height*0.55,length/2+0.03,redLight);
+ }
+
+ car.position.set(0,0,0);
+ scene.add(car);
 }
 
-function stopSimulation() {
-  if (simulationFrame !== null) {
-    cancelAnimationFrame(simulationFrame);
-    simulationFrame = null;
-  }
+function createBuildings(){
+ for(let i=0;i<55;i++){
+  const side=i%2===0?-1:1;
+  const z=-i*9-15;
+  const x=side*(12+Math.random()*20);
+  const h=5+Math.random()*28;
+  const w=4+Math.random()*9;
+  const d=5+Math.random()*10;
+  const building=new THREE.Mesh(
+   new THREE.BoxGeometry(w,h,d),
+   new THREE.MeshStandardMaterial({
+    color:new THREE.Color().setHSL(0.56,0.3,0.12+Math.random()*0.12),
+    metalness:0.45,roughness:0.5
+   })
+  );
+  building.position.set(x,h/2-0.1,z);
+  building.castShadow=true;
+  building.receiveShadow=true;
+  world.add(building);
 
-  simulationRunning = false;
+  for(let y=1;y<h-1;y+=3){
+   const windows=new THREE.Mesh(
+    new THREE.BoxGeometry(w*0.65,0.12,0.04),
+    new THREE.MeshBasicMaterial({color:0x39bde8})
+   );
+   windows.position.set(x,y,z-d/2-0.03);
+   world.add(windows);
+  }
+ }
 }
 
-function simulateJourney() {
-  if (routeCoordinates.length < 2) {
-    setStatus('Primero busca un destino y calcula una ruta.');
-    return;
+/* Construcción de carretera siguiendo la ruta calculada */
+
+function create3DRoad(coords){
+ while(world.children.length){
+  const child=world.children.pop();
+  child.geometry?.dispose();
+  if(child.material){
+   if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
+   else child.material.dispose();
   }
+ }
 
-  stopSimulation();
+ let points=[];
+ const count=Math.min(coords.length,100);
+ for(let i=0;i<count;i++){
+  const index=Math.floor(i*(coords.length-1)/Math.max(1,count-1));
+  points.push(new THREE.Vector3(
+   (coords[index][0]-coords[0][0])*85000,
+   0,
+   -(coords[index][1]-coords[0][1])*85000
+  ));
+ }
 
-  simulationRunning = true;
-  lastAnnouncedStep = -1;
+ const center=new THREE.Vector3();
+ points.forEach(p=>center.add(p));
+ center.divideScalar(points.length);
+ points=points.map(p=>p.sub(center));
 
-  const totalDuration = 45000;
-  const startTime = performance.now();
-  const totalPoints = routeCoordinates.length;
+ const maxDistance=Math.max(...points.map(p=>Math.sqrt(p.x*p.x+p.z*p.z)),1);
+ const scale=Math.min(1,180/maxDistance);
+ points=points.map(p=>p.multiplyScalar(scale));
 
-  setStatus('Simulación iniciada. El vehículo está avanzando visualmente.');
+ if(points.length<2){
+  points=[new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-180)];
+ }
 
-  function animate(now) {
-    if (!simulationRunning) return;
+ routeCurve=new THREE.CatmullRomCurve3(points);
+ const frames=routeCurve.computeFrenetFrames(120,false);
+ const vertices=[];
+ const indices=[];
+ const segments=120;
+ const halfWidth=5;
 
-    const progress = Math.min((now - startTime) / totalDuration, 1);
-    const floatingIndex = progress * (totalPoints - 1);
-    const index = Math.floor(floatingIndex);
-    const nextIndex = Math.min(index + 1, totalPoints - 1);
-    const fraction = floatingIndex - index;
+ for(let i=0;i<=segments;i++){
+  const t=i/segments;
+  const p=routeCurve.getPointAt(t);
+  const normal=frames.normals[i];
+  const left=p.clone().addScaledVector(normal,halfWidth);
+  const right=p.clone().addScaledVector(normal,-halfWidth);
+  vertices.push(left.x,0.02,left.z,right.x,0.02,right.z);
 
-    const a = routeCoordinates[index];
-    const b = routeCoordinates[nextIndex];
-
-    const lng = a[0] + (b[0] - a[0]) * fraction;
-    const lat = a[1] + (b[1] - a[1]) * fraction;
-
-    placeCar(lng, lat, getBearing(a, b));
-
-    map.easeTo({
-      center: [lng, lat],
-      zoom: 16,
-      pitch: 60,
-      duration: 100
-    });
-
-    const simulatedDistance = progress * routeDistance * 1000;
-
-    while (
-      lastAnnouncedStep + 1 < routeSteps.length &&
-      routeSteps[lastAnnouncedStep + 1].distance <= simulatedDistance
-    ) {
-      lastAnnouncedStep++;
-      const instruction = routeSteps[lastAnnouncedStep].instruction;
-      setStatus(instruction);
-      driveSpeak(instruction);
-    }
-
-    if (progress < 1) {
-      simulationFrame = requestAnimationFrame(animate);
-    } else {
-      simulationRunning = false;
-      setStatus('Simulación terminada. Has llegado al destino.');
-      driveSpeak('Has llegado a tu destino.');
-    }
+  if(i<segments){
+   const a=i*2,b=a+1,c=a+2,d=a+3;
+   indices.push(a,b,c,b,d,c);
   }
+ }
 
-  simulationFrame = requestAnimationFrame(animate);
+ const roadGeometry=new THREE.BufferGeometry();
+ roadGeometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+ roadGeometry.setIndex(indices);
+ roadGeometry.computeVertexNormals();
+
+ const road=new THREE.Mesh(
+  roadGeometry,
+  new THREE.MeshStandardMaterial({color:0x263746,roughness:0.95,side:THREE.DoubleSide})
+ );
+ road.receiveShadow=true;
+ world.add(road);
+
+ const edgeMat=material(0x15bde8,0.5,0.3);
+ for(const side of [-1,1]){
+  const edgePoints=[];
+  for(let i=0;i<=segments;i+=2){
+   const p=routeCurve.getPointAt(i/segments);
+   const n=frames.normals[i];
+   edgePoints.push(p.clone().addScaledVector(n,side*halfWidth));
+  }
+  const line=new THREE.Line(
+   new THREE.BufferGeometry().setFromPoints(edgePoints),
+   new THREE.LineBasicMaterial({color:0x0c9bc7})
+  );
+  world.add(line);
+ }
+
+ const stripeMat=new THREE.MeshBasicMaterial({color:0xd6f5ff});
+ for(let i=0;i<segments;i+=7){
+  const p=routeCurve.getPointAt(i/segments);
+  const tangent=routeCurve.getTangentAt(i/segments);
+  const stripe=new THREE.Mesh(
+   new THREE.BoxGeometry(0.16,0.035,2.5),
+   stripeMat
+  );
+  stripe.position.set(p.x,0.06,p.z);
+  stripe.rotation.y=Math.atan2(tangent.x,tangent.z);
+  world.add(stripe);
+ }
+
+ createBuildings();
+ createCar();
+ progress=0;
+ updateCar(0);
 }
 
-function stopJourney() {
-  stopSimulation();
+/* ---------------- MOVIMIENTO 3D ---------------- */
 
-  if (window.speechSynthesis) {
-    speechSynthesis.cancel();
-  }
+function updateCar(t){
+ if(!routeCurve)return;
+ const p=routeCurve.getPointAt(Math.max(0,Math.min(1,t)));
+ const tangent=routeCurve.getTangentAt(Math.max(0,Math.min(1,t))).normalize();
 
-  setStatus('Recorrido detenido.');
+ car.position.set(p.x,0.12,p.z);
+ car.rotation.y=Math.atan2(-tangent.x,-tangent.z);
+
+ const behind=new THREE.Vector3(0,6,13);
+ behind.applyAxisAngle(new THREE.Vector3(0,1,0),car.rotation.y);
+ const desired=car.position.clone().add(behind);
+ camera.position.lerp(desired,0.09);
+ camera.lookAt(car.position.x,1.3,car.position.z-2);
 }
 
-document.getElementById('gpsButton').addEventListener('click', locateMe);
-document.getElementById('searchButton').addEventListener('click', searchPlace);
-document.getElementById('simulateButton').addEventListener('click', simulateJourney);
-document.getElementById('stopButton').addEventListener('click', stopJourney);
+function startSimulation(){
+ if(!routeCurve){
+  show("Primero busca un destino y calcula una ruta.");
+  return;
+ }
+ simulation=true;
+ progress=0;
+ lastFrame=performance.now();
+ show("Simulación 3D iniciada. El vehículo está avanzando visualmente.");
+ say("Iniciando simulación de viaje.");
+}
 
-document.getElementById('destination').addEventListener('keydown', event => {
-  if (event.key === 'Enter') searchPlace();
+function stopSimulation(){
+ simulation=false;
+ document.getElementById("speed").textContent="0";
+ show("Simulación detenida.");
+}
+
+function animate(time){
+ requestAnimationFrame(animate);
+ if(simulation && routeCurve){
+  const delta=Math.min((time-lastFrame)/1000,0.05);
+  lastFrame=time;
+  progress+=delta/45;
+
+  if(progress>=1){
+   progress=1;
+   simulation=false;
+   document.getElementById("speed").textContent="0";
+   show("Simulación finalizada. Has llegado al destino.");
+   say("Has llegado a tu destino.");
+  }else{
+   document.getElementById("speed").textContent="60";
+  }
+  updateCar(progress);
+ }
+
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+
+/* ---------------- INTERFAZ ---------------- */
+
+function resize(){
+ const width=canvas.clientWidth;
+ const height=canvas.clientHeight;
+ if(!width || !height)return;
+ renderer.setSize(width,height,false);
+ camera.aspect=width/height;
+ camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(canvas);
+resize();
+
+document.getElementById("gpsBtn").addEventListener("click",locateMe);
+document.getElementById("searchBtn").addEventListener("click",searchDestination);
+document.getElementById("simulateBtn").addEventListener("click",startSimulation);
+document.getElementById("stopBtn").addEventListener("click",stopSimulation);
+
+document.getElementById("voiceBtn").addEventListener("click",()=>{
+ voiceEnabled=!voiceEnabled;
+ document.getElementById("voiceBtn").textContent=voiceEnabled?"SILENCIAR VOZ":"ACTIVAR VOZ";
+ show(voiceEnabled?"Indicaciones por voz activadas.":"Indicaciones por voz desactivadas.");
+ if(voiceEnabled)say("Sistema de voz activado.");
 });
 
-document.getElementById('voiceOnButton').addEventListener('click', () => {
-  voiceEnabled = true;
-  document.getElementById('voiceStatus').textContent = 'Voz activada';
-  driveSpeak('DRIVE AI. Voz de navegación activada.');
+function updateVehicle(){
+ const brand=document.getElementById("vehicleBrand").value;
+ const model=document.getElementById("vehicleModel").value.trim();
+ const type=document.getElementById("vehicleType").selectedOptions[0].text;
+ document.getElementById("vehicleLabel").textContent=
+  brand+" · "+(model||type)+" · "+type;
+ createCar();
+}
+
+["vehicleType","vehicleBrand","vehicleModel","vehicleColor"].forEach(id=>{
+ document.getElementById(id).addEventListener("change",updateVehicle);
+ document.getElementById(id).addEventListener("input",()=>{
+  if(id==="vehicleColor" || id==="vehicleModel")updateVehicle();
+ });
 });
 
-document.getElementById('voiceOffButton').addEventListener('click', () => {
-  voiceEnabled = false;
-
-  if (window.speechSynthesis) {
-    speechSynthesis.cancel();
-  }
-
-  document.getElementById('voiceStatus').textContent = 'Voz silenciada';
+map.on("load",()=>{
+ show("Mapa GPS cargado. Activa tu ubicación para comenzar.");
 });
+
+createBuildings();
+createCar();
 </script>
-
 </body>
 </html>
-
