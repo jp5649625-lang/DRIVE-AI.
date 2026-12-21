@@ -4,71 +4,373 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — Premium Navigation</title>
+<title>DRIVE AI — FUTURE NAVIGATION</title>
+
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#050b14;color:#eaf6ff;font-family:Arial,sans-serif}
-header{height:68px;padding:0 22px;display:flex;align-items:center;justify-content:space-between;background:#081522;border-bottom:1px solid #183a50}
-.logo{font-size:24px;font-weight:900;letter-spacing:3px;color:#49dcff}
+
+:root{
+ --cyan:#00eaff;
+ --blue:#087bff;
+ --purple:#925cff;
+ --green:#00ffc3;
+ --bg:#030711;
+ --panel:rgba(8,20,38,.91);
+ --border:rgba(0,225,255,.27);
+}
+
+body{
+ margin:0;
+ color:#e9faff;
+ background:
+ radial-gradient(ellipse at 50% -20%,#12335b 0%,transparent 55%),
+ linear-gradient(135deg,#020611,#071426 60%,#030711);
+ font-family:Arial,sans-serif;
+ overflow-x:hidden;
+}
+
+body:before{
+ content:"";
+ position:fixed;
+ inset:0;
+ pointer-events:none;
+ z-index:0;
+ opacity:.13;
+ background-image:
+ linear-gradient(rgba(0,220,255,.12) 1px,transparent 1px),
+ linear-gradient(90deg,rgba(0,220,255,.12) 1px,transparent 1px);
+ background-size:45px 45px;
+ mask-image:linear-gradient(to bottom,black,transparent 85%);
+}
+
+header{
+ height:76px;
+ padding:0 25px;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ background:rgba(3,10,23,.93);
+ border-bottom:1px solid var(--border);
+ box-shadow:0 0 30px #00cfff16;
+ position:relative;
+ z-index:2;
+}
+
+.logo{
+ font-size:25px;
+ font-weight:1000;
+ letter-spacing:4px;
+ color:var(--cyan);
+ text-shadow:0 0 18px #00dfff;
+}
+
 .logo span{color:white}
-.status{font-size:11px;color:#55e8b0}
-main{max-width:1700px;margin:auto;padding:15px}
-.panel{background:linear-gradient(145deg,#0c1b2b,#081321);border:1px solid #1b3b52;border-radius:15px;padding:15px;margin-bottom:14px}
-h3{font-size:12px;letter-spacing:2px;color:#53dfff;margin:0 0 13px}
-.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-input,select,button{width:100%;min-width:0;padding:13px;border-radius:9px;border:1px solid #29475c;background:#102438;color:white;font-size:13px}
-button{cursor:pointer;background:#087da6;border:0;font-weight:bold}
-button:hover{background:#0ca6d3}
-button.secondary{background:#19364b}
-button.stop{background:#862d40}
-.vehicle-layout{display:grid;grid-template-columns:1fr 1.15fr;gap:14px}
-#map{height:440px;border-radius:11px;overflow:hidden}
-#scene{width:100%;height:440px;display:block;border-radius:11px;background:#071321}
-.vehicle-info{font-size:11px;color:#94b5ca;margin-top:10px}
-#message{font-size:12px;color:#a9c8da;margin-top:12px;min-height:18px}
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
-.metric{background:#102438;border:1px solid #1b3c53;padding:13px;border-radius:10px;text-align:center}
-.metric strong{display:block;font-size:23px;color:#55ddff;margin-bottom:5px}
-.metric small{font-size:10px;color:#9ab7ca}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-@media(max-width:850px){.vehicle-layout{grid-template-columns:1fr}#map,#scene{height:350px}.controls{grid-template-columns:1fr 1fr}}
-@media(max-width:480px){main{padding:9px}.controls{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}#map,#scene{height:290px}header{padding:0 12px}}
+
+.status{
+ color:var(--green);
+ font-size:10px;
+ letter-spacing:2px;
+}
+
+main{
+ max-width:1750px;
+ margin:auto;
+ padding:18px;
+ position:relative;
+ z-index:1;
+}
+
+.panel{
+ background:linear-gradient(145deg,rgba(13,32,56,.95),rgba(5,13,27,.96));
+ border:1px solid var(--border);
+ border-radius:16px;
+ padding:17px;
+ margin-bottom:15px;
+ box-shadow:
+ 0 8px 35px #0008,
+ inset 0 0 25px #00bfff08;
+ position:relative;
+ overflow:hidden;
+}
+
+.panel:before{
+ content:"";
+ position:absolute;
+ top:0;
+ left:12%;
+ width:76%;
+ height:1px;
+ background:linear-gradient(90deg,transparent,var(--cyan),transparent);
+ opacity:.65;
+}
+
+h3{
+ color:var(--cyan);
+ font-size:11px;
+ letter-spacing:2.5px;
+ margin:0 0 15px;
+ text-transform:uppercase;
+}
+
+.subtitle{
+ font-size:10px;
+ color:#779bb7;
+ letter-spacing:1.5px;
+ margin-top:-8px;
+ margin-bottom:13px;
+}
+
+.controls{
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:10px;
+}
+
+input,select,button{
+ width:100%;
+ min-width:0;
+ padding:13px;
+ border-radius:9px;
+ border:1px solid #244866;
+ background:#0a1b30;
+ color:#e8faff;
+ font-size:12px;
+ outline:none;
+}
+
+input:focus,select:focus{
+ border-color:var(--cyan);
+ box-shadow:0 0 14px #00dfff33;
+}
+
+button{
+ cursor:pointer;
+ font-weight:bold;
+ letter-spacing:1px;
+ background:linear-gradient(100deg,#006b9e,#087ee7);
+ border:1px solid #00dfff66;
+ box-shadow:0 0 15px #00bfff25;
+ transition:.2s;
+}
+
+button:hover{
+ filter:brightness(1.3);
+ box-shadow:0 0 22px #00cfff66;
+ transform:translateY(-1px);
+}
+
+button.secondary{
+ background:linear-gradient(100deg,#152b48,#203d60);
+}
+
+button.stop{
+ background:linear-gradient(100deg,#671d42,#a12d4d);
+ border-color:#ff477c66;
+}
+
+#message{
+ font-size:11px;
+ color:#9bc7df;
+ margin-top:13px;
+ min-height:17px;
+}
+
+.vehicle-layout{
+ display:grid;
+ grid-template-columns:1fr 1.2fr;
+ gap:15px;
+}
+
+#map{
+ width:100%;
+ height:465px;
+ border-radius:12px;
+ overflow:hidden;
+ border:1px solid #1c5573;
+}
+
+.scene-wrap{
+ position:relative;
+ width:100%;
+ height:465px;
+ border-radius:12px;
+ overflow:hidden;
+ border:1px solid #12658a;
+ background:#020b18;
+ box-shadow:inset 0 0 35px #00dfff16;
+}
+
+#scene{
+ width:100%;
+ height:100%;
+ display:block;
+}
+
+.hud-top{
+ position:absolute;
+ top:12px;
+ left:13px;
+ right:13px;
+ display:flex;
+ justify-content:space-between;
+ pointer-events:none;
+}
+
+.hud-tag{
+ padding:8px 10px;
+ background:#06172bd9;
+ border:1px solid #00dfff55;
+ border-radius:7px;
+ color:#7eeeff;
+ font-size:9px;
+ letter-spacing:1.5px;
+ box-shadow:0 0 15px #00cfff20;
+}
+
+.hud-bottom{
+ position:absolute;
+ bottom:12px;
+ left:13px;
+ right:13px;
+ display:flex;
+ justify-content:space-between;
+ pointer-events:none;
+}
+
+.hud-bottom span{
+ font-size:9px;
+ color:#8beeff;
+ letter-spacing:1.5px;
+ text-shadow:0 0 10px #00cfff;
+}
+
+.vehicle-info{
+ font-size:10px;
+ color:#85a9c2;
+ margin-top:10px;
+}
+
+.metrics{
+ display:grid;
+ grid-template-columns:repeat(4,1fr);
+ gap:10px;
+}
+
+.metric{
+ background:linear-gradient(145deg,#102b46,#091729);
+ border:1px solid #1b506b;
+ padding:15px 8px;
+ border-radius:11px;
+ text-align:center;
+}
+
+.metric strong{
+ display:block;
+ font-size:24px;
+ color:var(--cyan);
+ margin-bottom:7px;
+ text-shadow:0 0 15px #00cfff88;
+}
+
+.metric small{
+ color:#8caec4;
+ font-size:9px;
+ letter-spacing:1.5px;
+}
+
+.actions{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:10px;
+ margin-top:13px;
+}
+
+.section-label{
+ color:#7c9eb9;
+ font-size:9px;
+ letter-spacing:2px;
+ margin-bottom:12px;
+}
+
+@media(max-width:850px){
+ .vehicle-layout{grid-template-columns:1fr}
+ #map,.scene-wrap{height:360px}
+ .controls{grid-template-columns:1fr 1fr}
+}
+
+@media(max-width:480px){
+ main{padding:9px}
+ header{padding:0 12px;height:65px}
+ .logo{font-size:20px}
+ .status{font-size:8px}
+ .controls{grid-template-columns:1fr}
+ .metrics{grid-template-columns:1fr 1fr}
+ #map,.scene-wrap{height:300px}
+ .panel{padding:12px}
+}
 </style>
 </head>
+
 <body>
 
 <header>
  <div class="logo">DRIVE <span>AI</span></div>
- <div class="status">● PREMIUM SYSTEM ONLINE</div>
+ <div class="status">● FUTURE NAVIGATION SYSTEM</div>
 </header>
 
 <main>
+
 <section class="panel">
- <h3>DESTINO Y NAVEGACIÓN INTELIGENTE</h3>
+ <h3>◈ Sistema de navegación inteligente</h3>
+ <div class="subtitle">DESTINATION CONTROL · GPS · VOICE ASSISTANT</div>
+
  <div class="controls">
-  <input id="destination" placeholder="Ciudad o destino">
-  <button id="searchBtn">BUSCAR DESTINO</button>
-  <button id="gpsBtn" class="secondary">MI UBICACIÓN GPS</button>
-  <button id="voiceBtn" class="secondary">ACTIVAR VOZ</button>
+  <input id="destination" placeholder="Escribe ciudad o destino">
+  <button id="searchBtn">⌕ BUSCAR DESTINO</button>
+  <button id="gpsBtn" class="secondary">◎ MI UBICACIÓN GPS</button>
+  <button id="voiceBtn" class="secondary">♫ ACTIVAR VOZ</button>
  </div>
- <div id="message">DRIVE AI preparado. Activa el GPS o busca un destino.</div>
+
+ <div id="message">DRIVE AI conectado. Activa GPS para comenzar.</div>
 </section>
 
 <section class="vehicle-layout">
+
  <div class="panel">
-  <h3>MAPA DE NAVEGACIÓN</h3>
+  <h3>◈ Mapa inteligente</h3>
   <div id="map"></div>
+  <div class="vehicle-info">MAPA DIGITAL · RUTA GPS · NAVEGACIÓN</div>
  </div>
+
  <div class="panel">
-  <h3>PREMIUM 3D DRIVE EXPERIENCE</h3>
-  <canvas id="scene"></canvas>
-  <div class="vehicle-info">Cámara cinematográfica · Iluminación LED · Entorno 3D</div>
+  <h3>◈ Experiencia de conducción 3D</h3>
+
+  <div class="scene-wrap">
+   <canvas id="scene"></canvas>
+
+   <div class="hud-top">
+    <div class="hud-tag">DRIVE AI / 3D</div>
+    <div class="hud-tag" id="sceneStatus">SYSTEM READY</div>
+   </div>
+
+   <div class="hud-bottom">
+    <span>NEURAL DRIVE</span>
+    <span>LANE CONTROL ACTIVE</span>
+   </div>
+  </div>
+
+  <div class="vehicle-info">
+   CABINA DIGITAL · CÁMARA CINEMATOGRÁFICA · ILUMINACIÓN NEÓN
+  </div>
  </div>
+
 </section>
 
 <section class="panel">
- <h3>CONFIGURACIÓN DEL VEHÍCULO</h3>
+ <h3>◈ Personalización del vehículo</h3>
+
  <div class="controls">
   <select id="vehicleType">
    <option value="sport">Deportivo eléctrico</option>
@@ -77,34 +379,66 @@ button.stop{background:#862d40}
    <option value="pickup">Pickup</option>
    <option value="offroad">Todoterreno 4x4</option>
   </select>
+
   <select id="vehicleBrand">
-   <option>Chevrolet</option><option>Toyota</option><option>BMW</option>
-   <option>Mercedes-Benz</option><option>Ford</option><option>Porsche</option>
-   <option>Tesla</option><option>Jeep</option><option>Nissan</option>
-   <option>Hyundai</option><option>Audi</option><option>Honda</option>
+   <option>Chevrolet</option>
+   <option>Toyota</option>
+   <option>BMW</option>
+   <option>Mercedes-Benz</option>
+   <option>Ford</option>
+   <option>Porsche</option>
+   <option>Tesla</option>
+   <option>Jeep</option>
+   <option>Nissan</option>
+   <option>Hyundai</option>
+   <option>Audi</option>
+   <option>Honda</option>
   </select>
+
   <input id="vehicleModel" placeholder="Modelo de vehículo">
   <input id="vehicleColor" type="color" value="#16bde8">
  </div>
- <div class="vehicle-info" id="vehicleLabel">Chevrolet · Deportivo eléctrico</div>
+
+ <div class="vehicle-info" id="vehicleLabel">
+  Chevrolet · Deportivo eléctrico
+ </div>
 </section>
 
 <section class="panel">
- <h3>INSTRUMENTOS DIGITALES</h3>
+ <h3>◈ Centro de instrumentos digitales</h3>
+
  <div class="metrics">
-  <div class="metric"><strong id="distance">--</strong><small>DISTANCIA</small></div>
-  <div class="metric"><strong id="duration">--</strong><small>TIEMPO ESTIMADO</small></div>
-  <div class="metric"><strong id="speed">0</strong><small>VELOCIDAD SIMULADA km/h</small></div>
-  <div class="metric"><strong id="gpsStatus">OFF</strong><small>GPS REAL</small></div>
+  <div class="metric">
+   <strong id="distance">--</strong>
+   <small>DISTANCIA</small>
+  </div>
+
+  <div class="metric">
+   <strong id="duration">--</strong>
+   <small>TIEMPO ESTIMADO</small>
+  </div>
+
+  <div class="metric">
+   <strong id="speed">0</strong>
+   <small>VELOCIDAD km/h</small>
+  </div>
+
+  <div class="metric">
+   <strong id="gpsStatus">OFF</strong>
+   <small>GPS REAL</small>
+  </div>
  </div>
+
  <div class="actions">
-  <button id="simulateBtn">▶ SIMULAR VIAJE</button>
+  <button id="simulateBtn">▶ INICIAR CONDUCCIÓN 3D</button>
   <button id="stopBtn" class="stop">■ DETENER SIMULACIÓN</button>
  </div>
 </section>
+
 </main>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
@@ -119,6 +453,7 @@ const map=new maplibregl.Map({
  zoom:6,
  pitch:45
 });
+
 map.addControl(new maplibregl.NavigationControl());
 
 let currentPosition=null;
@@ -139,15 +474,22 @@ function say(text){
  speechSynthesis.speak(u);
 }
 
-/* GPS REAL */
+/* GPS */
 
 function updateGPSMarker(position){
- currentPosition=[position.coords.longitude,position.coords.latitude];
+ currentPosition=[
+  position.coords.longitude,
+  position.coords.latitude
+ ];
 
  if(!marker){
   const el=document.createElement("div");
-  el.style.cssText="width:19px;height:19px;border:4px solid white;border-radius:50%;background:#00d9ff;box-shadow:0 0 20px #00d9ff";
-  marker=new maplibregl.Marker({element:el}).setLngLat(currentPosition).addTo(map);
+  el.style.cssText=
+   "width:19px;height:19px;border:4px solid white;border-radius:50%;background:#00eaff;box-shadow:0 0 20px #00eaff";
+
+  marker=new maplibregl.Marker({element:el})
+   .setLngLat(currentPosition)
+   .addTo(map);
  }else{
   marker.setLngLat(currentPosition);
  }
@@ -158,14 +500,14 @@ function updateGPSMarker(position){
 
 function locateMe(){
  if(!navigator.geolocation){
-  show("GPS no disponible en este navegador.");
+  show("GPS no disponible.");
   return;
  }
+
  show("Obteniendo ubicación GPS...");
 
  navigator.geolocation.getCurrentPosition(position=>{
   updateGPSMarker(position);
-
   show("Ubicación GPS encontrada.");
 
   if(watchId===null){
@@ -175,19 +517,27 @@ function locateMe(){
     {enableHighAccuracy:true,maximumAge:3000,timeout:15000}
    );
   }
+
  },()=>{
   show("No se pudo obtener la ubicación. Comprueba los permisos.");
   $("gpsStatus").textContent="OFF";
  },{enableHighAccuracy:true,timeout:15000});
 }
 
-/* BÚSQUEDA Y CÁLCULO DE RUTA */
+/* BÚSQUEDA Y RUTAS */
 
 async function searchDestination(){
  const destination=$("destination").value.trim();
 
- if(!destination){show("Escribe un destino.");return}
- if(!currentPosition){show("Primero activa tu ubicación GPS.");return}
+ if(!destination){
+  show("Escribe un destino.");
+  return;
+ }
+
+ if(!currentPosition){
+  show("Primero activa tu ubicación GPS.");
+  return;
+ }
 
  try{
   show("Buscando destino...");
@@ -198,9 +548,16 @@ async function searchDestination(){
 
   const results=await response.json();
 
-  if(!results.length){show("No encontramos el destino.");return}
+  if(!results.length){
+   show("No encontramos el destino.");
+   return;
+  }
 
-  const end=[Number(results[0].lon),Number(results[0].lat)];
+  const end=[
+   Number(results[0].lon),
+   Number(results[0].lat)
+  ];
+
   await calculateRoute(currentPosition,end);
 
  }catch(error){
@@ -214,7 +571,8 @@ async function calculateRoute(start,end){
   simulation=false;
   show("Calculando ruta...");
 
-  const url=`https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`;
+  const url=
+   `https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`;
 
   const response=await fetch(url);
   const data=await response.json();
@@ -232,27 +590,45 @@ async function calculateRoute(start,end){
 
   map.addSource("route",{
    type:"geojson",
-   data:{type:"Feature",geometry:route.geometry,properties:{}}
+   data:{
+    type:"Feature",
+    geometry:route.geometry,
+    properties:{}
+   }
   });
 
   map.addLayer({
    id:"route-line",
    type:"line",
    source:"route",
-   layout:{"line-cap":"round","line-join":"round"},
-   paint:{"line-color":"#00d9ff","line-width":6,"line-opacity":0.95}
+   layout:{
+    "line-cap":"round",
+    "line-join":"round"
+   },
+   paint:{
+    "line-color":"#00eaff",
+    "line-width":6,
+    "line-opacity":.95
+   }
   });
 
   const bounds=new maplibregl.LngLatBounds();
+
   routeCoordinates.forEach(p=>bounds.extend(p));
+
   map.fitBounds(bounds,{padding:55,duration:1200});
 
-  $("distance").textContent=(route.distance/1000).toFixed(1)+" km";
-  $("duration").textContent=Math.round(route.duration/60)+" min";
+  $("distance").textContent=
+   (route.distance/1000).toFixed(1)+" km";
+
+  $("duration").textContent=
+   Math.round(route.duration/60)+" min";
 
   create3DRoad(routeCoordinates);
 
-  show("Ruta calculada. Vehículo preparado para seguir la ruta azul.");
+  $("sceneStatus").textContent="ROUTE READY";
+
+  show("Ruta calculada. Vehículo preparado en su carril.");
   say("Ruta calculada correctamente.");
 
  }catch(error){
@@ -264,56 +640,82 @@ async function calculateRoute(start,end){
 /* ESCENA 3D */
 
 const canvas=$("scene");
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
+
+const renderer=new THREE.WebGLRenderer({
+ canvas,
+ antialias:true,
+ alpha:false
+});
+
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.2;
+renderer.toneMappingExposure=1.35;
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x071522);
-scene.fog=new THREE.Fog(0x071522,100,350);
+scene.background=new THREE.Color(0x030b18);
+scene.fog=new THREE.Fog(0x030b18,90,260);
 
 const camera=new THREE.PerspectiveCamera(48,1,.1,1000);
 camera.position.set(0,7,15);
 
-scene.add(new THREE.HemisphereLight(0x9bdcff,0x101827,2.1));
+scene.add(new THREE.HemisphereLight(0x8bdfff,0x101323,2.2));
 
-const sun=new THREE.DirectionalLight(0xffffff,3);
+const sun=new THREE.DirectionalLight(0xb9eaff,3);
 sun.position.set(-20,40,25);
 sun.castShadow=true;
 scene.add(sun);
 
-const fill=new THREE.PointLight(0x00aaff,90,90);
-fill.position.set(0,8,-12);
-scene.add(fill);
+const blueLight=new THREE.PointLight(0x00bfff,100,100);
+blueLight.position.set(0,10,-12);
+scene.add(blueLight);
+
+const purpleLight=new THREE.PointLight(0x7d4dff,65,90);
+purpleLight.position.set(18,5,0);
+scene.add(purpleLight);
 
 const ground=new THREE.Mesh(
  new THREE.PlaneGeometry(1000,1000),
- new THREE.MeshStandardMaterial({color:0x101c28,roughness:.9})
+ new THREE.MeshStandardMaterial({
+  color:0x071525,
+  roughness:.85,
+  metalness:.25
+ })
 );
+
 ground.rotation.x=-Math.PI/2;
-ground.position.y=-.15;
+ground.position.y=-.16;
 ground.receiveShadow=true;
 scene.add(ground);
+
+const grid=new THREE.GridHelper(500,100,0x07517b,0x102c48);
+grid.position.y=-.14;
+scene.add(grid);
 
 const world=new THREE.Group();
 scene.add(world);
 
 let car=new THREE.Group();
 scene.add(car);
+
 const wheels=[];
 
-/* MATERIALES Y OBJETOS */
-
 function mat(color,metalness=.4,roughness=.3){
- return new THREE.MeshStandardMaterial({color,metalness,roughness});
+ return new THREE.MeshStandardMaterial({
+  color,
+  metalness,
+  roughness
+ });
 }
 
 function addBox(parent,w,h,d,x,y,z,material){
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ const mesh=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),
+  material
+ );
+
  mesh.position.set(x,y,z);
  mesh.castShadow=true;
  mesh.receiveShadow=true;
@@ -321,7 +723,7 @@ function addBox(parent,w,h,d,x,y,z,material){
  return mesh;
 }
 
-/* VEHÍCULO */
+/* VEHÍCULO 3D */
 
 function createCar(){
  scene.remove(car);
@@ -330,20 +732,27 @@ function createCar(){
 
  const type=$("vehicleType").value;
  const color=$("vehicleColor").value;
- const paint=mat(color,.88,.19);
- const dark=mat(0x080e16,.3,.25);
+
+ const paint=mat(color,.9,.18);
+ const dark=mat(0x080e19,.45,.23);
+ const chrome=mat(0x9deeff,.9,.16);
+ const tire=mat(0x080a0e,.05,.8);
 
  const glass=new THREE.MeshPhysicalMaterial({
-  color:0x142e43,metalness:.55,roughness:.1,
-  transparent:true,opacity:.92,clearcoat:1
+  color:0x102d48,
+  metalness:.5,
+  roughness:.12,
+  transparent:true,
+  opacity:.92,
+  clearcoat:1
  });
 
- const chrome=mat(0xa9d7e8,.9,.16);
- const tire=mat(0x080a0d,0,.85);
- const light=new THREE.MeshBasicMaterial({color:0x9cecff});
+ const frontLight=new THREE.MeshBasicMaterial({color:0x9ff5ff});
  const rearLight=new THREE.MeshBasicMaterial({color:0xff174e});
 
- let length=4.8,width=2,height=.95;
+ let length=4.8;
+ let width=2;
+ let height=.95;
 
  if(type==="sport"){height=.78;length=4.7}
  if(type==="sedan"){height=1;length=4.9}
@@ -353,13 +762,24 @@ function createCar(){
 
  addBox(car,width,height*.42,length,0,height*.38,0,paint);
  addBox(car,width*.96,.17,length*.91,0,.18,0,dark);
- addBox(car,width*.93,.20,length*.29,0,height*.61,-length*.35,paint);
+
+ addBox(
+  car,width*.93,.20,length*.29,
+  0,height*.61,-length*.35,paint
+ );
 
  const cabinHeight=type==="sport"?.62:.88;
  const cabinLength=type==="sport"?1.85:2.25;
 
- addBox(car,width*.79,cabinHeight,cabinLength,0,height*.62,-.22,glass);
- addBox(car,width*.67,.09,cabinLength*.7,0,height*.62+cabinHeight*.51,-.22,dark);
+ addBox(
+  car,width*.79,cabinHeight,cabinLength,
+  0,height*.62,-.22,glass
+ );
+
+ addBox(
+  car,width*.67,.09,cabinLength*.7,
+  0,height*.62+cabinHeight*.51,-.22,dark
+ );
 
  addBox(car,width*1.03,.22,.20,0,.30,-length/2,chrome);
  addBox(car,width*1.03,.22,.20,0,.30,length/2,dark);
@@ -374,7 +794,7 @@ function createCar(){
  }
 
  for(const x of [-.70,.70]){
-  addBox(car,.42,.12,.06,x,height*.64,-length/2-.02,light);
+  addBox(car,.42,.12,.06,x,height*.64,-length/2-.02,frontLight);
   addBox(car,.42,.13,.06,x,height*.52,length/2+.02,rearLight);
  }
 
@@ -390,21 +810,27 @@ function createCar(){
   group.position.set(x,y,z);
 
   const wheel=new THREE.Mesh(
-   new THREE.CylinderGeometry(.43,.43,.27,40),tire
+   new THREE.CylinderGeometry(.43,.43,.27,40),
+   tire
   );
+
   wheel.rotation.z=Math.PI/2;
   wheel.castShadow=true;
   group.add(wheel);
 
   const rim=new THREE.Mesh(
-   new THREE.CylinderGeometry(.29,.29,.29,32),chrome
+   new THREE.CylinderGeometry(.29,.29,.29,32),
+   chrome
   );
+
   rim.rotation.z=Math.PI/2;
   group.add(rim);
 
   const hub=new THREE.Mesh(
-   new THREE.CylinderGeometry(.10,.10,.31,24),dark
+   new THREE.CylinderGeometry(.10,.10,.31,24),
+   dark
   );
+
   hub.rotation.z=Math.PI/2;
   group.add(hub);
 
@@ -412,14 +838,28 @@ function createCar(){
   wheels.push(group);
  });
 
- const glow=new THREE.PointLight(0x00bfff,16,7);
+ const glow=new THREE.PointLight(0x00bfff,20,8);
  glow.position.set(0,.2,0);
  car.add(glow);
+
+ // Luzes delanteras proyectadas
+
+ const headlight1=new THREE.SpotLight(0x8deeff,35,28,.45,.5,1);
+ headlight1.position.set(-.7,.55,-2);
+ headlight1.target.position.set(-.7,0,-15);
+ car.add(headlight1);
+ car.add(headlight1.target);
+
+ const headlight2=headlight1.clone();
+ headlight2.position.x=.7;
+ headlight2.target.position.x=.7;
+ car.add(headlight2);
+ car.add(headlight2.target);
 
  scene.add(car);
 }
 
-/* RECORRIDO 3D SUAVIZADO */
+/* RECORRIDO Y CARRETERA */
 
 let smoothYaw=0;
 let cameraLookTarget=new THREE.Vector3();
@@ -434,6 +874,7 @@ function create3DRoad(coords){
 
  const origin=coords[0];
  const latitude=origin[1]*Math.PI/180;
+
  const metersPerLon=111320*Math.cos(latitude);
  const metersPerLat=111320;
 
@@ -451,6 +892,7 @@ function create3DRoad(coords){
  raw.forEach(p=>p.multiplyScalar(scale));
 
  const center=new THREE.Vector3();
+
  raw.forEach(p=>center.add(p));
  center.divideScalar(raw.length);
  raw.forEach(p=>p.sub(center));
@@ -464,14 +906,18 @@ function create3DRoad(coords){
  }
 
  const totalLength=cumulative[cumulative.length-1];
+
  if(totalLength<.001)return;
 
  function pointAt(t){
   const target=Math.max(0,Math.min(1,t))*totalLength;
-  let low=0,high=cumulative.length-1;
+
+  let low=0;
+  let high=cumulative.length-1;
 
   while(low<high){
    const mid=Math.floor((low+high)/2);
+
    if(cumulative[mid]<target)low=mid+1;
    else high=mid;
   }
@@ -485,8 +931,6 @@ function create3DRoad(coords){
   return raw[index-1].clone().lerp(raw[index],local);
  }
 
- // Dirección calculada mirando varios puntos por delante
- // y por detrás para evitar oscilaciones.
  function tangentAt(t){
   const look=.006;
 
@@ -507,21 +951,20 @@ function create3DRoad(coords){
   getTangentAt:tangentAt
  };
 
- // Carretera
-
- const segments=Math.max(300,Math.min(1200,raw.length*4));
+ const segments=Math.max(400,Math.min(1400,raw.length*5));
  const vertices=[];
  const indices=[];
- const halfWidth=5;
  const sampled=[];
+ const halfWidth=4.6;
 
  for(let i=0;i<=segments;i++){
   const t=i/segments;
   const p=pointAt(t);
   const tangent=tangentAt(t);
 
+  // Vector lateral coherente con el sentido de circulación.
   const right=new THREE.Vector3(
-   tangent.z,0,-tangent.x
+   -tangent.z,0,tangent.x
   ).normalize();
 
   const left=p.clone().addScaledVector(right,-halfWidth);
@@ -539,18 +982,21 @@ function create3DRoad(coords){
  }
 
  const geometry=new THREE.BufferGeometry();
+
  geometry.setAttribute(
   "position",
   new THREE.Float32BufferAttribute(vertices,3)
  );
+
  geometry.setIndex(indices);
  geometry.computeVertexNormals();
 
  const road=new THREE.Mesh(
   geometry,
   new THREE.MeshStandardMaterial({
-   color:0x253543,
-   roughness:.95,
+   color:0x182c40,
+   metalness:.35,
+   roughness:.85,
    side:THREE.DoubleSide
   })
  );
@@ -558,7 +1004,7 @@ function create3DRoad(coords){
  road.receiveShadow=true;
  world.add(road);
 
- // Bordes luminosos
+ // Bordes exteriores luminosos.
 
  for(const side of [-1,1]){
   const edge=[];
@@ -571,39 +1017,87 @@ function create3DRoad(coords){
 
   world.add(new THREE.Line(
    new THREE.BufferGeometry().setFromPoints(edge),
-   new THREE.LineBasicMaterial({color:0x00cfff})
+   new THREE.LineBasicMaterial({
+    color:0x00eaff,
+    transparent:true,
+    opacity:.95
+   })
   ));
  }
 
- // Línea central
+ // Línea divisoria central discontinua.
 
- world.add(new THREE.Line(
+ const centerLine=new THREE.Line(
   new THREE.BufferGeometry().setFromPoints(
-   sampled.map(s=>s.p)
+   sampled.map(s=>s.p.clone().setY(.055))
   ),
-  new THREE.LineBasicMaterial({
-   color:0x9deeff,
+  new THREE.LineDashedMaterial({
+   color:0x8eeeff,
+   dashSize:1.5,
+   gapSize:1.3,
    transparent:true,
-   opacity:.65
+   opacity:.85
   })
- ));
+ );
 
- // Edificios laterales
+ centerLine.computeLineDistances();
+ world.add(centerLine);
 
- for(let i=0;i<35;i++){
-  const t=(i+1)/36;
+ // Líneas interiores de referencia de carril.
+
+ for(const side of [-1,1]){
+  const points=sampled.map(s=>
+   s.p.clone().addScaledVector(s.right,side*3.05)
+    .setY(.04)
+  );
+
+  world.add(new THREE.Line(
+   new THREE.BufferGeometry().setFromPoints(points),
+   new THREE.LineBasicMaterial({
+    color:0x297b9b,
+    transparent:true,
+    opacity:.65
+   })
+  ));
+ }
+
+ // Luces laterales futuristas.
+
+ for(let i=0;i<sampled.length;i+=Math.max(1,Math.floor(segments/55))){
+  const s=sampled[i];
+
+  for(const side of [-1,1]){
+   const position=s.p.clone()
+    .addScaledVector(s.right,side*5.2);
+
+   const lamp=new THREE.Mesh(
+    new THREE.BoxGeometry(.12,.55,.12),
+    new THREE.MeshBasicMaterial({color:0x00eaff})
+   );
+
+   lamp.position.set(position.x,.35,position.z);
+   world.add(lamp);
+  }
+ }
+
+ // Edificios de ambiente.
+
+ for(let i=0;i<40;i++){
+  const t=(i+1)/41;
   const p=pointAt(t);
   const tangent=tangentAt(t);
+
   const side=i%2===0?-1:1;
 
   const right=new THREE.Vector3(
-   tangent.z,0,-tangent.x
+   -tangent.z,0,tangent.x
   ).normalize();
 
-  const xOffset=12+Math.random()*12;
-  const h=6+Math.random()*15;
+  const offset=13+Math.random()*12;
+  const h=6+Math.random()*18;
 
-  const position=p.clone().addScaledVector(right,side*xOffset);
+  const position=p.clone()
+   .addScaledVector(right,side*offset);
 
   const building=new THREE.Mesh(
    new THREE.BoxGeometry(
@@ -611,20 +1105,35 @@ function create3DRoad(coords){
     h,
     6+Math.random()*5
    ),
-   mat(0x152b3e,.5,.45)
+   mat(0x102a43,.65,.4)
   );
 
   building.position.set(position.x,h/2,position.z);
   building.castShadow=true;
   world.add(building);
+
+  // Ventanas luminosas.
+
+  const windows=new THREE.Mesh(
+   new THREE.BoxGeometry(3,.08,.08),
+   new THREE.MeshBasicMaterial({color:0x00aaff})
+  );
+
+  windows.position.set(
+   position.x,
+   Math.min(h*.7,h-1),
+   position.z-3.04
+  );
+
+  world.add(windows);
  }
 
  createCar();
 
  progress=0;
 
- // Inicializar orientación con la dirección inicial.
  const initialDirection=tangentAt(0);
+
  smoothYaw=Math.atan2(
   -initialDirection.x,
   -initialDirection.z
@@ -633,7 +1142,7 @@ function create3DRoad(coords){
  updateCar(0,.016);
 }
 
-/* MOVIMIENTO Y CÁMARA ESTABLES */
+/* MOVIMIENTO: CARRIL FIJO */
 
 function updateCar(t,delta=.016){
  if(!routeCurve)return;
@@ -642,7 +1151,6 @@ function updateCar(t,delta=.016){
 
  const p=routeCurve.getPointAt(t);
 
- // Dirección de la ruta mirando hacia delante.
  const lookAhead=.012;
 
  const ahead=routeCurve.getPointAt(
@@ -660,23 +1168,32 @@ function updateCar(t,delta=.016){
   -direction.z
  );
 
- // Suavizado angular.
  let angleDifference=targetYaw-smoothYaw;
 
- while(angleDifference>Math.PI){
-  angleDifference-=Math.PI*2;
- }
+ while(angleDifference>Math.PI)angleDifference-=Math.PI*2;
+ while(angleDifference<-Math.PI)angleDifference+=Math.PI*2;
 
- while(angleDifference<-Math.PI){
-  angleDifference+=Math.PI*2;
- }
-
- const rotationSmooth=1-Math.exp(-delta*4);
+ const rotationSmooth=1-Math.exp(-delta*5);
 
  smoothYaw+=angleDifference*rotationSmooth;
 
- // Posición del coche.
- car.position.set(p.x,.12,p.z);
+ // DESPLAZAMIENTO FIJO: SIEMPRE EN EL MISMO CARRIL.
+ // No hay cambios laterales ni oscilaciones de carril.
+
+ const right=new THREE.Vector3(
+  -direction.z,0,direction.x
+ ).normalize();
+
+ const fixedLaneOffset=1.55;
+
+ const lanePosition=p.clone()
+  .addScaledVector(right,fixedLaneOffset);
+
+ car.position.set(
+  lanePosition.x,
+  .12,
+  lanePosition.z
+ );
 
  const targetRotation=new THREE.Quaternion();
 
@@ -690,8 +1207,9 @@ function updateCar(t,delta=.016){
   rotationSmooth
  );
 
- // Cámara detrás del coche.
- const behind=new THREE.Vector3(0,6,13);
+ // Cámara cinematográfica estable.
+
+ const behind=new THREE.Vector3(0,5.5,12.5);
 
  behind.applyAxisAngle(
   new THREE.Vector3(0,1,0),
@@ -700,15 +1218,14 @@ function updateCar(t,delta=.016){
 
  const desired=car.position.clone().add(behind);
 
- const cameraSmooth=1-Math.exp(-delta*2.5);
+ const cameraSmooth=1-Math.exp(-delta*2.2);
 
  camera.position.lerp(desired,cameraSmooth);
 
- // Cámara mira un poco hacia delante.
  const desiredLook=car.position.clone()
-  .addScaledVector(direction,5);
+  .addScaledVector(direction,7);
 
- desiredLook.y=1.2;
+ desiredLook.y=1.3;
 
  if(!cameraInitialized){
   cameraLookTarget.copy(desiredLook);
@@ -719,7 +1236,6 @@ function updateCar(t,delta=.016){
 
  camera.lookAt(cameraLookTarget);
 
- // Giro de ruedas.
  wheels.forEach(w=>{
   w.rotation.x-=delta*5;
  });
@@ -748,13 +1264,18 @@ function startSimulation(){
 
  updateCar(0,.016);
 
- show("Simulación iniciada. El vehículo sigue la ruta calculada.");
- say("Iniciando simulación.");
+ $("sceneStatus").textContent="DRIVE ACTIVE";
+
+ show("Conducción 3D iniciada. Carril fijo activado.");
+ say("Iniciando conducción.");
 }
 
 function stopSimulation(){
  simulation=false;
+
  $("speed").textContent="0";
+ $("sceneStatus").textContent="SYSTEM READY";
+
  show("Simulación detenida.");
 }
 
@@ -774,6 +1295,7 @@ function animate(time){
    simulation=false;
 
    $("speed").textContent="0";
+   $("sceneStatus").textContent="ARRIVED";
 
    show("Simulación finalizada. Has llegado al destino.");
    say("Has llegado a tu destino.");
@@ -790,7 +1312,7 @@ function animate(time){
 
 requestAnimationFrame(animate);
 
-/* TAMAÑO DE PANTALLA */
+/* TAMAÑO */
 
 function resize(){
  const width=canvas.clientWidth;
@@ -799,7 +1321,6 @@ function resize(){
  if(!width||!height)return;
 
  renderer.setSize(width,height,false);
-
  camera.aspect=width/height;
  camera.updateProjectionMatrix();
 }
@@ -814,18 +1335,22 @@ $("searchBtn").addEventListener("click",searchDestination);
 $("simulateBtn").addEventListener("click",startSimulation);
 $("stopBtn").addEventListener("click",stopSimulation);
 
+$("destination").addEventListener("keydown",e=>{
+ if(e.key==="Enter")searchDestination();
+});
+
 $("voiceBtn").addEventListener("click",()=>{
  voiceEnabled=!voiceEnabled;
 
  $("voiceBtn").textContent=
-  voiceEnabled?"SILENCIAR VOZ":"ACTIVAR VOZ";
+  voiceEnabled?"♫ SILENCIAR VOZ":"♫ ACTIVAR VOZ";
 
  show(voiceEnabled?"Voz activada.":"Voz desactivada.");
 
- say("Sistema de voz activado.");
+ if(voiceEnabled)say("Sistema de voz activado.");
 });
 
-/* CONFIGURACIÓN DEL VEHÍCULO */
+/* VEHÍCULO */
 
 function updateVehicle(){
  const brand=$("vehicleBrand").value;
@@ -848,10 +1373,10 @@ function updateVehicle(){
 
 $("vehicleModel").addEventListener("change",updateVehicle);
 
-/* INICIO DEL MAPA */
+/* INICIO */
 
 map.on("load",()=>{
- show("Mapa listo. Activa el GPS para comenzar.");
+ show("DRIVE AI listo. Activa el GPS para comenzar.");
 });
 
 createCar();
