@@ -220,8 +220,7 @@ const proj4=window.proj4;
 if(!proj4)throw new Error("No se pudo cargar PROJ4js.");
 
 proj4.defs("WGS84","+proj=longlat +datum=WGS84 +no_defs");
-proj4.defs("ECEF","+proj=geocent +datum=WGS84 +units=m +no_defs");
-
+proj4.defs("EPSG:4978","+proj=geocent +datum=WGS84 +units=m +no_defs +type=crs");
 let currentPosition=null;
 let marker=null;
 let destinationMarker=null;
