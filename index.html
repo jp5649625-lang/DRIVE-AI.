@@ -129,7 +129,11 @@ map.addControl(new maplibregl.NavigationControl(),'top-right');
 
 let carMarker=null;
 let currentColor='#00dfff';
-
+// DRIVE AI ROUTE SYSTEM
+let currentPosition = null;
+let destinationPosition = null;
+let routeDistance = 0;
+let routeDuration = 0;
 function updateCar(){
 const type=document.getElementById('type').value;
 const color=document.getElementById('color').value;
