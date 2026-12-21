@@ -317,7 +317,7 @@ if (!currentPosition) {
 
 await calculateRoute(currentPosition, destinationPosition);  
 map.flyTo({center:[lng,lat],zoom:15,pitch:60,duration:1800});
-status.textContent='Destino encontrado: '+results[0].display_name;
+status.textContent = `Ruta: ${routeDistance.toFixed(1)} km · ${Math.round(routeDuration)} minutos`;
 }catch(error){
 status.textContent='No se pudo buscar el destino. Intenta de nuevo.';
 }
