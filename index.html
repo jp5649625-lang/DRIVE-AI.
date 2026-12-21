@@ -196,7 +196,7 @@ map.flyTo({center:[lng,lat],zoom:16,pitch:60,duration:1800});
 placeCar(lng,lat);
 status.textContent='Ubicación GPS encontrada.';
 },()=>{
-status.textContent='No se pudo obtener la ubicación. Comprueba los permisos.';
+status.textContent = 'Error GPS (' + error.code + '): ' + error.message;
 },{enableHighAccuracy:true,timeout:15000});
 }
 
