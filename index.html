@@ -739,6 +739,7 @@ function createCar(){
 // MOVIMIENTO Y CÁMARA
 // ==========================================
 
+
 function updateCar(distance){
  if(!roadPoints.length)return;
 
@@ -750,24 +751,32 @@ function updateCar(distance){
  const p=roadPoints[index];
  const next=roadPoints[index+1];
 
+ const dx=next.x-p.x;
+ const dz=next.z-p.z;
+
+ const angle=Math.atan2(dx,-dz);
+
+ // Posición y orientación del automóvil
  carGroup.position.set(p.x,0,p.z);
+ carGroup.rotation.y=-angle;
 
- const angle=Math.atan2(
-  next.x-p.x,
-  -(next.z-p.z)
+ // Cámara detrás y ligeramente elevada
+ const cameraOffset=new THREE.Vector3(
+  -Math.sin(angle)*12,
+  5.2,
+  Math.cos(angle)*12
  );
- carGroup.rotation.y=angle;
-
- const cameraOffset=new THREE.Vector3(0,5.4,11);
- cameraOffset.applyAxisAngle(new THREE.Vector3(0,1,0),angle);
 
  const targetCamera=carGroup.position.clone().add(cameraOffset);
- camera.position.lerp(targetCamera,.09);
 
- const lookTarget=carGroup.position.clone();
- lookTarget.y=1.3;
- lookTarget.z-=Math.cos(angle)*13;
- lookTarget.x+=Math.sin(angle)*13;
+ camera.position.lerp(targetCamera,.16);
+
+ // La cámara mira hacia delante de la carretera
+ const lookTarget=new THREE.Vector3(
+  p.x+Math.sin(angle)*18,
+  1.2,
+  p.z-Math.cos(angle)*18
+ );
 
  camera.lookAt(lookTarget);
 }
