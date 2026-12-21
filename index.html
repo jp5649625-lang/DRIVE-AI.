@@ -496,9 +496,9 @@ renderer.toneMappingExposure=1.15;
 const scene=new THREE.Scene();
 
 scene.background=new THREE.Color(0x111a25);
-scene.fog=new THREE.FogExp2(0x111a25,.00065);
+scene.fog=new THREE.FogExp2(0x111a25,.00055);
 
-const camera=new THREE.PerspectiveCamera(58,1,.1,3000);
+const camera=new THREE.PerspectiveCamera(56,1,.1,3000);
 
 scene.add(new THREE.HemisphereLight(0xdcecff,0x414b3d,2));
 
@@ -750,24 +750,20 @@ function createCar(){
  cabin.castShadow=true;
  car.add(cabin);
 
- /* Techo panorámico o caja de carga en pickup */
  if(type==="pickup"){
   addBox(car,spec.width*.76,.32,halfLen*.56,0,body.position.y+.18,halfLen*.66,black);
  }else{
   addBox(car,spec.width*.54,.065,halfLen*.44,0,cabin.position.y+.03,-halfLen*.06,black);
  }
 
- /* Difusor trasero */
  addBox(car,spec.width*.84,.15,.26,0,.39+lift,halfLen*.93,black);
 
- /* Luces LED delanteras y traseras */
  const headlight=new THREE.MeshBasicMaterial({color:0xd9f8ff});
  addBox(car,spec.width*.65,.085,.05,0,.78+lift,-halfLen*.99,headlight);
 
  const taillight=new THREE.MeshBasicMaterial({color:0xff244f});
  addBox(car,spec.width*.72,.10,.05,0,.72+lift,halfLen*.99,taillight);
 
- /* Pasos de rueda */
  const wb=spec.wheelbase;
  const wheelConfigs=[
   [-halfW-.02,wheelRadius,wb,true],
@@ -820,7 +816,6 @@ function createCar(){
   if(isFront)frontWheelPivots.push(steerPivot);
  });
 
- /* Iluminación inferior discreta */
  const underglow=new THREE.Mesh(
   new THREE.BoxGeometry(spec.width*.82,.025,halfLen*1.2),
   new THREE.MeshBasicMaterial({color:0x008fc7,transparent:true,opacity:.20})
@@ -828,7 +823,6 @@ function createCar(){
  underglow.position.y=.17+lift*.5;
  car.add(underglow);
 
- /* Faros */
  const light1=new THREE.SpotLight(0xe6f6ff,35,65,.30,.55,1);
  light1.position.set(-halfW*.52,.65+lift,-halfLen*.85);
  light1.target.position.set(-halfW*.52,.2,-35);
@@ -990,11 +984,9 @@ function create3DRoad(coords,isRealRoute=false){
  road.receiveShadow=true;
  world.add(road);
 
- /* Líneas laterales blancas */
  createStrip(roadSamples,-3.35,.12,0xe5e8e8,.065);
  createStrip(roadSamples,3.35,.12,0xe5e8e8,.065);
 
- /* Línea central amarilla discontinua en InstancedMesh */
  const dashTransforms=[];
  const dummy=new THREE.Object3D();
 
@@ -1022,7 +1014,6 @@ function create3DRoad(coords,isRealRoute=false){
   world.add(dashMesh);
  }
 
- /* Márgenes de carretera */
  for(const side of [-1,1]){
   const shoulderPoints=roadSamples.map(s=>({
    p:s.p.clone().addScaledVector(s.right,side*3.9),
@@ -1032,7 +1023,6 @@ function create3DRoad(coords,isRealRoute=false){
   createStrip(shoulderPoints,0,.55,0x515b61,.035,"standard");
  }
 
- /* Arbolado discreto en rutas cortas/medias */
  if(length<15000){
   const trunkMat=material(0x514b3c,.05,.95);
   const leavesMat=material(0x354a39,.05,.95);
@@ -1087,7 +1077,7 @@ function updateCar(t,delta=.016){
  while(difference>Math.PI)difference-=Math.PI*2;
  while(difference<-Math.PI)difference+=Math.PI*2;
 
- const smoothing=1-Math.exp(-delta*4.5);
+ const smoothing=1-Math.exp(-delta*6.5);
  smoothYaw+=difference*smoothing;
 
  const yawRate=(smoothYaw-prevYaw)/Math.max(delta,.001);
@@ -1111,23 +1101,24 @@ function updateCar(t,delta=.016){
   wheel.rotation.x-=wheelAngleDelta;
  });
 
- const behind=new THREE.Vector3(0,5.2,11.5).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
+ /* Cámara en tercera persona más amplia y legible para no perder el avance */
+ const behind=new THREE.Vector3(0,6.2,14.5).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
  const desired=car.position.clone().add(behind);
 
  if(!cameraInitialized){
   camera.position.copy(desired);
  }else{
-  camera.position.lerp(desired,1-Math.exp(-delta*3.4));
+  camera.position.lerp(desired,1-Math.exp(-delta*6.5));
  }
 
- const look=car.position.clone().addScaledVector(direction,7);
- look.y=1.1;
+ const look=car.position.clone().addScaledVector(direction,8.5);
+ look.y=1.2;
 
  if(!cameraInitialized){
   cameraLookTarget.copy(look);
   cameraInitialized=true;
  }else{
-  cameraLookTarget.lerp(look,1-Math.exp(-delta*4));
+  cameraLookTarget.lerp(look,1-Math.exp(-delta*7.5));
  }
 
  camera.lookAt(cameraLookTarget);
@@ -1160,6 +1151,13 @@ function createDemoRoad(){
    13. SIMULACIÓN
 ===================================================== */
 
+function getVisualSimulationDuration(lengthMeters){
+ // Ritmo de conducción legible: ~22 m/s (~79 km/h) en tramos largos,
+ // evitando que rutas largas pasen como un borrón.
+ const targetSpeedMs=Math.min(24,Math.max(10,lengthMeters/65));
+ return Math.max(45,lengthMeters/targetSpeedMs);
+}
+
 function startSimulation(){
 
  if(!routeCurve||!hasRealRoute){
@@ -1171,7 +1169,8 @@ function startSimulation(){
  progress=0;
  lastFrame=performance.now();
 
- simulationDuration=Math.max(25,Math.min(90,routeCurve.getLength()/3));
+ const lengthMeters=routeCurve.getLength();
+ simulationDuration=getVisualSimulationDuration(lengthMeters);
 
  const direction=routeCurve.getTangentAt(0).normalize();
  smoothYaw=Math.atan2(-direction.x,-direction.z);
@@ -1179,13 +1178,13 @@ function startSimulation(){
  smoothSteer=0;
  cameraInitialized=false;
 
- currentSpeedKmh=(routeCurve.getLength()/simulationDuration)*3.6;
+ currentSpeedKmh=Math.min(110,(lengthMeters/simulationDuration)*3.6);
  $("speed").textContent=Math.round(currentSpeedKmh);
  $("sceneStatus").textContent="DRIVE ACTIVE";
 
  updateCar(0,.016);
 
- show("Conducción 3D iniciada.");
+ show("Conducción 3D iniciada a velocidad legible.");
  say("Iniciando conducción.");
 }
 
@@ -1222,7 +1221,7 @@ function animate(time){
    show("Simulación finalizada. Has llegado al destino.");
    say("Has llegado a tu destino.");
   }else{
-   currentSpeedKmh=(routeCurve.getLength()/simulationDuration)*3.6;
+   currentSpeedKmh=Math.min(110,(routeCurve.getLength()/simulationDuration)*3.6);
    $("speed").textContent=Math.round(currentSpeedKmh);
   }
 
