@@ -293,6 +293,114 @@ function driveVoiceOff() {
 }
 </script>
 
+<!-- DRIVE AI - COMANDOS DE VOZ -->
+<div id="voiceCommandPanel" style="
+position:fixed;
+bottom:20px;
+left:20px;
+z-index:10000;
+width:260px;
+padding:15px;
+border:1px solid #20c8ed;
+border-radius:14px;
+background:#091a2b;
+color:white;
+font-family:Arial;
+box-shadow:0 4px 20px #0008;
+">
+  <h3 style="color:#32e5ff;margin-top:0">
+    🎙 DRIVE AI COMMAND
+  </h3>
+
+  <button id="listenButton" onclick="startDriveListening()">
+    🎤 HABLAR CON DRIVE AI
+  </button>
+
+  <p id="heardCommand" style="font-size:12px;color:#b8d9ed">
+    Esperando comando...
+  </p>
+
+  <p id="commandReply" style="font-size:12px;color:#40eaa0">
+    Asistente preparado.
+  </p>
+</div>
+
+<script>
+let driveRecognition = null;
+
+function startDriveListening() {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    document.getElementById("commandReply").textContent =
+      "El reconocimiento de voz no está disponible en este navegador.";
+    return;
+  }
+
+  driveRecognition = new SpeechRecognition();
+  driveRecognition.lang = "es-PE";
+  driveRecognition.continuous = false;
+  driveRecognition.interimResults = false;
+
+  document.getElementById("commandReply").textContent =
+    "Te estoy escuchando...";
+
+  driveRecognition.onresult = function(event) {
+    const command =
+      event.results[0][0].transcript.toLowerCase();
+
+    document.getElementById("heardCommand").textContent =
+      "Has dicho: " + command;
+
+    processDriveCommand(command);
+  };
+
+  driveRecognition.onerror = function() {
+    document.getElementById("commandReply").textContent =
+      "No pude reconocer tu voz. Intenta otra vez.";
+  };
+
+  driveRecognition.start();
+}
+
+function processDriveCommand(command) {
+  let reply = "No entendí el comando. Puedes repetirlo.";
+
+  if (command.includes("cuánto falta") ||
+      command.includes("cuanto falta")) {
+    reply = "Todavía debemos conectar el cálculo de rutas.";
+  }
+
+  else if (command.includes("silencia")) {
+    driveVoiceOff();
+    reply = "Voz silenciada.";
+  }
+
+  else if (command.includes("activa la voz")) {
+    driveVoiceOn();
+    reply = "Voz activada.";
+  }
+
+  else if (command.includes("hola")) {
+    reply = "Hola. Soy DRIVE AI. ¿A dónde quieres ir?";
+  }
+
+  else if (command.includes("llévame") ||
+           command.includes("llevame") ||
+           command.includes("ir a")) {
+    reply = "Primero debemos conectar el sistema de rutas para iniciar la navegación.";
+  }
+
+  document.getElementById("commandReply").textContent = reply;
+
+  if (!command.includes("silencia")) {
+    driveSpeak(reply);
+  }
+}
+</script>
+
   
 </body>
 </html>
