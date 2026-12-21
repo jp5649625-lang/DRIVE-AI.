@@ -197,7 +197,7 @@ placeCar(lng,lat);
 status.textContent='Ubicación GPS encontrada.';
 },(error)=>{
 status.textContent = 'Error GPS (' + error.code + '): ' + error.message;
-},{enableHighAccuracy:true,timeout:15000});
+},{enableHighAccuracy:false,timeout:10000,maximumAge:60000});
 }
 
 async function searchPlace(){
