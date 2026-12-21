@@ -13,6 +13,7 @@
  --cyan:#00dfff;
  --blue:#087bff;
  --green:#00ffc3;
+ --warn:#ff4d6d;
 }
 body{
  margin:0;color:#eaf7ff;
@@ -74,13 +75,19 @@ button.stop{background:#852c43}
 .hud-top,.hud-bottom{
  position:absolute;left:13px;right:13px;
  display:flex;justify-content:space-between;
- pointer-events:none;gap:8px;flex-wrap:wrap;
+ pointer-events:none;gap:6px;flex-wrap:wrap;
 }
 .hud-top{top:12px}.hud-bottom{bottom:12px}
 .hud-tag{
- padding:8px 10px;background:#071725e8;
+ padding:7px 9px;background:#071725e8;
  border:1px solid #42647b;border-radius:6px;
  color:#a8eaff;font-size:9px;letter-spacing:1px;
+ transition:border-color .2s,color .2s,background .2s;
+}
+.hud-tag.alert{
+ border-color:var(--warn);
+ color:#ffdbe3;
+ background:#3c0d1be8;
 }
 .hud-bottom span{
  color:#b4d8e9;font-size:9px;letter-spacing:1.5px;
@@ -127,7 +134,7 @@ button.stop{background:#852c43}
 
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente</h3>
- <div class="subtitle">DESTINATION CONTROL · GPS · VOICE ASSISTANT</div>
+ <div class="subtitle">DESTINATION CONTROL · GPS · ADAS RADAR · WEATHER &amp; VOICE ASSISTANT</div>
  <div class="controls">
   <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
@@ -135,7 +142,7 @@ button.stop{background:#852c43}
   <button id="voiceBtn" class="secondary">♫ ACTIVAR VOZ</button>
   <button id="askBtn" class="secondary">🎙 PREGUNTAR AL GPS</button>
  </div>
- <div id="message">DRIVE AI conectado. Entorno 3D preparado.</div>
+ <div id="message">DRIVE AI conectado. Radar ADAS, clima y entorno 3D preparados.</div>
 </section>
 
 <section class="vehicle-layout">
@@ -143,7 +150,7 @@ button.stop{background:#852c43}
  <div class="panel">
   <h3>◈ Mapa inteligente</h3>
   <div id="map"></div>
-  <div class="vehicle-info">MAPA DIGITAL · RUTA GPS · NAVEGACIÓN</div>
+  <div class="vehicle-info">MAPA DIGITAL · RUTA GPS · TRÁFICO Y PEAJES</div>
  </div>
 
  <div class="panel">
@@ -153,14 +160,16 @@ button.stop{background:#852c43}
    <div class="hud-top">
     <div class="hud-tag" id="turnCue">MANIOBRA: --</div>
     <div class="hud-tag" id="etaCue">RESTA: --</div>
+    <div class="hud-tag" id="weatherCue">CLIMA: DESPEJADO</div>
+    <div class="hud-tag" id="radarCue">RADAR: DESPEJADO</div>
     <div class="hud-tag" id="sceneStatus">3D DEMO READY</div>
    </div>
    <div class="hud-bottom">
-    <span>NEURAL DRIVE</span>
+    <span>NEURAL DRIVE · ADAS 360</span>
     <span>FUTURISTIC TRACK ENGINE</span>
    </div>
   </div>
-  <div class="vehicle-info">ENTORNO 3D · PISTA FUTURISTA MÉTRICA · VEHÍCULO FUTURISTA</div>
+  <div class="vehicle-info">ENTORNO 3D · RADAR DE PROXIMIDAD · VEHÍCULO FUTURISTA</div>
  </div>
 
 </section>
@@ -254,6 +263,27 @@ let pendingVoiceTimer=null;
 let recognition=null;
 let isListening=false;
 
+/* Estado de tráfico, peajes, clima y radar ADAS */
+let trafficSummary={
+ level:"fluido",
+ delayMinutes:0,
+ tollCount:0,
+ tollCostSoles:0,
+ trafficAnnounced:false
+};
+
+let weatherSummary={
+ statusText:"Despejado",
+ badgeText:"CLIMA: DESPEJADO",
+ willRain:false,
+ rainMinutesAway:null,
+ rainAnnounced:false
+};
+
+const trafficVehicles=[];
+let lastProximityAlertTime=0;
+let proximityAlertActive=false;
+
 /* =====================================================
    2. MAPA
 ===================================================== */
@@ -268,7 +298,7 @@ const map=new maplibregl.Map({
 
 map.addControl(new maplibregl.NavigationControl());
 
-function drawMapRoute(geometry){
+function drawMapRoute(geometry,lineColor="#00dfff"){
  const draw=()=>{
   if(map.getLayer("route-line"))map.removeLayer("route-line");
   if(map.getSource("route"))map.removeSource("route");
@@ -284,7 +314,7 @@ function drawMapRoute(geometry){
    source:"route",
    layout:{"line-cap":"round","line-join":"round"},
    paint:{
-    "line-color":"#00dfff",
+    "line-color":lineColor,
     "line-width":5,
     "line-opacity":.92
    }
@@ -318,7 +348,7 @@ function syncMapVehicle(coords,t,yawRad){
 }
 
 /* =====================================================
-   3. VOZ, PREGUNTAS DEL CONDUCTOR E INDICACIONES
+   3. VOZ, CLIMA, TRÁFICO, PEAJES Y PREGUNTAS DEL CONDUCTOR
 ===================================================== */
 
 function say(text,delayMs=0,force=false){
@@ -358,6 +388,104 @@ function formatEtaBadge(seconds){
  const h=Math.floor(totalMin/60);
  const m=totalMin%60;
  return`RESTA: ${h}h ${m}m`;
+}
+
+function evaluateTrafficAndTolls(route){
+ const km=route.distance/1000;
+ const hours=Math.max(route.duration/3600,.01);
+ const avgKmh=km/hours;
+
+ let level="fluido";
+ let delayMinutes=0;
+
+ if(avgKmh<32){
+  level="congestión intensa";
+  delayMinutes=Math.max(8,Math.round(km*.25));
+ }else if(avgKmh<52){
+  level="tráfico moderado";
+  delayMinutes=Math.max(4,Math.round(km*.10));
+ }
+
+ // Estimación de peajes en carretera interprovincial (ej. Panamericana Sur ~1 cada 85 km)
+ const tollCount=km>=55?Math.max(1,Math.round(km/85)):0;
+ const tollCostSoles=Number((tollCount*10.4).toFixed(1));
+
+ trafficSummary={
+  level,
+  delayMinutes,
+  tollCount,
+  tollCostSoles,
+  trafficAnnounced:false
+ };
+
+ return trafficSummary;
+}
+
+async function fetchRouteWeather(start,end){
+ try{
+  const url=
+   `https://api.open-meteo.com/v1/forecast?latitude=${start[1]},${end[1]}`+
+   `&longitude=${start[0]},${end[0]}&hourly=precipitation_probability,precipitation,weather_code&forecast_days=1&timezone=auto`;
+
+  const res=await fetch(url);
+  if(!res.ok)throw new Error("Clima no disponible");
+  const data=await res.json();
+  const points=Array.isArray(data)?data:[data];
+
+  const nowHour=new Date().getHours();
+  let willRain=false;
+  let rainInHours=null;
+  let maxProb=0;
+
+  for(const pt of points){
+   const probs=pt?.hourly?.precipitation_probability||[];
+   const precips=pt?.hourly?.precipitation||[];
+   for(let offset=0;offset<=3;offset++){
+    const idx=Math.min(probs.length-1,nowHour+offset);
+    const p=Number(probs[idx]||0);
+    const mm=Number(precips[idx]||0);
+    if(p>maxProb)maxProb=p;
+    if(p>=45||mm>=0.4){
+     willRain=true;
+     if(rainInHours===null||offset<rainInHours)rainInHours=offset;
+    }
+   }
+  }
+
+  if(willRain){
+   const whenText=rainInHours===0?"en este momento":`en aproximadamente ${rainInHours} hora${rainInHours>1?"s":""}`;
+   weatherSummary={
+    statusText:`Posible lluvia ${whenText} (${maxProb}% de probabilidad)`,
+    badgeText:`CLIMA: LLUVIA (${maxProb}%)`,
+    willRain:true,
+    rainMinutesAway:rainInHours===0?0:rainInHours*60,
+    rainAnnounced:false
+   };
+   $("weatherCue").textContent=weatherSummary.badgeText;
+   $("weatherCue").classList.add("alert");
+  }else{
+   weatherSummary={
+    statusText:"Cielo despejado sin lluvia prevista en la ruta",
+    badgeText:"CLIMA: DESPEJADO",
+    willRain:false,
+    rainMinutesAway:null,
+    rainAnnounced:false
+   };
+   $("weatherCue").textContent=weatherSummary.badgeText;
+   $("weatherCue").classList.remove("alert");
+  }
+ }catch(err){
+  console.warn("Clima no disponible:",err);
+  weatherSummary={
+   statusText:"Condiciones estables en ruta",
+   badgeText:"CLIMA: ESTABLE",
+   willRain:false,
+   rainMinutesAway:null,
+   rainAnnounced:false
+  };
+  $("weatherCue").textContent=weatherSummary.badgeText;
+  $("weatherCue").classList.remove("alert");
+ }
 }
 
 function haversineMeters(a,b){
@@ -462,7 +590,17 @@ function answerDriverQuestion(transcript){
  const destText=destinationName||"su destino";
 
  let reply;
- if(q.includes("giro")||q.includes("izquierda")||q.includes("derecha")||q.includes("dónde")||q.includes("donde")){
+ if(q.includes("tráfico")||q.includes("trafico")||q.includes("congestión")||q.includes("peaje")){
+  const tollInfo=trafficSummary.tollCount>0
+   ?` Se estiman ${trafficSummary.tollCount} peajes en la vía, aproximadamente ${trafficSummary.tollCostSoles} soles.`
+   :" No se registran peajes en este tramo.";
+  const delayInfo=trafficSummary.delayMinutes>0
+   ?` con una demora estimada de ${trafficSummary.delayMinutes} minutos`
+   :"";
+  reply=`El estado de la vía presenta ${trafficSummary.level}${delayInfo}.${tollInfo}`;
+ }else if(q.includes("clima")||q.includes("lluvia")||q.includes("llover")||q.includes("tiempo atmosférico")){
+  reply=`Pronóstico en la ruta hacia ${destText}: ${weatherSummary.statusText}.`;
+ }else if(q.includes("giro")||q.includes("izquierda")||q.includes("derecha")||q.includes("dónde")||q.includes("donde")){
   const next=getNextManeuver(progress,routeMeters);
   if(next){
    const distLabel=next.remainingMeters>1000
@@ -503,7 +641,7 @@ function toggleVoiceQuestion(){
   isListening=true;
   $("askBtn").classList.add("listening");
   $("askBtn").textContent="🎙 ESCUCHANDO...";
-  show("Escuchando tu pregunta al GPS...");
+  show("Escuchando tu pregunta al GPS (tiempo, tráfico, clima o giro)...");
  };
 
  recognition.onresult=event=>{
@@ -541,6 +679,20 @@ function updateEtaGuidance(t){
    say(text,1200);
    break;
   }
+ }
+
+ if(t>.12&&!trafficSummary.trafficAnnounced&&trafficSummary.delayMinutes>0){
+  trafficSummary.trafficAnnounced=true;
+  const tMsg=`Atención, se detecta ${trafficSummary.level} más adelante.`;
+  show(tMsg);
+  say(tMsg,1800);
+ }
+
+ if(t>.22&&weatherSummary.willRain&&!weatherSummary.rainAnnounced){
+  weatherSummary.rainAnnounced=true;
+  const wMsg=`Alerta de clima: ${weatherSummary.statusText}. Conduzca con precaución.`;
+  show(wMsg);
+  say(wMsg,2200);
  }
 }
 
@@ -686,7 +838,7 @@ async function calculateRoute(start,end){
   currentSpeedKmh=0;
   $("speed").textContent="0";
 
-  show("Calculando ruta...");
+  show("Calculando ruta, tráfico y clima...");
 
   const url=
    `https://router.project-osrm.org/route/v1/driving/`+
@@ -708,8 +860,10 @@ async function calculateRoute(start,end){
 
   routeCoordinates=route.geometry.coordinates;
   routeManeuvers=extractManeuvers(route);
+  const traffic=evaluateTrafficAndTolls(route);
 
-  drawMapRoute(route.geometry);
+  const routeColor=traffic.delayMinutes>5?"#ff9f1c":"#00dfff";
+  drawMapRoute(route.geometry,routeColor);
 
   if(destinationMarker)destinationMarker.remove();
 
@@ -730,15 +884,18 @@ async function calculateRoute(start,end){
   $("duration").textContent=formatDurationSpanish(route.duration);
   $("etaCue").textContent=formatEtaBadge(route.duration);
 
+  await fetchRouteWeather(start,end);
+
   create3DRoad(routeCoordinates,true);
 
   hasRealRoute=true;
 
   $("sceneStatus").textContent="ROUTE READY";
 
-  const readyText=`Ruta calculada. Tiempo estimado: ${formatDurationSpanish(route.duration)}.`;
+  const tollPhrase=traffic.tollCount>0?` · ${traffic.tollCount} peajes est.`:``;
+  const readyText=`Ruta calculada (${formatDurationSpanish(route.duration)}${tollPhrase}). ${weatherSummary.statusText}.`;
   show(readyText);
-  say(readyText);
+  say(`Ruta calculada. Tiempo estimado ${formatDurationSpanish(route.duration)}.`);
 
  }catch(error){
   console.error(error);
@@ -924,7 +1081,7 @@ function disposeGroup(group){
 }
 
 /* =====================================================
-   9. AUTOMÓVIL FUTURISTA
+   9. AUTOMÓVIL FUTURISTA Y TRÁFICO EN CARRETERA (ADAS)
 ===================================================== */
 
 const VEHICLE_SPECS={
@@ -940,6 +1097,118 @@ function updateVehicleLabel(){
  const typeText=$("vehicleType").selectedOptions[0].textContent;
  const model=$("vehicleModel").value.trim();
  $("vehicleLabel").textContent=model?`${brand} ${model} · ${typeText}`:`${brand} · ${typeText}`;
+}
+
+function buildTrafficVehicleMesh(colorHex){
+ const group=new THREE.Group();
+ const bodyMat=new THREE.MeshStandardMaterial({color:colorHex,metalness:.65,roughness:.3});
+ const cabinMat=new THREE.MeshStandardMaterial({color:0x132638,metalness:.4,roughness:.2});
+ const wheelMat=new THREE.MeshStandardMaterial({color:0x0b0e12,roughness:.85});
+
+ const lower=new THREE.Mesh(new THREE.BoxGeometry(1.85,.65,4.4),bodyMat);
+ lower.position.y=.62;
+ lower.castShadow=true;
+ group.add(lower);
+
+ const upper=new THREE.Mesh(new THREE.BoxGeometry(1.52,.52,2.25),cabinMat);
+ upper.position.set(0,1.15,.1);
+ group.add(upper);
+
+ const tailMat=new THREE.MeshBasicMaterial({color:0xff2a55});
+ const tail=new THREE.Mesh(new THREE.BoxGeometry(1.4,.12,.06),tailMat);
+ tail.position.set(0,.72,2.21);
+ group.add(tail);
+
+ const headMat=new THREE.MeshBasicMaterial({color:0xe0f8ff});
+ const head=new THREE.Mesh(new THREE.BoxGeometry(1.4,.10,.06),headMat);
+ head.position.set(0,.72,-2.21);
+ group.add(head);
+
+ [[-0.92,.36,1.35],[0.92,.36,1.35],[-0.92,.36,-1.35],[0.92,.36,-1.35]].forEach(([x,y,z])=>{
+  const w=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,16),wheelMat);
+  w.rotation.z=Math.PI/2;
+  w.position.set(x,y,z);
+  group.add(w);
+ });
+
+ return group;
+}
+
+function spawnRoadTraffic(curve){
+ trafficVehicles.length=0;
+ if(!curve)return;
+
+ const length=curve.getLength();
+ const colors=[0x8fa4b8,0xd94e67,0x3b82f6,0xeab308,0x94a3b8];
+ const count=Math.min(10,Math.max(4,Math.floor(length/220)));
+
+ for(let i=0;i<count;i++){
+  const mesh=buildTrafficVehicleMesh(colors[i%colors.length]);
+  // Algunos vehículos en el mismo carril (t más adelantado y más lentos para activar proximidad)
+  const sameLane=i%2===0;
+  const startT=Math.min(.92,.035+(i+1)*(0.75/(count+1)));
+  const laneOffset=sameLane?0:(i%4===1?-2.1:2.1);
+  const speedRatio=sameLane?0.62:0.85;
+
+  world.add(mesh);
+  trafficVehicles.push({
+   mesh,
+   t:startT,
+   laneOffset,
+   speedRatio
+  });
+ }
+}
+
+function updateRoadTraffic(delta,mainProgress){
+ if(!routeCurve||!trafficVehicles.length){
+  $("radarCue").textContent="RADAR: DESPEJADO";
+  $("radarCue").classList.remove("alert");
+  return;
+ }
+
+ const length=routeCurve.getLength();
+ let minDistance=Infinity;
+
+ for(const tv of trafficVehicles){
+  if(simulation){
+   tv.t+=(delta/simulationDuration)*tv.speedRatio;
+   if(tv.t>1)tv.t=0.02;
+  }
+
+  const pt=routeCurve.getPointAt(tv.t);
+  const dir=routeCurve.getTangentAt(tv.t).normalize();
+  const right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
+
+  const pos=pt.clone().addScaledVector(right,tv.laneOffset);
+  tv.mesh.position.set(pos.x,.035,pos.z);
+  tv.mesh.rotation.y=Math.atan2(-dir.x,-dir.z);
+
+  const distToPlayer=tv.mesh.position.distanceTo(car.position);
+  if(distToPlayer<minDistance)minDistance=distToPlayer;
+ }
+
+ if(Number.isFinite(minDistance)&&minDistance<13.5){
+  const meters=Math.max(2,Math.round(minDistance-4.5));
+  $("radarCue").textContent=`PROXIMIDAD: ! ${meters} m`;
+  $("radarCue").classList.add("alert");
+
+  const now=performance.now();
+  if(simulation&&(!proximityAlertActive||now-lastProximityAlertTime>9000)){
+   proximityAlertActive=true;
+   lastProximityAlertTime=now;
+   const alertText=`Precaución, vehículo muy cerca a ${meters} metros de su auto.`;
+   show(alertText);
+   say(alertText,0,true);
+  }
+ }else{
+  proximityAlertActive=false;
+  const displayDist=Number.isFinite(minDistance)&&minDistance<120
+   ?`RADAR: ${Math.round(minDistance)} m`
+   :"RADAR: DESPEJADO";
+  $("radarCue").textContent=displayDist;
+  $("radarCue").classList.remove("alert");
+ }
 }
 
 function createCar(){
@@ -1328,6 +1597,7 @@ function create3DRoad(coords,isRealRoute=false){
  }
 
  createCar();
+ spawnRoadTraffic(curve);
 
  progress=0;
  const direction=curve.getTangentAt(0).normalize();
@@ -1336,6 +1606,7 @@ function create3DRoad(coords,isRealRoute=false){
  smoothSteer=0;
 
  updateCar(0,.016);
+ updateRoadTraffic(.016,0);
 }
 
 /* =====================================================
@@ -1424,7 +1695,7 @@ function createDemoRoad(){
  $("sceneStatus").textContent="3D DEMO READY";
  $("turnCue").textContent="MANIOBRA: --";
  $("etaCue").textContent="RESTA: --";
- show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver la ruta real, giros y preguntar al GPS.");
+ show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver ruta, clima, tráfico y radar ADAS.");
 }
 
 /* =====================================================
@@ -1445,6 +1716,9 @@ function startSimulation(){
 
  routeManeuvers.forEach(m=>{m.announced=false;});
  announcedEtaMilestones.clear();
+ trafficSummary.trafficAnnounced=false;
+ weatherSummary.rainAnnounced=false;
+ proximityAlertActive=false;
 
  simulation=true;
  progress=0;
@@ -1465,6 +1739,7 @@ function startSimulation(){
  $("sceneStatus").textContent="DRIVE ACTIVE";
 
  updateCar(0,.016);
+ updateRoadTraffic(.016,0);
  syncMapVehicle(routeCoordinates,0,smoothYaw);
  updateTurnGuidance(0,lengthMeters);
  updateEtaGuidance(0);
@@ -1519,6 +1794,7 @@ function animate(time){
   }
 
   updateCar(progress,delta);
+  updateRoadTraffic(delta,progress);
 
   if(time-lastMapSync>320){
    lastMapSync=time;
