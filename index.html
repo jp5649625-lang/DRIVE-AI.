@@ -233,7 +233,8 @@ function announceNextDriveStep() {
 
   driveSpeak(window.driveNavigationSteps[window.driveCurrentStep]);
   window.driveCurrentStep++;
-}  
+}
+
   const instruction = step.maneuver.instruction ||
     step.maneuver.type;
 
@@ -241,6 +242,11 @@ function announceNextDriveStep() {
 });
 
 console.log('Pasos listos para voz:', window.driveNavigationSteps);
+if (driveVoiceEnabled) {
+  setTimeout(() => {
+    announceNextDriveStep();
+  }, 1500);
+}    
 if (navigationSteps && navigationSteps.length > 0) {
   console.log('Instrucciones de navegación:', navigationSteps);
 }
