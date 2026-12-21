@@ -218,7 +218,12 @@ async function calculateRoute(start, end) {
     }
 
     const route = data.routes[0];
+// INSTRUCCIONES DE NAVEGACION POR VOZ
+const navigationSteps = route.legs[0].steps;
 
+if (navigationSteps && navigationSteps.length > 0) {
+  console.log('Instrucciones de navegación:', navigationSteps);
+}
     routeDistance = route.distance / 1000;
     routeDuration = route.duration / 60;
 
