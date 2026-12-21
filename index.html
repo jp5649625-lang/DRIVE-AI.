@@ -220,7 +220,14 @@ async function calculateRoute(start, end) {
     const route = data.routes[0];
 // INSTRUCCIONES DE NAVEGACION POR VOZ
 const navigationSteps = route.legs[0].steps;
+window.driveNavigationSteps = navigationSteps.map(step => {
+  const instruction = step.maneuver.instruction ||
+    step.maneuver.type;
 
+  return instruction;
+});
+
+console.log('Pasos listos para voz:', window.driveNavigationSteps);
 if (navigationSteps && navigationSteps.length > 0) {
   console.log('Instrucciones de navegación:', navigationSteps);
 }
