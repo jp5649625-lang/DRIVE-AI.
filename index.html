@@ -221,6 +221,19 @@ async function calculateRoute(start, end) {
 // INSTRUCCIONES DE NAVEGACION POR VOZ
 const navigationSteps = route.legs[0].steps;
 window.driveNavigationSteps = navigationSteps.map(step => {
+window.driveCurrentStep = 0;
+
+function announceNextDriveStep() {
+  if (!window.driveNavigationSteps || !window.driveNavigationSteps.length) return;
+
+  if (window.driveCurrentStep >= window.driveNavigationSteps.length) {
+    driveSpeak('Has llegado a tu destino.');
+    return;
+  }
+
+  driveSpeak(window.driveNavigationSteps[window.driveCurrentStep]);
+  window.driveCurrentStep++;
+}  
   const instruction = step.maneuver.instruction ||
     step.maneuver.type;
 
