@@ -73,7 +73,7 @@ button.stop{background:#852c43}
 .hud-top,.hud-bottom{
  position:absolute;left:13px;right:13px;
  display:flex;justify-content:space-between;
- pointer-events:none;
+ pointer-events:none;gap:8px;
 }
 .hud-top{top:12px}.hud-bottom{bottom:12px}
 .hud-tag{
@@ -147,7 +147,7 @@ button.stop{background:#852c43}
   <div class="scene-wrap">
    <canvas id="scene"></canvas>
    <div class="hud-top">
-    <div class="hud-tag">DRIVE AI / REALTIME 3D</div>
+    <div class="hud-tag" id="turnCue">MANIOBRA: --</div>
     <div class="hud-tag" id="sceneStatus">3D DEMO READY</div>
    </div>
    <div class="hud-bottom">
@@ -228,6 +228,7 @@ let currentPosition=null;
 let marker=null;
 let destinationMarker=null;
 let routeCoordinates=[];
+let routeManeuvers=[];
 let routeCurve=null;
 let routeMeters=0;
 let simulation=false;
@@ -304,7 +305,7 @@ function syncMapVehicle(coords,t,yawRad){
 }
 
 /* =====================================================
-   3. VOZ
+   3. VOZ E INDICACIONES DE GIRO
 ===================================================== */
 
 function say(text){
@@ -316,6 +317,112 @@ function say(text){
  utterance.lang="es-ES";
  utterance.rate=1;
  speechSynthesis.speak(utterance);
+}
+
+function haversineMeters(a,b){
+ const R=6371000;
+ const toRad=d=>d*Math.PI/180;
+ const dLat=toRad(b[1]-a[1]);
+ const dLon=toRad(b[0]-a[0]);
+ const lat1=toRad(a[1]);
+ const lat2=toRad(b[1]);
+ const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+ return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+
+function mapModifierToInstruction(modifier,type){
+ if(type==="arrive")return{phrase:"Ha llegado a su destino",shortLabel:"DESTINO"};
+ if(!modifier)return{phrase:"Continúe recto",shortLabel:"RECTO"};
+ if(modifier.includes("right"))return{phrase:"Gire a la derecha",shortLabel:"DERECHA"};
+ if(modifier.includes("left"))return{phrase:"Gire a la izquierda",shortLabel:"IZQUIERDA"};
+ if(modifier.includes("uturn"))return{phrase:"Realice un retorno en U",shortLabel:"RETORNO"};
+ return{phrase:"Continúe recto",shortLabel:"RECTO"};
+}
+
+function extractManeuvers(route){
+ const maneuvers=[];
+ const legs=route.legs||[];
+ let cumulative=0;
+
+ for(const leg of legs){
+  const steps=leg.steps||[];
+  for(const step of steps){
+   const loc=step.maneuver?.location;
+   const mod=step.maneuver?.modifier||"";
+   const type=step.maneuver?.type||"";
+   if(Array.isArray(loc)&&loc.length===2){
+    const info=mapModifierToInstruction(mod,type);
+    maneuvers.push({
+     location:loc,
+     distanceFromStart:cumulative,
+     phrase:info.phrase,
+     shortLabel:info.shortLabel,
+     announced:false
+    });
+   }
+   cumulative+=Number(step.distance||0);
+  }
+ }
+
+ if(!maneuvers.length&&routeCoordinates.length>2){
+  let dist=0;
+  for(let i=1;i<routeCoordinates.length-1;i++){
+   dist+=haversineMeters(routeCoordinates[i-1],routeCoordinates[i]);
+   const a=routeCoordinates[i-1];
+   const b=routeCoordinates[i];
+   const c=routeCoordinates[i+1];
+   const v1x=b[0]-a[0],v1y=b[1]-a[1];
+   const v2x=c[0]-b[0],v2y=c[1]-b[1];
+   const cross=v1x*v2y-v1y*v2x;
+   if(Math.abs(cross)>1e-7){
+    const isRight=cross<0;
+    maneuvers.push({
+     location:b,
+     distanceFromStart:dist,
+     phrase:isRight?"Gire a la derecha":"Gire a la izquierda",
+     shortLabel:isRight?"DERECHA":"IZQUIERDA",
+     announced:false
+    });
+   }
+  }
+ }
+
+ return maneuvers;
+}
+
+function updateTurnGuidance(t,totalMeters){
+ if(!routeManeuvers.length||!totalMeters)return;
+ const currentDist=t*totalMeters;
+
+ let nextManeuver=null;
+ let remaining=Infinity;
+
+ for(const m of routeManeuvers){
+  const diff=m.distanceFromStart-currentDist;
+  if(diff>=-25&&diff<remaining){
+   remaining=diff;
+   nextManeuver=m;
+  }
+ }
+
+ if(!nextManeuver){
+  $("turnCue").textContent="MANIOBRA: RECTO";
+  return;
+ }
+
+ const metersText=remaining>1000
+  ?`${(remaining/1000).toFixed(1)} km`
+  :`${Math.max(0,Math.round(remaining))} m`;
+
+ $("turnCue").textContent=`${nextManeuver.shortLabel} · ${metersText}`;
+
+ if(!nextManeuver.announced&&remaining<=Math.min(350,Math.max(90,currentSpeedKmh*3.2))){
+  nextManeuver.announced=true;
+  if(nextManeuver.shortLabel==="DERECHA"||nextManeuver.shortLabel==="IZQUIERDA"||nextManeuver.shortLabel==="RETORNO"){
+   show(`${nextManeuver.phrase} en ${metersText}.`);
+   say(`${nextManeuver.phrase}.`);
+  }
+ }
 }
 
 /* =====================================================
@@ -394,7 +501,7 @@ async function searchDestination(){
   return;
  }
 
- const startCoords=currentPosition||[-76.2036,-13.7103]; // Pisco por defecto si GPS aún no está activo
+ const startCoords=currentPosition||[-76.2036,-13.7103];
 
  try{
 
@@ -441,7 +548,7 @@ async function calculateRoute(start,end){
   const url=
    `https://router.project-osrm.org/route/v1/driving/`+
    `${start[0]},${start[1]};${end[0]},${end[1]}`+
-   `?overview=full&geometries=geojson`;
+   `?overview=full&geometries=geojson&steps=true`;
 
   const response=await fetch(url);
 
@@ -457,6 +564,7 @@ async function calculateRoute(start,end){
   const route=data.routes[0];
 
   routeCoordinates=route.geometry.coordinates;
+  routeManeuvers=extractManeuvers(route);
 
   drawMapRoute(route.geometry);
 
@@ -483,7 +591,7 @@ async function calculateRoute(start,end){
 
   $("sceneStatus").textContent="ROUTE READY";
 
-  show("Ruta calculada. Pista futurista 3D sincronizada con el GPS.");
+  show("Ruta calculada. Pista futurista 3D y voz de giros listas.");
 
   say("Ruta calculada correctamente.");
 
@@ -601,7 +709,6 @@ function createFutureTrackTexture(){
  ctx.fillStyle="#1c242e";
  ctx.fillRect(0,0,512,512);
 
- // Micro-textura técnica de asfalto
  for(let i=0;i<18000;i++){
   const x=Math.random()*512;
   const y=Math.random()*512;
@@ -613,7 +720,6 @@ function createFutureTrackTexture(){
   ctx.fillRect(x,y,size,size);
  }
 
- // Guías transversales discretas tipo telemetría
  ctx.strokeStyle="rgba(0,223,255,0.14)";
  ctx.lineWidth=2;
  for(let y=0;y<512;y+=64){
@@ -1016,13 +1122,11 @@ function create3DRoad(coords,isRealRoute=false){
  road.receiveShadow=true;
  world.add(road);
 
- // Bordes futuristas cian discretos + guías blancas interiores
  createStrip(roadSamples,-halfWidth-.08,.22,0x00dfff,.075);
  createStrip(roadSamples,halfWidth+.08,.22,0x00dfff,.075);
  createStrip(roadSamples,-3.15,.12,0xd8eef8,.065);
  createStrip(roadSamples,3.15,.12,0xd8eef8,.065);
 
- // Segmentos centrales instanciados (cierre en cian suave)
  const dashTransforms=[];
  const dummy=new THREE.Object3D();
  const dashStep=Math.max(10,length/1200);
@@ -1051,7 +1155,6 @@ function create3DRoad(coords,isRealRoute=false){
   world.add(dashMesh);
  }
 
- // Balizas laterales para leer curvas en trayectos largos (ej. Pisco -> Lima)
  const pylonSpacing=Math.max(35,length/240);
  const pylonTransforms=[];
  for(let dist=20;dist<length;dist+=pylonSpacing){
@@ -1175,6 +1278,7 @@ function createDemoRoad(){
  create3DRoad(demo,false);
 
  $("sceneStatus").textContent="3D DEMO READY";
+ $("turnCue").textContent="MANIOBRA: --";
  show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver la ruta real en mapa y pista 3D.");
 }
 
@@ -1193,6 +1297,8 @@ function startSimulation(){
   show("Primero busca una ruta real (ej. Lima) para iniciar la conducción 3D.");
   return;
  }
+
+ routeManeuvers.forEach(m=>{m.announced=false;});
 
  simulation=true;
  progress=0;
@@ -1214,6 +1320,7 @@ function startSimulation(){
 
  updateCar(0,.016);
  syncMapVehicle(routeCoordinates,0,smoothYaw);
+ updateTurnGuidance(0,lengthMeters);
 
  show("Conducción 3D sincronizada con el mapa GPS.");
  say("Iniciando conducción.");
@@ -1243,17 +1350,21 @@ function animate(time){
 
   progress+=delta/simulationDuration;
 
+  const lengthMeters=routeCurve.getLength();
+
   if(progress>=1){
    progress=1;
    simulation=false;
    currentSpeedKmh=0;
    $("speed").textContent="0";
    $("sceneStatus").textContent="ARRIVED";
+   $("turnCue").textContent="MANIOBRA: DESTINO";
    show("Simulación finalizada. Has llegado al destino.");
    say("Has llegado a tu destino.");
   }else{
-   currentSpeedKmh=Math.min(115,(routeCurve.getLength()/simulationDuration)*3.6);
+   currentSpeedKmh=Math.min(115,(lengthMeters/simulationDuration)*3.6);
    $("speed").textContent=Math.round(currentSpeedKmh);
+   updateTurnGuidance(progress,lengthMeters);
   }
 
   updateCar(progress,delta);
