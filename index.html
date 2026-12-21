@@ -1,57 +1,127 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — FUTURISTIC 3D NAVIGATION</title>
-<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<title>DRIVE AI — Future Navigation</title>
+
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+
 <style>
 *{box-sizing:border-box}
-:root{--cyan:#00eaff;--blue:#087bff;--purple:#925cff;--green:#00ffc3}
-body{margin:0;color:#e9faff;background:radial-gradient(ellipse at 50% -20%,#12335b,transparent 55%),linear-gradient(135deg,#020611,#071426 60%,#030711);font-family:Arial,sans-serif;overflow-x:hidden}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.13;background-image:linear-gradient(#00dcff20 1px,transparent 1px),linear-gradient(90deg,#00dcff20 1px,transparent 1px);background-size:45px 45px}
-header{height:76px;padding:0 25px;display:flex;align-items:center;justify-content:space-between;background:#030a17ed;border-bottom:1px solid #00e1ff45;position:relative;z-index:2}
-.logo{font-size:25px;font-weight:1000;letter-spacing:4px;color:var(--cyan);text-shadow:0 0 18px #00dfff}
+:root{
+ --cyan:#00dfff;
+ --blue:#087bff;
+ --green:#00ffc3;
+}
+body{
+ margin:0;color:#eaf7ff;
+ background:radial-gradient(ellipse at 50% -20%,#12345a,transparent 55%),#050b15;
+ font-family:Arial,sans-serif;
+}
+header{
+ height:76px;padding:0 25px;display:flex;
+ align-items:center;justify-content:space-between;
+ background:#030a17;border-bottom:1px solid #164766;
+}
+.logo{font-size:25px;font-weight:1000;letter-spacing:4px;color:var(--cyan)}
 .logo span{color:white}
-.status{color:var(--green);font-size:10px;letter-spacing:2px}
-main{max-width:1750px;margin:auto;padding:18px;position:relative;z-index:1}
-.panel{background:linear-gradient(145deg,#0d203af2,#050d1bf5);border:1px solid #00e1ff45;border-radius:16px;padding:17px;margin-bottom:15px;box-shadow:0 8px 35px #0008,inset 0 0 25px #00bfff08;position:relative}
-.panel:before{content:"";position:absolute;top:0;left:12%;width:76%;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent)}
-h3{color:var(--cyan);font-size:11px;letter-spacing:2.5px;margin:0 0 15px;text-transform:uppercase}
-.subtitle{font-size:10px;color:#779bb7;letter-spacing:1.5px;margin-top:-8px;margin-bottom:13px}
-.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-input,select,button{width:100%;min-width:0;padding:13px;border-radius:9px;border:1px solid #244866;background:#0a1b30;color:#e8faff;font-size:12px;outline:none}
-input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 14px #00dfff33}
-button{cursor:pointer;font-weight:bold;letter-spacing:1px;background:linear-gradient(100deg,#006b9e,#087ee7);border:1px solid #00dfff66;box-shadow:0 0 15px #00bfff25;transition:.2s}
-button:hover{filter:brightness(1.3);box-shadow:0 0 22px #00cfff66}
-button.secondary{background:linear-gradient(100deg,#152b48,#203d60)}
-button.stop{background:linear-gradient(100deg,#671d42,#a12d4d);border-color:#ff477c66}
+.status{font-size:10px;letter-spacing:2px;color:var(--green)}
+main{max-width:1750px;margin:auto;padding:18px}
+.panel{
+ background:linear-gradient(145deg,#102039,#07111e);
+ border:1px solid #1d4865;border-radius:15px;
+ padding:17px;margin-bottom:15px;
+ box-shadow:0 8px 30px #0007;
+}
+h3{
+ color:var(--cyan);font-size:11px;
+ letter-spacing:2px;margin:0 0 15px;
+}
+.subtitle,.vehicle-info{
+ color:#83a6c1;font-size:10px;
+ letter-spacing:1px;margin-top:10px;
+}
+.controls{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:10px;
+}
+input,select,button{
+ width:100%;min-width:0;padding:13px;
+ border-radius:8px;border:1px solid #294963;
+ background:#0b1b2e;color:#eaf7ff;font-size:12px;
+}
+button{
+ cursor:pointer;font-weight:bold;letter-spacing:1px;
+ background:linear-gradient(100deg,#006b9e,#087ee7);
+}
+button:hover{filter:brightness(1.2)}
+button.secondary{background:#172d47}
+button.stop{background:#852c43}
 #message{font-size:11px;color:#9bc7df;margin-top:13px;min-height:17px}
 .vehicle-layout{display:grid;grid-template-columns:1fr 1.2fr;gap:15px}
-#map{width:100%;height:465px;border-radius:12px;overflow:hidden;border:1px solid #1c5573}
-.scene-wrap{position:relative;width:100%;height:465px;border-radius:12px;overflow:hidden;border:1px solid #12658a;background:#020b18;box-shadow:inset 0 0 35px #00dfff16}
+#map{
+ width:100%;height:465px;border-radius:10px;
+ overflow:hidden;border:1px solid #28516a;
+}
+.scene-wrap{
+ position:relative;width:100%;height:465px;
+ border-radius:10px;overflow:hidden;
+ border:1px solid #28516a;background:#08111b;
+}
 #scene{width:100%;height:100%;display:block}
-.hud-top,.hud-bottom{position:absolute;left:13px;right:13px;display:flex;justify-content:space-between;pointer-events:none}
+.hud-top,.hud-bottom{
+ position:absolute;left:13px;right:13px;
+ display:flex;justify-content:space-between;
+ pointer-events:none;
+}
 .hud-top{top:12px}.hud-bottom{bottom:12px}
-.hud-tag{padding:8px 10px;background:#06172bd9;border:1px solid #00dfff55;border-radius:7px;color:#7eeeff;font-size:9px;letter-spacing:1.5px}
-.hud-bottom span{font-size:9px;color:#8beeff;letter-spacing:1.5px;text-shadow:0 0 10px #00cfff}
-.vehicle-info{font-size:10px;color:#85a9c2;margin-top:10px}
+.hud-tag{
+ padding:8px 10px;background:#071725e8;
+ border:1px solid #42647b;border-radius:6px;
+ color:#a8eaff;font-size:9px;letter-spacing:1px;
+}
+.hud-bottom span{
+ color:#b4d8e9;font-size:9px;letter-spacing:1.5px;
+}
 .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.metric{background:linear-gradient(145deg,#102b46,#091729);border:1px solid #1b506b;padding:15px 8px;border-radius:11px;text-align:center}
-.metric strong{display:block;font-size:24px;color:var(--cyan);margin-bottom:7px;text-shadow:0 0 15px #00cfff88}
-.metric small{color:#8caec4;font-size:9px;letter-spacing:1.5px}
+.metric{
+ background:#10243a;border:1px solid #254761;
+ padding:15px 8px;border-radius:10px;text-align:center;
+}
+.metric strong{
+ display:block;font-size:24px;color:var(--cyan);margin-bottom:7px;
+}
+.metric small{color:#8caec4;font-size:9px;letter-spacing:1px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
-@media(max-width:850px){.vehicle-layout{grid-template-columns:1fr}#map,.scene-wrap{height:360px}.controls{grid-template-columns:1fr 1fr}}
-@media(max-width:480px){main{padding:9px}header{padding:0 12px;height:65px}.logo{font-size:20px}.status{font-size:8px}.controls{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}#map,.scene-wrap{height:300px}.panel{padding:12px}}
+
+@media(max-width:850px){
+ .vehicle-layout{grid-template-columns:1fr}
+ #map,.scene-wrap{height:360px}
+ .controls{grid-template-columns:1fr 1fr}
+}
+@media(max-width:480px){
+ main{padding:9px}
+ header{padding:0 12px;height:65px}
+ .logo{font-size:20px}
+ .status{font-size:8px}
+ .controls{grid-template-columns:1fr}
+ .metrics{grid-template-columns:1fr 1fr}
+ #map,.scene-wrap{height:300px}
+ .panel{padding:12px}
+}
 </style>
 </head>
+
 <body>
+
 <header>
  <div class="logo">DRIVE <span>AI</span></div>
  <div class="status">● FUTURE NAVIGATION SYSTEM</div>
 </header>
+
 <main>
+
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente</h3>
  <div class="subtitle">DESTINATION CONTROL · GPS · VOICE ASSISTANT</div>
@@ -61,14 +131,17 @@ button.stop{background:linear-gradient(100deg,#671d42,#a12d4d);border-color:#ff4
   <button id="gpsBtn" class="secondary">◎ MI UBICACIÓN GPS</button>
   <button id="voiceBtn" class="secondary">♫ ACTIVAR VOZ</button>
  </div>
- <div id="message">DRIVE AI conectado. La demostración 3D está lista. Activa GPS para comenzar.</div>
+ <div id="message">DRIVE AI conectado. Entorno 3D preparado.</div>
 </section>
+
 <section class="vehicle-layout">
+
  <div class="panel">
   <h3>◈ Mapa inteligente</h3>
   <div id="map"></div>
   <div class="vehicle-info">MAPA DIGITAL · RUTA GPS · NAVEGACIÓN</div>
  </div>
+
  <div class="panel">
   <h3>◈ Experiencia de conducción 3D</h3>
   <div class="scene-wrap">
@@ -78,12 +151,15 @@ button.stop{background:linear-gradient(100deg,#671d42,#a12d4d);border-color:#ff4
     <div class="hud-tag" id="sceneStatus">3D DEMO READY</div>
    </div>
    <div class="hud-bottom">
-    <span>NEURAL DRIVE</span><span>FUTURE ROAD</span>
+    <span>NEURAL DRIVE</span>
+    <span>REALISTIC ROAD ENGINE</span>
    </div>
   </div>
-  <div class="vehicle-info">ENTORNO 3D · ASFALTO TEXTURIZADO · CIUDAD FUTURISTA</div>
+  <div class="vehicle-info">ENTORNO 3D · CARRETERAS MÉTRICAS · VEHÍCULO FUTURISTA</div>
  </div>
+
 </section>
+
 <section class="panel">
  <h3>◈ Personalización del vehículo</h3>
  <div class="controls">
@@ -94,17 +170,22 @@ button.stop{background:linear-gradient(100deg,#671d42,#a12d4d);border-color:#ff4
    <option value="pickup">Pickup</option>
    <option value="offroad">Todoterreno 4x4</option>
   </select>
+
   <select id="vehicleBrand">
-   <option>Chevrolet</option><option>Toyota</option><option>BMW</option>
-   <option>Mercedes-Benz</option><option>Ford</option><option>Porsche</option>
-   <option>Tesla</option><option>Jeep</option><option>Nissan</option>
-   <option>Hyundai</option><option>Audi</option><option>Honda</option>
+   <option>Chevrolet</option><option>Toyota</option>
+   <option>BMW</option><option>Mercedes-Benz</option>
+   <option>Ford</option><option>Porsche</option>
+   <option>Tesla</option><option>Jeep</option>
+   <option>Nissan</option><option>Hyundai</option>
+   <option>Audi</option><option>Honda</option>
   </select>
+
   <input id="vehicleModel" placeholder="Modelo de vehículo">
   <input id="vehicleColor" type="color" value="#16bde8">
  </div>
  <div class="vehicle-info" id="vehicleLabel">Chevrolet · Deportivo eléctrico</div>
 </section>
+
 <section class="panel">
  <h3>◈ Centro de instrumentos digitales</h3>
  <div class="metrics">
@@ -118,734 +199,1349 @@ button.stop{background:linear-gradient(100deg,#671d42,#a12d4d);border-color:#ff4
   <button id="stopBtn" class="stop">■ DETENER SIMULACIÓN</button>
  </div>
 </section>
+
 </main>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/proj4@2.12.1/dist/proj4.js"></script>
+
 <script type="module">
+
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
+/* =====================================================
+   1. CONFIGURACIÓN GENERAL
+===================================================== */
+
 const $=id=>document.getElementById(id);
-const show=t=>$("message").textContent=t;
+const show=text=>$("message").textContent=text;
+
+const proj4=window.proj4;
+
+if(!proj4)throw new Error("No se pudo cargar PROJ4js.");
+
+proj4.defs("WGS84","+proj=longlat +datum=WGS84 +no_defs");
+proj4.defs("ECEF","+proj=geocent +datum=WGS84 +units=m +no_defs");
+
+let currentPosition=null;
+let marker=null;
+let destinationMarker=null;
+let routeCoordinates=[];
+let routeCurve=null;
+let routeMeters=0;
+let simulation=false;
+let progress=0;
+let lastFrame=0;
+let simulationDuration=45;
+let voiceEnabled=false;
+let watchId=null;
+let hasRealRoute=false;
+
+/* =====================================================
+   2. MAPA
+===================================================== */
 
 const map=new maplibregl.Map({
  container:"map",
  style:"https://tiles.openfreemap.org/styles/liberty",
  center:[-76.15,-13.71],
  zoom:6,
- pitch:45
+ pitch:35
 });
+
 map.addControl(new maplibregl.NavigationControl());
 
-let currentPosition=null,marker=null,routeCoordinates=[];
-let routeCurve=null,simulation=false,progress=0,lastFrame=0;
-let voiceEnabled=false,watchId=null,simulationDuration=45,routeMeters=0;
-let hasRealRoute=false;
+function drawMapRoute(geometry){
+ const draw=()=>{
+  if(map.getLayer("route-line"))map.removeLayer("route-line");
+  if(map.getSource("route"))map.removeSource("route");
+
+  map.addSource("route",{
+   type:"geojson",
+   data:{type:"Feature",geometry,properties:{}}
+  });
+
+  map.addLayer({
+   id:"route-line",
+   type:"line",
+   source:"route",
+   layout:{"line-cap":"round","line-join":"round"},
+   paint:{
+    "line-color":"#00cfff",
+    "line-width":5,
+    "line-opacity":.9
+   }
+  });
+ };
+
+ if(map.isStyleLoaded())draw();
+ else map.once("load",draw);
+}
+
+/* =====================================================
+   3. VOZ
+===================================================== */
 
 function say(text){
  if(!voiceEnabled||!("speechSynthesis" in window))return;
+
  speechSynthesis.cancel();
- const u=new SpeechSynthesisUtterance(text);
- u.lang="es-ES";
- speechSynthesis.speak(u);
+
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang="es-ES";
+ utterance.rate=1;
+ speechSynthesis.speak(utterance);
 }
 
-/* GPS */
+/* =====================================================
+   4. GPS
+===================================================== */
+
 function updateGPSMarker(position){
- currentPosition=[position.coords.longitude,position.coords.latitude];
+
+ currentPosition=[
+  position.coords.longitude,
+  position.coords.latitude
+ ];
+
  if(!marker){
   const el=document.createElement("div");
-  el.style.cssText="width:19px;height:19px;border:4px solid white;border-radius:50%;background:#00eaff;box-shadow:0 0 20px #00eaff";
-  marker=new maplibregl.Marker({element:el}).setLngLat(currentPosition).addTo(map);
- }else marker.setLngLat(currentPosition);
+  el.style.cssText=
+   "width:18px;height:18px;border:4px solid white;border-radius:50%;background:#00dfff;box-shadow:0 0 18px #00dfff";
+
+  marker=new maplibregl.Marker({element:el})
+   .setLngLat(currentPosition)
+   .addTo(map);
+
+ }else{
+  marker.setLngLat(currentPosition);
+ }
+
  $("gpsStatus").textContent="ON";
  map.easeTo({center:currentPosition,duration:700});
 }
 
 function locateMe(){
- if(!navigator.geolocation){show("GPS no disponible.");return}
+
+ if(!navigator.geolocation){
+  show("GPS no disponible.");
+  return;
+ }
+
  show("Obteniendo ubicación GPS...");
+
  navigator.geolocation.getCurrentPosition(position=>{
+
   updateGPSMarker(position);
   show("Ubicación GPS encontrada.");
-  if(watchId===null)watchId=navigator.geolocation.watchPosition(
-   updateGPSMarker,
-   ()=>show("No se pudo actualizar el GPS."),
-   {enableHighAccuracy:true,maximumAge:3000,timeout:15000}
-  );
- },()=>{
+
+  if(watchId===null){
+   watchId=navigator.geolocation.watchPosition(
+    updateGPSMarker,
+    ()=>show("No se pudo actualizar el GPS."),
+    {
+     enableHighAccuracy:true,
+     maximumAge:3000,
+     timeout:15000
+    }
+   );
+  }
+
+ },error=>{
+  console.error(error);
   show("No se pudo obtener la ubicación. Comprueba los permisos.");
   $("gpsStatus").textContent="OFF";
- },{enableHighAccuracy:true,timeout:15000});
+ },{
+  enableHighAccuracy:true,
+  timeout:15000
+ });
 }
 
-/* DESTINOS Y RUTAS */
+/* =====================================================
+   5. BÚSQUEDA Y RUTAS
+===================================================== */
+
 async function searchDestination(){
+
  const destination=$("destination").value.trim();
- if(!destination){show("Escribe un destino.");return}
- if(!currentPosition){show("Primero activa tu ubicación GPS.");return}
+
+ if(!destination){
+  show("Escribe un destino.");
+  return;
+ }
+
+ if(!currentPosition){
+  show("Primero activa tu ubicación GPS.");
+  return;
+ }
+
  try{
+
   show("Buscando destino...");
-  const response=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(destination));
-  if(!response.ok)throw new Error("Geocoding HTTP "+response.status);
+
+  const response=await fetch(
+   "https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+
+   encodeURIComponent(destination)
+  );
+
+  if(!response.ok)throw new Error("Error de geocodificación.");
+
   const results=await response.json();
-  if(!results.length){show("No encontramos el destino.");return}
-  await calculateRoute(currentPosition,[Number(results[0].lon),Number(results[0].lat)]);
- }catch(error){console.error(error);show("Error al buscar destino.")}
+
+  if(!results.length){
+   show("No encontramos el destino.");
+   return;
+  }
+
+  const end=[
+   Number(results[0].lon),
+   Number(results[0].lat)
+  ];
+
+  await calculateRoute(currentPosition,end);
+
+ }catch(error){
+  console.error(error);
+  show("Error al buscar destino.");
+ }
 }
 
 async function calculateRoute(start,end){
+
  try{
+
   simulation=false;
   hasRealRoute=false;
   $("speed").textContent="0";
+
   show("Calculando ruta...");
-  const url=`https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`;
+
+  const url=
+   `https://router.project-osrm.org/route/v1/driving/`+
+   `${start[0]},${start[1]};${end[0]},${end[1]}`+
+   `?overview=full&geometries=geojson`;
+
   const response=await fetch(url);
-  if(!response.ok)throw new Error("Routing HTTP "+response.status);
+
+  if(!response.ok)throw new Error("Error de routing.");
+
   const data=await response.json();
-  if(!data.routes?.length){show("No encontramos una ruta.");return}
+
+  if(!data.routes?.length){
+   show("No encontramos una ruta.");
+   return;
+  }
 
   const route=data.routes[0];
+
   routeCoordinates=route.geometry.coordinates;
 
-  if(map.getLayer("route-line"))map.removeLayer("route-line");
-  if(map.getSource("route"))map.removeSource("route");
+  drawMapRoute(route.geometry);
 
-  map.addSource("route",{type:"geojson",data:{type:"Feature",geometry:route.geometry,properties:{}}});
-  map.addLayer({
-   id:"route-line",type:"line",source:"route",
-   layout:{"line-cap":"round","line-join":"round"},
-   paint:{"line-color":"#00eaff","line-width":6,"line-opacity":.95}
-  });
+  if(destinationMarker)destinationMarker.remove();
+
+  destinationMarker=new maplibregl.Marker({color:"#00dfff"})
+   .setLngLat(end)
+   .addTo(map);
 
   const bounds=new maplibregl.LngLatBounds();
-  routeCoordinates.forEach(p=>bounds.extend(p));
+
+  routeCoordinates.forEach(point=>bounds.extend(point));
+
   map.fitBounds(bounds,{padding:55,duration:1200});
 
   $("distance").textContent=(route.distance/1000).toFixed(1)+" km";
   $("duration").textContent=Math.round(route.duration/60)+" min";
+
   routeMeters=route.distance;
 
   create3DRoad(routeCoordinates,true);
+
   hasRealRoute=true;
+
   $("sceneStatus").textContent="ROUTE READY";
-  show("Ruta calculada. Entorno 3D preparado.");
+
+  show("Ruta calculada. Carretera 3D construida en escala métrica.");
+
   say("Ruta calculada correctamente.");
+
  }catch(error){
+
   console.error(error);
-  show("No se pudo calcular la ruta.");
+  show("No se pudo calcular la ruta. Comprueba tu conexión.");
  }
 }
 
-/* MOTOR 3D */
+/* =====================================================
+   6. MOTOR THREE.JS
+===================================================== */
+
 const canvas=$("scene");
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
+
+const renderer=new THREE.WebGLRenderer({
+ canvas,
+ antialias:true,
+ alpha:false,
+ powerPreference:"high-performance"
+});
+
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.25;
+renderer.toneMappingExposure=1.15;
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x030812);
-scene.fog=new THREE.FogExp2(0x07111f,.0065);
 
-const camera=new THREE.PerspectiveCamera(58,1,.1,1500);
-camera.position.set(0,5,12);
+scene.background=new THREE.Color(0x111a25);
+scene.fog=new THREE.FogExp2(0x111a25,.00065);
 
-scene.add(new THREE.HemisphereLight(0x9bdfff,0x101323,2.1));
+const camera=new THREE.PerspectiveCamera(58,1,.1,3000);
 
-const sun=new THREE.DirectionalLight(0xd8eaff,3);
-sun.position.set(-25,45,30);
-sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);
-sun.shadow.camera.left=-35;
-sun.shadow.camera.right=35;
-sun.shadow.camera.top=35;
-sun.shadow.camera.bottom=-35;
-scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xdcecff,0x414b3d,2));
 
-const blueLight=new THREE.PointLight(0x00aaff,100,130);
-blueLight.position.set(0,12,-20);
-scene.add(blueLight);
+const sunlight=new THREE.DirectionalLight(0xffe9ce,2.5);
 
-const purpleLight=new THREE.PointLight(0x854dff,70,110);
-purpleLight.position.set(20,9,0);
-scene.add(purpleLight);
+sunlight.position.set(-30,60,35);
+sunlight.castShadow=true;
+sunlight.shadow.mapSize.set(2048,2048);
+sunlight.shadow.camera.left=-45;
+sunlight.shadow.camera.right=45;
+sunlight.shadow.camera.top=45;
+sunlight.shadow.camera.bottom=-45;
+
+scene.add(sunlight);
 
 const world=new THREE.Group();
 scene.add(world);
 
 let car=new THREE.Group();
 scene.add(car);
+
 const wheels=[];
 
-function mat(color,metalness=.4,roughness=.3){
- return new THREE.MeshStandardMaterial({color,metalness,roughness});
+let smoothYaw=0;
+let cameraInitialized=false;
+const cameraLookTarget=new THREE.Vector3();
+
+/* =====================================================
+   7. TRANSFORMACIÓN WGS84 → ECEF → ENU
+===================================================== */
+
+function geographicToECEF(lon,lat,alt=0){
+
+ const result=proj4("WGS84","ECEF",[lon,lat,alt]);
+
+ return {
+  x:result[0],
+  y:result[1],
+  z:result[2]
+ };
 }
 
-function addBox(parent,w,h,d,x,y,z,material){
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
- mesh.position.set(x,y,z);
- mesh.castShadow=true;
- mesh.receiveShadow=true;
- parent.add(mesh);
- return mesh;
+function createENUConverter(origin){
+
+ const lon=origin[0]*Math.PI/180;
+ const lat=origin[1]*Math.PI/180;
+ const altitude=origin[2]||0;
+
+ const ecefOrigin=geographicToECEF(
+  origin[0],
+  origin[1],
+  altitude
+ );
+
+ const sinLon=Math.sin(lon);
+ const cosLon=Math.cos(lon);
+ const sinLat=Math.sin(lat);
+ const cosLat=Math.cos(lat);
+
+ return function(point){
+
+  const ecef=geographicToECEF(
+   point[0],
+   point[1],
+   point[2]||0
+  );
+
+  const dx=ecef.x-ecefOrigin.x;
+  const dy=ecef.y-ecefOrigin.y;
+  const dz=ecef.z-ecefOrigin.z;
+
+  const east=
+   -sinLon*dx+cosLon*dy;
+
+  const north=
+   -sinLat*cosLon*dx-
+   sinLat*sinLon*dy+
+   cosLat*dz;
+
+  const up=
+   cosLat*cosLon*dx+
+   cosLat*sinLon*dy+
+   sinLat*dz;
+
+  /*
+   Three.js:
+   X = ESTE
+   Y = ARRIBA
+   Z = SUR
+   */
+
+  return new THREE.Vector3(east,up,-north);
+ };
 }
 
-/* TEXTURA PROCEDURAL DE ASFALTO */
+/* =====================================================
+   8. MATERIALES
+===================================================== */
+
 function createAsphaltTexture(){
+
  const c=document.createElement("canvas");
- c.width=512;c.height=512;
+ c.width=512;
+ c.height=512;
+
  const ctx=c.getContext("2d");
- ctx.fillStyle="#252a31";
+
+ ctx.fillStyle="#34383b";
  ctx.fillRect(0,0,512,512);
 
- for(let i=0;i<24000;i++){
-  const x=Math.random()*512,y=Math.random()*512;
-  const shade=Math.floor(35+Math.random()*55);
-  const alpha=.12+Math.random()*.35;
-  ctx.fillStyle=`rgba(${shade},${shade+2},${shade+5},${alpha})`;
-  const size=Math.random()*2.2;
+ for(let i=0;i<30000;i++){
+
+  const x=Math.random()*512;
+  const y=Math.random()*512;
+  const shade=35+Math.random()*55;
+  const alpha=.08+Math.random()*.20;
+  const size=.5+Math.random()*1.7;
+
+  ctx.fillStyle=`rgba(${shade},${shade},${shade},${alpha})`;
   ctx.fillRect(x,y,size,size);
  }
 
- for(let i=0;i<70;i++){
-  const x=Math.random()*512,y=Math.random()*512;
-  ctx.fillStyle="rgba(5,8,12,.12)";
-  ctx.beginPath();
-  ctx.ellipse(x,y,Math.random()*12+2,Math.random()*3+1,Math.random(),0,Math.PI*2);
-  ctx.fill();
- }
-
  const texture=new THREE.CanvasTexture(c);
+
  texture.wrapS=THREE.RepeatWrapping;
  texture.wrapT=THREE.RepeatWrapping;
- texture.repeat.set(2,35);
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.anisotropy=8;
- return texture;
-}
 
-function createWindowTexture(){
- const c=document.createElement("canvas");
- c.width=256;c.height=512;
- const ctx=c.getContext("2d");
- ctx.fillStyle="#101b2b";
- ctx.fillRect(0,0,256,512);
-
- for(let y=12;y<500;y+=25){
-  for(let x=10;x<250;x+=24){
-   const lit=Math.random()>.27;
-   ctx.fillStyle=lit?(Math.random()>.5?"#39bfe9":"#8065dc"):"#172438";
-   ctx.globalAlpha=lit?.65+Math.random()*.35:.6;
-   ctx.fillRect(x,y,13,15);
-  }
- }
- ctx.globalAlpha=1;
- const texture=new THREE.CanvasTexture(c);
- texture.colorSpace=THREE.SRGBColorSpace;
  return texture;
 }
 
 const asphaltTexture=createAsphaltTexture();
-const windowTexture=createWindowTexture();
 
-const roadMaterial=new THREE.MeshStandardMaterial({
+const asphaltMaterial=new THREE.MeshStandardMaterial({
  map:asphaltTexture,
- bumpMap:asphaltTexture,
- bumpScale:.10,
- color:0xb9c3d1,
- metalness:.08,
  roughness:.96,
+ metalness:.02,
+ color:0xc1c6ca,
  side:THREE.DoubleSide
 });
 
-const ground=new THREE.Mesh(
- new THREE.PlaneGeometry(1500,1500),
- new THREE.MeshStandardMaterial({color:0x080d17,roughness:1})
-);
-ground.rotation.x=-Math.PI/2;
-ground.position.y=-.3;
-ground.receiveShadow=true;
-scene.add(ground);
+const groundMaterial=new THREE.MeshStandardMaterial({
+ color:0x303c32,
+ roughness:1
+});
 
-/* VEHÍCULO */
+function material(color,metalness=.2,roughness=.7){
+ return new THREE.MeshStandardMaterial({
+  color,metalness,roughness
+ });
+}
+
+function addBox(parent,w,h,d,x,y,z,mat){
+
+ const mesh=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),
+  mat
+ );
+
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ parent.add(mesh);
+
+ return mesh;
+}
+
+/* =====================================================
+   9. AUTOMÓVIL FUTURISTA
+===================================================== */
+
 function createCar(){
+
  scene.remove(car);
  car=new THREE.Group();
  wheels.length=0;
 
  const type=$("vehicleType").value;
  const color=$("vehicleColor").value;
+
  const paint=new THREE.MeshPhysicalMaterial({
-  color,metalness:.82,roughness:.19,clearcoat:1,clearcoatRoughness:.1
+  color,
+  metalness:.78,
+  roughness:.2,
+  clearcoat:1,
+  clearcoatRoughness:.12
  });
- const dark=mat(0x080e19,.55,.25);
- const chrome=mat(0xa9d9ed,.9,.16);
- const tire=mat(0x090b10,.05,.86);
+
  const glass=new THREE.MeshPhysicalMaterial({
-  color:0x102d48,metalness:.5,roughness:.12,
-  transparent:true,opacity:.94,clearcoat:1
+  color:0x142c40,
+  metalness:.45,
+  roughness:.12,
+  clearcoat:1
  });
 
- let length=4.8,width=2,height=.95;
- if(type==="sport"){height=.78;length=4.7}
- if(type==="sedan"){height=1;length=4.9}
- if(type==="suv"){height=1.45;length=4.9}
- if(type==="pickup"){height=1.35;length=5.3}
- if(type==="offroad"){height=1.5;length=4.9}
+ const black=material(0x10151b,.25,.7);
+ const rubber=material(0x080a0d,.05,.9);
+ const chrome=material(0xaebbc5,.85,.2);
 
- addBox(car,width,height*.42,length,0,height*.38,0,paint);
- addBox(car,width*.96,.15,length*.91,0,.18,0,dark);
+ let bodyWidth=1.92;
+ let bodyLength=4.7;
 
- const cabinHeight=type==="sport"?.62:.88;
- const cabinLength=type==="sport"?1.85:2.25;
-
- addBox(car,width*.79,cabinHeight,cabinLength,0,height*.62,-.22,glass);
- addBox(car,width*.67,.09,cabinLength*.7,0,height*.62+cabinHeight*.51,-.22,dark);
-
- addBox(car,width*1.03,.20,.20,0,.30,-length/2,chrome);
- addBox(car,width*1.03,.20,.20,0,.30,length/2,dark);
+ if(type==="suv"||type==="offroad"){
+  bodyWidth=1.95;
+  bodyLength=4.9;
+ }
 
  if(type==="pickup"){
-  addBox(car,width*.90,.48,1.55,0,.72,1.65,paint);
-  addBox(car,width*.82,.08,1.35,0,.96,1.65,dark);
+  bodyWidth=1.98;
+  bodyLength=5.2;
  }
 
- if(type==="offroad")addBox(car,width*.98,.17,length*.88,0,1.05,0,dark);
+ /*
+ Carrocería aerodinámica:
+ geometría superior extruida en volumen.
+ */
 
- const frontLight=new THREE.MeshBasicMaterial({color:0xc9f8ff});
- const rearLight=new THREE.MeshBasicMaterial({color:0xff174e});
+ const bodyShape=new THREE.Shape();
 
- for(const x of [-.70,.70]){
-  addBox(car,.42,.12,.06,x,height*.64,-length/2-.02,frontLight);
-  addBox(car,.42,.13,.06,x,height*.52,length/2+.02,rearLight);
- }
+ bodyShape.moveTo(-.65,-2.35);
+ bodyShape.lineTo(.65,-2.35);
+ bodyShape.lineTo(.91,-1.75);
+ bodyShape.lineTo(.98,-.85);
+ bodyShape.lineTo(.96,1.55);
+ bodyShape.lineTo(.76,2.25);
+ bodyShape.lineTo(-.76,2.25);
+ bodyShape.lineTo(-.96,1.55);
+ bodyShape.lineTo(-.98,-.85);
+ bodyShape.lineTo(-.91,-1.75);
+ bodyShape.closePath();
 
- const positions=[
-  [-width/2-.04,.43,-length*.32],
-  [width/2+.04,.43,-length*.32],
-  [-width/2-.04,.43,length*.32],
-  [width/2+.04,.43,length*.32]
- ];
-
- positions.forEach(([x,y,z])=>{
-  const group=new THREE.Group();
-  group.position.set(x,y,z);
-
-  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.27,32),tire);
-  wheel.rotation.z=Math.PI/2;
-  wheel.castShadow=true;
-  group.add(wheel);
-
-  const rim=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.29,24),chrome);
-  rim.rotation.z=Math.PI/2;
-  group.add(rim);
-
-  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.10,.10,.31,20),dark);
-  hub.rotation.z=Math.PI/2;
-  group.add(hub);
-
-  car.add(group);
-  wheels.push(group);
+ const bodyGeometry=new THREE.ExtrudeGeometry(bodyShape,{
+  depth:.62,
+  bevelEnabled:true,
+  bevelSegments:3,
+  steps:1,
+  bevelSize:.055,
+  bevelThickness:.045
  });
 
- const underGlow=new THREE.Mesh(
-  new THREE.BoxGeometry(2.5,.035,3.5),
-  new THREE.MeshBasicMaterial({color:0x00bfff,transparent:true,opacity:.7})
+ bodyGeometry.rotateX(Math.PI/2);
+
+ const body=new THREE.Mesh(bodyGeometry,paint);
+ body.position.y=.86;
+ body.castShadow=true;
+ body.receiveShadow=true;
+ car.add(body);
+
+ /*
+ Cabina inclinada y cristales oscuros.
+ */
+
+ const cabinShape=new THREE.Shape();
+
+ cabinShape.moveTo(-.69,-1.48);
+ cabinShape.lineTo(.69,-1.48);
+ cabinShape.lineTo(.76,-.85);
+ cabinShape.lineTo(.69,.72);
+ cabinShape.lineTo(.56,1.05);
+ cabinShape.lineTo(-.56,1.05);
+ cabinShape.lineTo(-.69,.72);
+ cabinShape.lineTo(-.76,-.85);
+ cabinShape.closePath();
+
+ const cabinGeometry=new THREE.ExtrudeGeometry(cabinShape,{
+  depth:.61,
+  bevelEnabled:true,
+  bevelSegments:3,
+  bevelSize:.035,
+  bevelThickness:.035
+ });
+
+ cabinGeometry.rotateX(Math.PI/2);
+
+ const cabin=new THREE.Mesh(cabinGeometry,glass);
+ cabin.position.y=1.43;
+ cabin.castShadow=true;
+ car.add(cabin);
+
+ /* Techo panorámico */
+
+ addBox(car,1.02,.07,1.05,0,1.47,-.15,black);
+
+ /* Difusor trasero */
+
+ addBox(car,1.65,.15,.25,0,.39,2.20,black);
+
+ /* Luces delanteras */
+
+ const headlight=new THREE.MeshBasicMaterial({
+  color:0xd9f8ff
+ });
+
+ addBox(car,1.25,.085,.045,0,.79,-2.34,headlight);
+
+ /* Luces traseras */
+
+ const taillight=new THREE.MeshBasicMaterial({
+  color:0xff244f
+ });
+
+ addBox(car,1.35,.10,.045,0,.72,2.34,taillight);
+
+ /* Ruedas */
+
+ const wheelPositions=[
+  [-.98,.40,-1.48],
+  [.98,.40,-1.48],
+  [-.98,.40,1.48],
+  [.98,.40,1.48]
+ ];
+
+ wheelPositions.forEach(([x,y,z])=>{
+
+  const wheelGroup=new THREE.Group();
+  wheelGroup.position.set(x,y,z);
+
+  const tire=new THREE.Mesh(
+   new THREE.CylinderGeometry(.38,.38,.24,32),
+   rubber
+  );
+
+  tire.rotation.z=Math.PI/2;
+  tire.castShadow=true;
+  wheelGroup.add(tire);
+
+  const rim=new THREE.Mesh(
+   new THREE.CylinderGeometry(.25,.25,.255,24),
+   chrome
+  );
+
+  rim.rotation.z=Math.PI/2;
+  wheelGroup.add(rim);
+
+  const center=new THREE.Mesh(
+   new THREE.CylinderGeometry(.085,.085,.27,20),
+   black
+  );
+
+  center.rotation.z=Math.PI/2;
+  wheelGroup.add(center);
+
+  car.add(wheelGroup);
+  wheels.push(wheelGroup);
+ });
+
+ /* Iluminación inferior discreta */
+
+ const underglow=new THREE.Mesh(
+  new THREE.BoxGeometry(1.6,.025,2.8),
+  new THREE.MeshBasicMaterial({
+   color:0x008fc7,
+   transparent:true,
+   opacity:.22
+  })
  );
- underGlow.position.y=.12;
- car.add(underGlow);
 
- const glow=new THREE.PointLight(0x00bfff,22,10);
- glow.position.set(0,.2,0);
- car.add(glow);
+ underglow.position.y=.17;
+ car.add(underglow);
 
- const h1=new THREE.SpotLight(0x9cefff,38,45,.38,.45,1);
- h1.position.set(-.7,.55,-2);
- h1.target.position.set(-.7,0,-24);
- car.add(h1);
- car.add(h1.target);
+ /* Faros */
 
- const h2=h1.clone();
- h2.position.x=.7;
- h2.target.position.x=.7;
- car.add(h2);
- car.add(h2.target);
+ const light1=new THREE.SpotLight(0xe6f6ff,35,65,.30,.55,1);
+
+ light1.position.set(-.5,.65,-2);
+ light1.target.position.set(-.5,.2,-35);
+
+ car.add(light1);
+ car.add(light1.target);
+
+ const light2=light1.clone();
+
+ light2.position.x=.5;
+ light2.target.position.x=.5;
+
+ car.add(light2);
+ car.add(light2.target);
 
  scene.add(car);
 }
 
-/* ELEMENTOS DE CARRETERA */
-let smoothYaw=0,cameraLookTarget=new THREE.Vector3();
-let cameraInitialized=false;
+/* =====================================================
+   10. CONSTRUCCIÓN DE CARRETERA MÉTRICA
+===================================================== */
 
-function makeTube(points,radius,material){
- const curve=new THREE.CatmullRomCurve3(points);
- const mesh=new THREE.Mesh(
-  new THREE.TubeGeometry(curve,Math.max(30,points.length*2),radius,8,false),
-  material
+let roadSamples=[];
+
+function createStrip(points,offset,width,color,y=.065,materialType="basic"){
+
+ const vertices=[];
+ const indices=[];
+
+ for(let i=0;i<points.length-1;i++){
+
+  const a=points[i];
+  const b=points[i+1];
+
+  const pa=a.p.clone().addScaledVector(a.right,offset);
+  const pb=b.p.clone().addScaledVector(b.right,offset);
+
+  const direction=pb.clone().sub(pa).normalize();
+
+  const side=new THREE.Vector3(
+   -direction.z,0,direction.x
+  ).multiplyScalar(width/2);
+
+  const base=vertices.length/3;
+
+  vertices.push(
+   pa.x+side.x,y,pa.z+side.z,
+   pa.x-side.x,y,pa.z-side.z,
+   pb.x+side.x,y,pb.z+side.z,
+   pb.x-side.x,y,pb.z-side.z
+  );
+
+  indices.push(
+   base,base+1,base+2,
+   base+1,base+3,base+2
+  );
+ }
+
+ const geometry=new THREE.BufferGeometry();
+
+ geometry.setAttribute(
+  "position",
+  new THREE.Float32BufferAttribute(vertices,3)
  );
- mesh.castShadow=true;
- mesh.receiveShadow=true;
+
+ geometry.setIndex(indices);
+ geometry.computeVertexNormals();
+
+ const mat=materialType==="basic"
+  ?new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide})
+  :new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide});
+
+ const mesh=new THREE.Mesh(geometry,mat);
  world.add(mesh);
- return mesh;
 }
 
+/* Construcción de una carretera a partir de WGS84 */
+
 function create3DRoad(coords,isRealRoute=false){
+
  world.clear();
  routeCurve=null;
  cameraInitialized=false;
  hasRealRoute=!!isRealRoute;
 
- if(!coords||coords.length<2)return;
+ if(!coords||coords.length<2){
+  throw new Error("La ruta necesita al menos dos coordenadas.");
+ }
+
+ /*
+ No se aplica ningún factor de escala.
+ No se centra artificialmente la carretera.
+ El origen ENU es el primer punto GPS.
+ */
 
  const origin=coords[0];
- const latitude=origin[1]*Math.PI/180;
- const mx=111320*Math.cos(latitude);
- const my=111320;
+ const toENU=createENUConverter(origin);
 
- const stride=Math.max(1,Math.floor(coords.length/300));
- let selected=coords.filter((p,i)=>i===0||i===coords.length-1||i%stride===0);
- if(selected.length<2)selected=coords;
+ const points=coords.map(point=>toENU(point));
 
- let raw=selected.map(([lon,lat])=>
-  new THREE.Vector3((lon-origin[0])*mx,0,-(lat-origin[1])*my)
+ const curve=new THREE.CatmullRomCurve3(
+  points,
+  false,
+  "centripetal",
+  .15
  );
 
- const maxDistance=Math.max(...raw.map(p=>Math.hypot(p.x,p.z)),1);
- const scale=Math.min(200/maxDistance,1);
- raw.forEach(p=>p.multiplyScalar(scale));
+ const length=curve.getLength();
 
- const center=new THREE.Vector3();
- raw.forEach(p=>center.add(p));
- center.divideScalar(raw.length);
- raw.forEach(p=>p.sub(center));
+ if(!Number.isFinite(length)||length<1){
+  throw new Error("La geometría de carretera no es válida.");
+ }
 
- const curve=new THREE.CatmullRomCurve3(raw,false,"centripetal",.12);
- if(curve.getLength()<.001)return;
  routeCurve=curve;
 
- const length=curve.getLength();
- const segments=Math.max(300,Math.min(900,Math.ceil(length*3)));
- const halfWidth=6.2;
- const sampled=[];
+ /*
+ Muestreo por distancia.
+ Las posiciones permanecen expresadas en metros.
+ */
 
- for(let i=0;i<=segments;i++){
-  const t=i/segments;
-  const p=curve.getPointAt(t);
-  const tangent=curve.getTangentAt(t).normalize();
-  const right=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
-  sampled.push({p,tangent,right});
+ const segments=Math.max(
+  200,
+  Math.min(4000,Math.ceil(length/2))
+ );
+
+ const sampled=curve.getSpacedPoints(segments);
+
+ roadSamples=[];
+
+ let cumulative=0;
+
+ for(let i=0;i<sampled.length;i++){
+
+  const p=sampled[i];
+
+  const tangent=curve.getTangentAt(i/segments).normalize();
+
+  const right=new THREE.Vector3(
+   -tangent.z,0,tangent.x
+  ).normalize();
+
+  if(i>0){
+   cumulative+=p.distanceTo(sampled[i-1]);
+  }
+
+  roadSamples.push({
+   p,
+   tangent,
+   right,
+   distance:cumulative
+  });
  }
 
- /* SUPERFICIE CONTINUA DE ASFALTO */
- const vertices=[],indices=[],uvs=[];
- sampled.forEach(({p,right},i)=>{
-  const a=p.clone().addScaledVector(right,-halfWidth);
-  const b=p.clone().addScaledVector(right,halfWidth);
-  vertices.push(a.x,.025,a.z,b.x,.025,b.z);
-  uvs.push(0,i/segments*35,1,i/segments*35);
+ /*
+ Terreno de tamaño adaptado a la ruta.
+ */
+
+ let minX=Infinity,maxX=-Infinity;
+ let minZ=Infinity,maxZ=-Infinity;
+
+ roadSamples.forEach(s=>{
+  minX=Math.min(minX,s.p.x);
+  maxX=Math.max(maxX,s.p.x);
+  minZ=Math.min(minZ,s.p.z);
+  maxZ=Math.max(maxZ,s.p.z);
  });
- for(let i=0;i<segments;i++){
+
+ const terrainWidth=Math.max(2000,maxX-minX+1200);
+ const terrainDepth=Math.max(2000,maxZ-minZ+1200);
+
+ const terrain=new THREE.Mesh(
+  new THREE.PlaneGeometry(terrainWidth,terrainDepth),
+  groundMaterial
+ );
+
+ terrain.rotation.x=-Math.PI/2;
+ terrain.position.set(
+  (minX+maxX)/2,
+  -.18,
+  (minZ+maxZ)/2
+ );
+
+ terrain.receiveShadow=true;
+ world.add(terrain);
+
+ /*
+ Carretera:
+ 7.2 metros de calzada.
+ 0.6 metros de margen a cada lado.
+ */
+
+ const roadWidth=8.4;
+ const halfWidth=roadWidth/2;
+
+ const vertices=[];
+ const indices=[];
+ const uvs=[];
+
+ roadSamples.forEach((s,i)=>{
+
+  const left=s.p.clone().addScaledVector(s.right,-halfWidth);
+  const right=s.p.clone().addScaledVector(s.right,halfWidth);
+
+  vertices.push(
+   left.x,.025,left.z,
+   right.x,.025,right.z
+  );
+
+  uvs.push(
+   0,s.distance/8,
+   1,s.distance/8
+  );
+ });
+
+ for(let i=0;i<roadSamples.length-1;i++){
+
   const a=i*2;
-  indices.push(a,a+1,a+2,a+1,a+3,a+2);
+
+  indices.push(
+   a,a+1,a+2,
+   a+1,a+3,a+2
+  );
  }
- const geometry=new THREE.BufferGeometry();
- geometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
- geometry.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
- geometry.setIndex(indices);
- geometry.computeVertexNormals();
- const road=new THREE.Mesh(geometry,roadMaterial);
+
+ const roadGeometry=new THREE.BufferGeometry();
+
+ roadGeometry.setAttribute(
+  "position",
+  new THREE.Float32BufferAttribute(vertices,3)
+ );
+
+ roadGeometry.setAttribute(
+  "uv",
+  new THREE.Float32BufferAttribute(uvs,2)
+ );
+
+ roadGeometry.setIndex(indices);
+ roadGeometry.computeVertexNormals();
+
+ const road=new THREE.Mesh(roadGeometry,asphaltMaterial);
+
  road.receiveShadow=true;
  world.add(road);
 
- /* ARCENES Y LÍNEAS */
- function makeRoadStrip(offset,width,color,y=.07){
-  const stripVertices=[],stripIndices=[];
-  for(let i=0;i<segments;i+=2){
-   const s=sampled[i],next=sampled[Math.min(i+2,segments)];
-   const p=s.p.clone().addScaledVector(s.right,offset);
-   const q=next.p.clone().addScaledVector(next.right,offset);
-   const direction=q.clone().sub(p).normalize();
-   const side=new THREE.Vector3(-direction.z,0,direction.x).multiplyScalar(width/2);
-   const base=stripVertices.length/3;
-   stripVertices.push(p.x+side.x,y,p.z+side.z,p.x-side.x,y,p.z-side.z,
-    q.x+side.x,y,q.z+side.z,q.x-side.x,y,q.z-side.z);
-   stripIndices.push(base,base+1,base+2,base+1,base+3,base+2);
-  }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute("position",new THREE.Float32BufferAttribute(stripVertices,3));
-  g.setIndex(stripIndices);
-  g.computeVertexNormals();
-  world.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide})));
- }
- makeRoadStrip(-5.8,.10,0x00cfff);
- makeRoadStrip(5.8,.10,0x925cff);
- makeRoadStrip(-2,.09,0xf4f7ff);
- makeRoadStrip(2,.09,0xf4f7ff);
+ /*
+ Líneas laterales blancas.
+ Una línea continua por cada borde.
+ */
 
- /* MARCAS CENTRALES DISCONTINUAS */
- for(let i=0;i<segments;i+=24){
-  const s=sampled[i],next=sampled[Math.min(i+10,segments)];
-  const p=s.p.clone(),q=next.p.clone(),d=q.clone().sub(p);
+ createStrip(roadSamples,-3.35,.12,0xe5e8e8,.065);
+ createStrip(roadSamples,3.35,.12,0xe5e8e8,.065);
+
+ /*
+ Línea central amarilla discontinua.
+ Segmentos de 3 metros separados por 6 metros.
+ */
+
+ const dashPoints=[];
+
+ for(let i=0;i<roadSamples.length-1;i++){
+
+  const a=roadSamples[i];
+  const b=roadSamples[i+1];
+
+  if(Math.floor(a.distance/9)!==Math.floor(b.distance/9))continue;
+
+  if((Math.floor(a.distance/9)%1)!==0)continue;
+
+  const pa=a.p.clone();
+  const pb=b.p.clone();
+
+  if(a.distance%9<3){
+   dashPoints.push(a,b);
+  }
+ }
+
+ /*
+ Dibujar segmentos centrales de forma independiente.
+ */
+
+ for(let start=0;start<length;start+=9){
+
+  const end=Math.min(start+3,length);
+
+  const a=curve.getPointAt(start/length);
+  const b=curve.getPointAt(end/length);
+
+  const middle=a.clone().add(b).multiplyScalar(.5);
+  const d=b.clone().sub(a);
+
   const dash=new THREE.Mesh(
-   new THREE.BoxGeometry(.13,.035,Math.max(.1,d.length())),
-   new THREE.MeshBasicMaterial({color:0xffffff})
+   new THREE.BoxGeometry(.12,.035,d.length()),
+   new THREE.MeshBasicMaterial({color:0xe8d59b})
   );
-  dash.position.copy(p.clone().add(q).multiplyScalar(.5));
-  dash.position.y=.09;
+
+  dash.position.set(middle.x,.075,middle.z);
   dash.rotation.y=Math.atan2(-d.x,-d.z);
+
   world.add(dash);
  }
 
- /* BARRERAS METÁLICAS Y NEÓN */
+ /*
+ Márgenes de carretera.
+ Sin tubos de neón ni barreras luminosas.
+ */
+
+ const shoulderMaterial=material(0x515b61,.12,.9);
+
  for(const side of [-1,1]){
-  const railTop=[],railBottom=[];
-  sampled.forEach(s=>{
-   const p=s.p.clone().addScaledVector(s.right,side*6.65);
-   railTop.push(p.clone().setY(.72));
-   railBottom.push(p.clone().setY(.25));
-  });
-  const railMaterial=mat(0x718da5,.85,.25);
-  makeTube(railTop,.10,railMaterial);
-  makeTube(railBottom,.075,railMaterial);
-  const neonPoints=sampled.map(s=>
-   s.p.clone().addScaledVector(s.right,side*6.72).setY(.58)
-  );
-  makeTube(neonPoints,.035,new THREE.MeshBasicMaterial({
-   color:side===1?0x00dfff:0x925cff
+
+  const shoulderPoints=roadSamples.map(s=>({
+   p:s.p.clone().addScaledVector(s.right,side*3.9),
+   right:s.right,
+   tangent:s.tangent
   }));
-  for(let i=0;i<sampled.length;i+=24){
-   const s=sampled[i];
-   const p=s.p.clone().addScaledVector(s.right,side*6.65);
-   const post=new THREE.Mesh(new THREE.BoxGeometry(.16,.85,.18),mat(0x526a82,.85,.3));
-   post.position.set(p.x,.25,p.z);
-   post.castShadow=true;
-   world.add(post);
+
+  createStrip(
+   shoulderPoints,
+   0,
+   .55,
+   0x515b61,
+   .035,
+   "standard"
+  );
+ }
+
+ /*
+ Elementos de entorno discretos.
+ Se evita inventar una ciudad futurista en cada curva.
+ */
+
+ if(length<15000){
+
+  for(let distance=35;distance<length;distance+=65){
+
+   const t=distance/length;
+   const p=curve.getPointAt(t);
+   const tangent=curve.getTangentAt(t).normalize();
+
+   const right=new THREE.Vector3(
+    -tangent.z,0,tangent.x
+   ).normalize();
+
+   for(const side of [-1,1]){
+
+    const pos=p.clone().addScaledVector(right,side*13);
+
+    const trunk=new THREE.Mesh(
+     new THREE.CylinderGeometry(.13,.20,2.2,8),
+     material(0x514b3c,.05,.95)
+    );
+
+    trunk.position.set(pos.x,1.1,pos.z);
+    world.add(trunk);
+
+    const leaves=new THREE.Mesh(
+     new THREE.ConeGeometry(1.5,3.5,8),
+     material(0x354a39,.05,.95)
+    );
+
+    leaves.position.set(pos.x,3.6,pos.z);
+    leaves.castShadow=true;
+    world.add(leaves);
+   }
   }
  }
 
- /* LUCES DE BORDE */
- const lampBlue=new THREE.MeshStandardMaterial({color:0x00dfff,emissive:0x0088cc,emissiveIntensity:2});
- const lampPurple=new THREE.MeshStandardMaterial({color:0x925cff,emissive:0x5b22ff,emissiveIntensity:2});
- for(let i=0;i<sampled.length;i+=Math.max(1,Math.floor(segments/42))){
-  const s=sampled[i];
-  for(const side of [-1,1]){
-   const p=s.p.clone().addScaledVector(s.right,side*7.1);
-   const lamp=new THREE.Mesh(new THREE.BoxGeometry(.35,.16,.5),side===1?lampBlue:lampPurple);
-   lamp.position.set(p.x,.20,p.z);
-   world.add(lamp);
-  }
- }
-
- /* CIUDAD FUTURISTA */
- const buildingMaterials=[
-  new THREE.MeshStandardMaterial({color:0x26394e,metalness:.65,roughness:.38,map:windowTexture,emissive:0x17263c,emissiveIntensity:.55}),
-  new THREE.MeshStandardMaterial({color:0x29314c,metalness:.7,roughness:.35,map:windowTexture,emissive:0x24174c,emissiveIntensity:.6}),
-  new THREE.MeshStandardMaterial({color:0x1b3446,metalness:.6,roughness:.4,map:windowTexture,emissive:0x0b3044,emissiveIntensity:.6})
- ];
- for(let i=0;i<110;i++){
-  const t=.015+(i/110)*.97;
-  const p=curve.getPointAt(t);
-  const tangent=curve.getTangentAt(t).normalize();
-  const right=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
-  const side=i%2===0?-1:1;
-  const h=13+(i%9)*3.2;
-  const offset=18+(i%6)*4.5;
-  const pos=p.clone().addScaledVector(right,side*offset);
-  const w=6+(i%4)*2,d=6+(i%3)*2;
-  const building=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),buildingMaterials[i%3]);
-  building.position.set(pos.x,h/2,pos.z);
-  building.castShadow=true;
-  building.receiveShadow=true;
-  world.add(building);
-  const crown=new THREE.Mesh(new THREE.BoxGeometry(w*1.04,.18,d*1.04),
-   new THREE.MeshBasicMaterial({color:i%2?0x00cfff:0x925cff}));
-  crown.position.set(pos.x,h+.10,pos.z);
-  world.add(crown);
-  for(let k=0;k<2;k++){
-   const strip=new THREE.Mesh(new THREE.BoxGeometry(.07,h*.82,.06),
-    new THREE.MeshBasicMaterial({color:k===0?0x00cfff:0x925cff}));
-   strip.position.set(pos.x-w*.32+k*w*.64,h*.51,pos.z-d/2-.06);
-   world.add(strip);
-  }
-  const base=new THREE.Mesh(new THREE.BoxGeometry(w*1.12,.5,d*1.12),mat(0x263b52,.8,.3));
-  base.position.set(pos.x,.25,pos.z);
-  world.add(base);
- }
-
- /* TORRES Y BALIZAS URBANAS */
- for(let i=0;i<sampled.length;i+=Math.max(35,Math.floor(segments/14))){
-  const s=sampled[i];
-  for(const side of [-1,1]){
-   const p=s.p.clone().addScaledVector(s.right,side*10);
-   const tower=new THREE.Mesh(new THREE.CylinderGeometry(.16,.35,10,12),
-    new THREE.MeshStandardMaterial({color:0x275879,metalness:.8,roughness:.3,emissive:0x063b65,emissiveIntensity:.7}));
-   tower.position.set(p.x,5,p.z);
-   tower.castShadow=true;
-   world.add(tower);
-   const crown=new THREE.Mesh(new THREE.SphereGeometry(.48,16,16),new THREE.MeshBasicMaterial({color:0x00eaff}));
-   crown.position.set(p.x,10.2,p.z);
-   world.add(crown);
-   const ring=new THREE.Mesh(new THREE.TorusGeometry(.7,.045,8,24),new THREE.MeshBasicMaterial({color:0x925cff}));
-   ring.position.set(p.x,8.8,p.z);
-   ring.rotation.x=Math.PI/2;
-   world.add(ring);
-  }
- }
+ /*
+ Preparar vehículo y posición inicial.
+ */
 
  createCar();
+
  progress=0;
+
  const direction=curve.getTangentAt(0).normalize();
+
  smoothYaw=Math.atan2(-direction.x,-direction.z);
+
  updateCar(0,.016);
 }
 
-/* CÁMARA CINEMATOGRÁFICA */
-function updateCar(t,delta=.016){
- if(!routeCurve)return;
- t=Math.max(0,Math.min(1,t));
- const p=routeCurve.getPointAt(t);
- const direction=routeCurve.getTangentAt(t).normalize();
- const targetYaw=Math.atan2(-direction.x,-direction.z);
- let diff=targetYaw-smoothYaw;
- while(diff>Math.PI)diff-=Math.PI*2;
- while(diff<-Math.PI)diff+=Math.PI*2;
- const turnSmooth=1-Math.exp(-delta*3.2);
- smoothYaw+=diff*turnSmooth;
- const right=new THREE.Vector3(-direction.z,0,direction.x).normalize();
- const lanePosition=p.clone().addScaledVector(right,.15);
- car.position.set(lanePosition.x,.12,lanePosition.z);
- const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
- car.quaternion.slerp(rotation,turnSmooth);
+/* =====================================================
+   11. CÁMARA Y MOVIMIENTO
+===================================================== */
 
- const behind=new THREE.Vector3(0,5.1,11.2).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
+function updateCar(t,delta=.016){
+
+ if(!routeCurve)return;
+
+ t=Math.max(0,Math.min(1,t));
+
+ const p=routeCurve.getPointAt(t);
+
+ const direction=routeCurve.getTangentAt(t).normalize();
+
+ const targetYaw=Math.atan2(-direction.x,-direction.z);
+
+ let difference=targetYaw-smoothYaw;
+
+ while(difference>Math.PI)difference-=Math.PI*2;
+ while(difference<-Math.PI)difference+=Math.PI*2;
+
+ const smoothing=1-Math.exp(-delta*3.5);
+
+ smoothYaw+=difference*smoothing;
+
+ car.position.set(p.x,.035,p.z);
+
+ const rotation=new THREE.Quaternion().setFromAxisAngle(
+  new THREE.Vector3(0,1,0),
+  smoothYaw
+ );
+
+ car.quaternion.slerp(rotation,smoothing);
+
+ /*
+ Cámara detrás del automóvil.
+ */
+
+ const behind=new THREE.Vector3(
+  0,5.2,11.5
+ ).applyAxisAngle(
+  new THREE.Vector3(0,1,0),
+  smoothYaw
+ );
+
  const desired=car.position.clone().add(behind);
- const cameraSmooth=1-Math.exp(-delta*2.7);
- camera.position.lerp(desired,cameraSmooth);
- const look=car.position.clone().addScaledVector(direction,5);
- look.y=1.0;
+
+ camera.position.lerp(
+  desired,
+  1-Math.exp(-delta*2.8)
+ );
+
+ const look=car.position.clone().addScaledVector(direction,7);
+ look.y=1.1;
+
  if(!cameraInitialized){
   cameraLookTarget.copy(look);
   cameraInitialized=true;
- }else cameraLookTarget.lerp(look,cameraSmooth);
+ }else{
+  cameraLookTarget.lerp(
+   look,
+   1-Math.exp(-delta*3)
+  );
+ }
+
  camera.lookAt(cameraLookTarget);
- wheels.forEach(w=>w.rotation.x-=delta*4);
+
+ wheels.forEach(wheel=>{
+  wheel.rotation.x-=delta*4;
+ });
 }
+
+/* =====================================================
+   12. CARRETERA DE DEMOSTRACIÓN
+===================================================== */
 
 function createDemoRoad(){
+
  const demo=[];
- const originLon=-76.15,originLat=-13.71;
- for(let i=0;i<=90;i++){
-  const t=i/90;
-  const lon=originLon+Math.sin(t*Math.PI*2.1)*.00105 + Math.sin(t*Math.PI*4)*.00012;
-  const lat=originLat+t*.00215;
-  demo.push([lon,lat]);
+ const originLon=-76.15;
+ const originLat=-13.71;
+
+ for(let i=0;i<=180;i++){
+
+  const t=i/180;
+
+  const lon=
+   originLon+
+   Math.sin(t*Math.PI*2)*.0010+
+   Math.sin(t*Math.PI*4)*.00015;
+
+  const lat=
+   originLat+t*.0035;
+
+  demo.push([lon,lat,0]);
  }
+
  create3DRoad(demo,false);
+
  $("sceneStatus").textContent="3D DEMO READY";
- show("DRIVE AI conectado. La vista 3D de demostración está lista. Activa GPS para comenzar.");
+
+ show("DRIVE AI listo. Entorno de demostración preparado. Activa GPS para calcular una ruta real.");
 }
 
+/* =====================================================
+   13. SIMULACIÓN
+===================================================== */
+
 function startSimulation(){
- if(!routeCurve||!hasRealRoute){show("Primero activa el GPS y calcula una ruta real.");return}
+
+ if(!routeCurve||!hasRealRoute){
+  show("Primero activa GPS y calcula una ruta real.");
+  return;
+ }
+
  simulation=true;
  progress=0;
  lastFrame=performance.now();
- simulationDuration=Math.max(25,Math.min(90,routeCurve.getLength()/3));
- const d=routeCurve.getTangentAt(0).normalize();
- smoothYaw=Math.atan2(-d.x,-d.z);
+
+ simulationDuration=Math.max(
+  25,
+  Math.min(90,routeCurve.getLength()/3)
+ );
+
+ const direction=routeCurve.getTangentAt(0).normalize();
+
+ smoothYaw=Math.atan2(-direction.x,-direction.z);
+
  cameraInitialized=false;
+
  updateCar(0,.016);
+
  $("sceneStatus").textContent="DRIVE ACTIVE";
  $("speed").textContent="0";
+
  show("Conducción 3D iniciada.");
  say("Iniciando conducción.");
 }
 
 function stopSimulation(){
+
  simulation=false;
+
  $("speed").textContent="0";
- $("sceneStatus").textContent=hasRealRoute?"ROUTE READY":"3D DEMO READY";
+
+ $("sceneStatus").textContent=
+  hasRealRoute?"ROUTE READY":"3D DEMO READY";
+
  show("Simulación detenida.");
 }
 
+/* =====================================================
+   14. ANIMACIÓN PRINCIPAL
+===================================================== */
+
 function animate(time){
+
  requestAnimationFrame(animate);
+
  if(simulation&&routeCurve){
+
   const delta=Math.min((time-lastFrame)/1000,.04);
+
   lastFrame=time;
+
   progress+=delta/simulationDuration;
+
   if(progress>=1){
+
    progress=1;
    simulation=false;
+
    $("speed").textContent="0";
    $("sceneStatus").textContent="ARRIVED";
+
    show("Simulación finalizada. Has llegado al destino.");
+
    say("Has llegado a tu destino.");
+
   }else{
-   const calculatedSpeed=(routeCurve.getLength()/simulationDuration)*3.6;
+
+   const calculatedSpeed=
+    (routeCurve.getLength()/simulationDuration)*3.6;
+
    $("speed").textContent=Math.round(calculatedSpeed);
   }
+
   updateCar(progress,delta);
  }
+
  renderer.render(scene,camera);
 }
+
 requestAnimationFrame(animate);
 
-/* TAMAÑO RESPONSIVO DEL CANVAS */
+/* =====================================================
+   15. RESPONSIVE
+===================================================== */
+
 function resize(){
+
  const width=canvas.clientWidth;
  const height=canvas.clientHeight;
+
  if(!width||!height)return;
+
  renderer.setSize(width,height,false);
+
  camera.aspect=width/height;
  camera.updateProjectionMatrix();
 }
+
 if("ResizeObserver" in window){
+
  new ResizeObserver(resize).observe(canvas);
+
 }else{
+
  window.addEventListener("resize",resize);
 }
+
 resize();
 
-/* CONTROLES */
+/* =====================================================
+   16. CONTROLES
+===================================================== */
+
 $("gpsBtn").addEventListener("click",locateMe);
+
 $("searchBtn").addEventListener("click",searchDestination);
+
 $("simulateBtn").addEventListener("click",startSimulation);
+
 $("stopBtn").addEventListener("click",stopSimulation);
-$("destination").addEventListener("keydown",e=>{
- if(e.key==="Enter")searchDestination();
+
+$("destination").addEventListener("keydown",event=>{
+ if(event.key==="Enter")searchDestination();
 });
+
 $("voiceBtn").addEventListener("click",()=>{
+
  voiceEnabled=!voiceEnabled;
- $("voiceBtn").textContent=voiceEnabled?"♫ SILENCIAR VOZ":"♫ ACTIVAR VOZ";
+
+ $("voiceBtn").textContent=
+  voiceEnabled?"♫ SILENCIAR VOZ":"♫ ACTIVAR VOZ";
+
  show(voiceEnabled?"Voz activada.":"Voz desactivada.");
+
  if(voiceEnabled)say("Sistema de voz activado.");
 });
+
+/* =====================================================
+   17. PERSONALIZACIÓN
+===================================================== */
+
 function updateVehicle(){
+
  const brand=$("vehicleBrand").value;
  const model=$("vehicleModel").value.trim();
- const type=$("vehicleType").selectedOptions[0].text;
- $("vehicleLabel").textContent=brand+" · "+(model||type)+" · "+type;
- createCar();
- if(routeCurve)updateCar(progress,.016);
-}
-["vehicleType","vehicleBrand","vehicleColor"].forEach(id=>
- $(id).addEventListener("change",updateVehicle)
-);
-$("vehicleModel").addEventListener("change",updateVehicle);
 
-map.on("load",()=>{
- if(!currentPosition)show("DRIVE AI listo. La demostración 3D está activa. Activa GPS para comenzar.");
+ const type=$("vehicleType").selectedOptions[0].text;
+
+ $("vehicleLabel").textContent=
+  brand+" · "+(model||type)+" · "+type;
+
+ createCar();
+
+ if(routeCurve){
+  cameraInitialized=false;
+  updateCar(progress,.016);
+ }
+}
+
+["vehicleType","vehicleBrand","vehicleColor"].forEach(id=>{
+ $(id).addEventListener("change",updateVehicle);
 });
 
-/* Inicia el coche y la carretera 3D de demostración sin esperar al GPS */
+$("vehicleModel").addEventListener("change",updateVehicle);
+
+/* =====================================================
+   18. INICIO
+===================================================== */
+
+map.on("load",()=>{
+ if(!currentPosition){
+  show("DRIVE AI listo. Activa GPS para comenzar.");
+ }
+});
+
 createCar();
 createDemoRoad();
+
+window.addEventListener("beforeunload",()=>{
+ if(watchId!==null&&navigator.geolocation){
+  navigator.geolocation.clearWatch(watchId);
+ }
+});
+
 </script>
 </body>
 </html>
