@@ -134,7 +134,7 @@ button.stop{background:#852c43}
 
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente</h3>
- <div class="subtitle">DESTINATION CONTROL · GPS · ADAS RADAR · WEATHER &amp; VOICE ASSISTANT</div>
+ <div class="subtitle">DESTINATION CONTROL · GPS · ADAS RADAR · HAZARD &amp; VOICE ASSISTANT</div>
  <div class="controls">
   <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
@@ -142,7 +142,7 @@ button.stop{background:#852c43}
   <button id="voiceBtn" class="secondary">♫ ACTIVAR VOZ</button>
   <button id="askBtn" class="secondary">🎙 PREGUNTAR AL GPS</button>
  </div>
- <div id="message">DRIVE AI conectado. Radar ADAS, clima y entorno 3D preparados.</div>
+ <div id="message">DRIVE AI conectado. Radar ADAS, alertas de peligro, clima y entorno 3D preparados.</div>
 </section>
 
 <section class="vehicle-layout">
@@ -162,6 +162,7 @@ button.stop{background:#852c43}
     <div class="hud-tag" id="etaCue">RESTA: --</div>
     <div class="hud-tag" id="weatherCue">CLIMA: DESPEJADO</div>
     <div class="hud-tag" id="radarCue">RADAR: DESPEJADO</div>
+    <div class="hud-tag" id="hazardCue">PELIGRO: NINGUNO</div>
     <div class="hud-tag" id="sceneStatus">3D DEMO READY</div>
    </div>
    <div class="hud-bottom">
@@ -250,6 +251,7 @@ let routeCurve=null;
 let routeMeters=0;
 let routeDurationSeconds=0;
 let simulation=false;
+let startingSequence=false;
 let progress=0;
 let lastFrame=0;
 let lastMapSync=0;
@@ -260,10 +262,11 @@ let hasRealRoute=false;
 let currentSpeedKmh=0;
 let announcedEtaMilestones=new Set();
 let pendingVoiceTimer=null;
+let startDriveTimer=null;
 let recognition=null;
 let isListening=false;
 
-/* Estado de tráfico, peajes, clima y radar ADAS */
+/* Estado de tráfico, peajes, clima, peligros y radar ADAS */
 let trafficSummary={
  level:"fluido",
  delayMinutes:0,
@@ -281,6 +284,7 @@ let weatherSummary={
 };
 
 const trafficVehicles=[];
+const roadHazards=[];
 let lastProximityAlertTime=0;
 let proximityAlertActive=false;
 
@@ -348,7 +352,7 @@ function syncMapVehicle(coords,t,yawRad){
 }
 
 /* =====================================================
-   3. VOZ, CLIMA, TRÁFICO, PEAJES Y PREGUNTAS DEL CONDUCTOR
+   3. VOZ, HORA EXACTA, PELIGROS Y PREGUNTAS DEL CONDUCTOR
 ===================================================== */
 
 function say(text,delayMs=0,force=false){
@@ -368,6 +372,19 @@ function say(text,delayMs=0,force=false){
  }else{
   speakNow();
  }
+}
+
+function formatExactTimeSpanish(){
+ const now=new Date();
+ const hours=now.getHours();
+ const minutes=now.getMinutes();
+ const seconds=now.getSeconds();
+ const hh=String(hours).padStart(2,"0");
+ const mm=String(minutes).padStart(2,"0");
+ const period=hours>=12?"de la tarde":"de la mañana";
+ const hour12=hours%12===0?12:hours%12;
+ const spoken=`Son las ${hour12} y ${minutes===0?"en punto":`${minutes} minutos`} ${period}`;
+ return{display:`${hh}:${mm}:${String(seconds).padStart(2,"0")}`,spoken};
 }
 
 function formatDurationSpanish(seconds){
@@ -406,7 +423,6 @@ function evaluateTrafficAndTolls(route){
   delayMinutes=Math.max(4,Math.round(km*.10));
  }
 
- // Estimación de peajes en carretera interprovincial (ej. Panamericana Sur ~1 cada 85 km)
  const tollCount=km>=55?Math.max(1,Math.round(km/85)):0;
  const tollCostSoles=Number((tollCount*10.4).toFixed(1));
 
@@ -577,6 +593,15 @@ function getNextManeuver(t,totalMeters){
 
 function answerDriverQuestion(transcript){
  const q=(transcript||"").toLowerCase().trim();
+
+ if(q.includes("hora")||q.includes("reloj")||q.includes("qué hora")||q.includes("que hora")){
+  const exact=formatExactTimeSpanish();
+  const reply=`${exact.spoken} (${exact.display}).`;
+  show(`Conductor: "${transcript}" → GPS: ${reply}`);
+  say(reply,0,true);
+  return;
+ }
+
  if(!hasRealRoute||!routeDurationSeconds){
   const msg="Aún no hay una ruta activa. Busca un destino como Lima primero.";
   show(msg);
@@ -590,7 +615,12 @@ function answerDriverQuestion(transcript){
  const destText=destinationName||"su destino";
 
  let reply;
- if(q.includes("tráfico")||q.includes("trafico")||q.includes("congestión")||q.includes("peaje")){
+ if(q.includes("peligro")||q.includes("bache")||q.includes("obstáculo")||q.includes("obstaculo")||q.includes("alerta")){
+  const activeHazard=roadHazards.find(h=>h.t>=progress&&h.t-progress<0.18);
+  reply=activeHazard
+   ?`Atención, se reporta ${activeHazard.label} más adelante en la ruta.`
+   :"No se detectan peligros inmediatos en el tramo actual.";
+ }else if(q.includes("tráfico")||q.includes("trafico")||q.includes("congestión")||q.includes("peaje")){
   const tollInfo=trafficSummary.tollCount>0
    ?` Se estiman ${trafficSummary.tollCount} peajes en la vía, aproximadamente ${trafficSummary.tollCostSoles} soles.`
    :" No se registran peajes en este tramo.";
@@ -641,7 +671,7 @@ function toggleVoiceQuestion(){
   isListening=true;
   $("askBtn").classList.add("listening");
   $("askBtn").textContent="🎙 ESCUCHANDO...";
-  show("Escuchando tu pregunta al GPS (tiempo, tráfico, clima o giro)...");
+  show("Escuchando tu pregunta al GPS (hora, tiempo, tráfico, clima, peligros o giro)...");
  };
 
  recognition.onresult=event=>{
@@ -834,6 +864,8 @@ async function calculateRoute(start,end){
  try{
 
   simulation=false;
+  startingSequence=false;
+  if(startDriveTimer)clearTimeout(startDriveTimer);
   hasRealRoute=false;
   currentSpeedKmh=0;
   $("speed").textContent="0";
@@ -1081,7 +1113,7 @@ function disposeGroup(group){
 }
 
 /* =====================================================
-   9. AUTOMÓVIL FUTURISTA Y TRÁFICO EN CARRETERA (ADAS)
+   9. AUTOMÓVIL, TRÁFICO (ADAS) Y PELIGROS EN CARRETERA
 ===================================================== */
 
 const VEHICLE_SPECS={
@@ -1144,7 +1176,6 @@ function spawnRoadTraffic(curve){
 
  for(let i=0;i<count;i++){
   const mesh=buildTrafficVehicleMesh(colors[i%colors.length]);
-  // Algunos vehículos en el mismo carril (t más adelantado y más lentos para activar proximidad)
   const sameLane=i%2===0;
   const startT=Math.min(.92,.035+(i+1)*(0.75/(count+1)));
   const laneOffset=sameLane?0:(i%4===1?-2.1:2.1);
@@ -1160,14 +1191,83 @@ function spawnRoadTraffic(curve){
  }
 }
 
-function updateRoadTraffic(delta,mainProgress){
+function spawnRoadHazards(curve){
+ roadHazards.length=0;
+ if(!curve)return;
+
+ const hazardDefs=[
+  {t:.14,label:"bache profundo en el carril",short:"BACHE",color:0xff9f1c},
+  {t:.36,label:"desprendimiento de piedras en la vía",short:"DERRUMBE",color:0xff4d6d},
+  {t:.58,label:"zona de frenado brusco y curva cerrada",short:"CURVA",color:0xffbe0b},
+  {t:.79,label:"vehículo detenido en el arcén",short:"DETENIDO",color:0xff4d6d}
+ ];
+
+ const beaconMat=new THREE.MeshBasicMaterial({color:0xff4d6d});
+
+ hazardDefs.forEach(def=>{
+  const pt=curve.getPointAt(def.t);
+  const dir=curve.getTangentAt(def.t).normalize();
+  const right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
+
+  const group=new THREE.Group();
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(.42,1.05,12),new THREE.MeshStandardMaterial({color:def.color,roughness:.5}));
+  cone.position.y=.52;
+  group.add(cone);
+
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.65,.95,24),beaconMat);
+  ring.rotation.x=-Math.PI/2;
+  ring.position.y=.08;
+  group.add(ring);
+
+  const pos=pt.clone().addScaledVector(right,1.6);
+  group.position.set(pos.x,0,pos.z);
+  world.add(group);
+
+  roadHazards.push({
+   ...def,
+   mesh:group,
+   announced:false
+  });
+ });
+}
+
+function updateRoadHazards(t){
+ if(!roadHazards.length){
+  $("hazardCue").textContent="PELIGRO: NINGUNO";
+  $("hazardCue").classList.remove("alert");
+  return;
+ }
+
+ let active=null;
+ for(const h of roadHazards){
+  const diff=h.t-t;
+  if(diff>=-0.015&&diff<=0.06){
+   active=h;
+   if(simulation&&!h.announced){
+    h.announced=true;
+    const msg=`Peligro en carretera: ${h.label}. Reduzca la velocidad.`;
+    show(msg);
+    say(msg,0,true);
+   }
+  }
+ }
+
+ if(active){
+  $("hazardCue").textContent=`PELIGRO: ${active.short}`;
+  $("hazardCue").classList.add("alert");
+ }else{
+  $("hazardCue").textContent="PELIGRO: NINGUNO";
+  $("hazardCue").classList.remove("alert");
+ }
+}
+
+function updateRoadTraffic(delta){
  if(!routeCurve||!trafficVehicles.length){
   $("radarCue").textContent="RADAR: DESPEJADO";
   $("radarCue").classList.remove("alert");
   return;
  }
 
- const length=routeCurve.getLength();
  let minDistance=Infinity;
 
  for(const tv of trafficVehicles){
@@ -1598,6 +1698,7 @@ function create3DRoad(coords,isRealRoute=false){
 
  createCar();
  spawnRoadTraffic(curve);
+ spawnRoadHazards(curve);
 
  progress=0;
  const direction=curve.getTangentAt(0).normalize();
@@ -1606,7 +1707,8 @@ function create3DRoad(coords,isRealRoute=false){
  smoothSteer=0;
 
  updateCar(0,.016);
- updateRoadTraffic(.016,0);
+ updateRoadTraffic(.016);
+ updateRoadHazards(0);
 }
 
 /* =====================================================
@@ -1695,7 +1797,7 @@ function createDemoRoad(){
  $("sceneStatus").textContent="3D DEMO READY";
  $("turnCue").textContent="MANIOBRA: --";
  $("etaCue").textContent="RESTA: --";
- show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver ruta, clima, tráfico y radar ADAS.");
+ show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver ruta, clima, peligros y radar ADAS.");
 }
 
 /* =====================================================
@@ -1707,19 +1809,15 @@ function getVisualSimulationDuration(lengthMeters){
  return Math.max(45,lengthMeters/targetSpeedMs);
 }
 
-function startSimulation(){
-
- if(!routeCurve||!hasRealRoute){
-  show("Primero busca una ruta real (ej. Lima) para iniciar la conducción 3D.");
-  return;
- }
-
+function beginDrivingNow(){
  routeManeuvers.forEach(m=>{m.announced=false;});
+ roadHazards.forEach(h=>{h.announced=false;});
  announcedEtaMilestones.clear();
  trafficSummary.trafficAnnounced=false;
  weatherSummary.rainAnnounced=false;
  proximityAlertActive=false;
 
+ startingSequence=false;
  simulation=true;
  progress=0;
  lastFrame=performance.now();
@@ -1739,18 +1837,41 @@ function startSimulation(){
  $("sceneStatus").textContent="DRIVE ACTIVE";
 
  updateCar(0,.016);
- updateRoadTraffic(.016,0);
+ updateRoadTraffic(.016);
+ updateRoadHazards(0);
  syncMapVehicle(routeCoordinates,0,smoothYaw);
  updateTurnGuidance(0,lengthMeters);
  updateEtaGuidance(0);
 
- const startMsg=`Iniciando conducción. Estamos a ${formatDurationSpanish(routeDurationSeconds)} de su destino.`;
+ const startMsg=`Conducción iniciada. Estamos a ${formatDurationSpanish(routeDurationSeconds)} de su destino.`;
  show(startMsg);
  say(startMsg);
 }
 
+function startSimulation(){
+
+ if(!routeCurve||!hasRealRoute){
+  show("Primero busca una ruta real (ej. Lima) para iniciar la conducción 3D.");
+  return;
+ }
+
+ if(startDriveTimer)clearTimeout(startDriveTimer);
+ startingSequence=true;
+ $("sceneStatus").textContent="BELT CHECK";
+
+ const beltMsg="Antes de conducir, por favor colóquese el cinturón de seguridad.";
+ show(beltMsg);
+ say(beltMsg,0,true);
+
+ startDriveTimer=setTimeout(()=>{
+  if(startingSequence)beginDrivingNow();
+ },2800);
+}
+
 function stopSimulation(){
 
+ startingSequence=false;
+ if(startDriveTimer)clearTimeout(startDriveTimer);
  simulation=false;
  if(pendingVoiceTimer)clearTimeout(pendingVoiceTimer);
  currentSpeedKmh=0;
@@ -1794,7 +1915,8 @@ function animate(time){
   }
 
   updateCar(progress,delta);
-  updateRoadTraffic(delta,progress);
+  updateRoadTraffic(delta);
+  updateRoadHazards(progress);
 
   if(time-lastMapSync>320){
    lastMapSync=time;
