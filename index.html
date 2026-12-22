@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — Future Navigation (Perú 2 Carriles)</title>
+<title>DRIVE AI — Futuristic 3D GPS with Real Radar &amp; Vehicle Camera</title>
 
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 
@@ -15,11 +15,26 @@
  --green:#00ffc3;
  --warn:#ff4d6d;
  --amber:#ffbe0b;
+ --bg:#050b15;
+ --panel-a:#102039;
+ --panel-b:#07111e;
+ --text:#eaf7ff;
+ --muted:#83a6c1;
+ --border:#1d4865;
+}
+body.day-mode{
+ --bg:#dce8f5;
+ --panel-a:#f4f9ff;
+ --panel-b:#e3eef9;
+ --text:#0c1e33;
+ --muted:#3c5a78;
+ --border:#8eb4d4;
 }
 body{
- margin:0;color:#eaf7ff;
- background:radial-gradient(ellipse at 50% -20%,#12345a,transparent 55%),#050b15;
+ margin:0;color:var(--text);
+ background:radial-gradient(ellipse at 50% -20%,#12345a,transparent 55%),var(--bg);
  font-family:Arial,sans-serif;
+ transition:background .3s,color .3s;
 }
 header{
  height:76px;padding:0 25px;display:flex;
@@ -28,33 +43,39 @@ header{
 }
 .logo{font-size:25px;font-weight:1000;letter-spacing:4px;color:var(--cyan)}
 .logo span{color:white}
+.header-right{display:flex;align-items:center;gap:12px}
 .status{font-size:10px;letter-spacing:2px;color:var(--green)}
 main{max-width:1750px;margin:auto;padding:18px}
 .panel{
- background:linear-gradient(145deg,#102039,#07111e);
- border:1px solid #1d4865;border-radius:15px;
+ background:linear-gradient(145deg,var(--panel-a),var(--panel-b));
+ border:1px solid var(--border);border-radius:15px;
  padding:17px;margin-bottom:15px;
- box-shadow:0 8px 30px #0007;
+ box-shadow:0 8px 30px #0005;
 }
 h3{
  color:var(--cyan);font-size:11px;
  letter-spacing:2px;margin:0 0 15px;
 }
+body.day-mode h3{color:#00689e}
 .subtitle,.vehicle-info{
- color:#83a6c1;font-size:10px;
+ color:var(--muted);font-size:10px;
  letter-spacing:1px;margin-top:10px;
 }
 .controls{
  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
  gap:10px;
 }
+.camera-bar{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
+ gap:8px;margin-top:12px;
+}
 .fuel-row{
- display:grid;grid-template-columns:2fr 1fr 1fr;
+ display:grid;grid-template-columns:2fr 1fr 1fr 1fr;
  gap:10px;align-items:center;margin-top:12px;
 }
 .fuel-wrap{
  background:#0b1b2e;border:1px solid #294963;
- border-radius:8px;padding:10px 12px;
+ border-radius:8px;padding:10px 12px;color:#eaf7ff;
 }
 .fuel-label{
  display:flex;justify-content:space-between;
@@ -62,7 +83,7 @@ h3{
 }
 input[type="range"]{width:100%;accent-color:var(--green);cursor:pointer}
 input,select,button{
- width:100%;min-width:0;padding:13px;
+ width:100%;min-width:0;padding:12px;
  border-radius:8px;border:1px solid #294963;
  background:#0b1b2e;color:#eaf7ff;font-size:12px;
 }
@@ -70,26 +91,37 @@ button{
  cursor:pointer;font-weight:bold;letter-spacing:1px;
  background:linear-gradient(100deg,#006b9e,#087ee7);
 }
-button:hover{filter:brightness(1.2)}
+button:hover{filter:brightness(1.18)}
 button.secondary{background:#172d47}
+button.active-cam{background:#0b6e5b;border-color:#00ffc3;color:#e6fff9}
 button.listening{background:#0b6e5b;border-color:#00ffc3}
 button.stop{background:#852c43}
+button.warn-btn{background:#6b2c12;border-color:#ff9f1c}
 #message{font-size:11px;color:#9bc7df;margin-top:13px;min-height:17px}
-.vehicle-layout{display:grid;grid-template-columns:1fr 1.2fr;gap:15px}
+body.day-mode #message{color:#123b63}
+.vehicle-layout{display:grid;grid-template-columns:1fr 1.25fr;gap:15px}
 #map{
- width:100%;height:465px;border-radius:10px;
+ width:100%;height:490px;border-radius:10px;
  overflow:hidden;border:1px solid #28516a;
 }
 .scene-wrap{
- position:relative;width:100%;height:465px;
+ position:relative;width:100%;height:490px;
  border-radius:10px;overflow:hidden;
  border:1px solid #28516a;background:#08111b;
 }
 #scene{width:100%;height:100%;display:block}
+#physicalCamVideo{
+ position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover;display:none;z-index:2;background:#000;
+}
+#arOverlayCanvas{
+ position:absolute;inset:0;width:100%;height:100%;
+ pointer-events:none;z-index:4;
+}
 .hud-top,.hud-bottom{
  position:absolute;left:13px;right:13px;
  display:flex;justify-content:space-between;
- pointer-events:none;gap:6px;flex-wrap:wrap;
+ pointer-events:none;gap:6px;flex-wrap:wrap;z-index:6;
 }
 .hud-top{top:12px}
 .hud-bottom{bottom:12px;align-items:flex-end}
@@ -111,60 +143,94 @@ button.stop{background:#852c43}
 }
 .hud-bottom span{
  color:#b4d8e9;font-size:9px;letter-spacing:1.5px;
+ background:rgba(4,14,25,0.75);padding:5px 8px;border-radius:6px;
 }
-.radar-box{
- width:132px;height:176px;
- background:rgba(4,14,25,0.9);
- border:1px solid #1e5f7a;
- border-radius:10px;
- padding:6px;
- box-shadow:0 0 18px rgba(0,223,255,0.18);
- display:flex;flex-direction:column;align-items:center;
-}
-.radar-title{
- font-size:8px;letter-spacing:1.2px;
- color:var(--cyan);margin-bottom:4px;font-weight:bold;
+/* Radar Circular 360° Futurista */
+.radar-360-wrap{
+ width:154px;height:154px;
+ border-radius:50%;
+ background:radial-gradient(circle,rgba(0,42,68,0.92),rgba(3,12,22,0.96));
+ border:2px solid #00dfff;
+ box-shadow:0 0 24px rgba(0,223,255,0.35),inset 0 0 18px rgba(0,223,255,0.2);
+ display:flex;align-items:center;justify-content:center;
+ position:relative;
 }
 #radarCanvas{
- width:116px;height:146px;
- border-radius:6px;background:#06111d;
- display:block;
+ width:146px;height:146px;
+ border-radius:50%;display:block;
+}
+/* Cabina Interior Overlay (Modo Primera Persona) */
+.cockpit-overlay{
+ position:absolute;inset:0;pointer-events:none;z-index:3;
+ display:none;
+}
+.cockpit-overlay.visible{display:block}
+.cockpit-dash{
+ position:absolute;left:0;right:0;bottom:0;height:105px;
+ background:linear-gradient(180deg,rgba(14,24,36,0.15) 0%,rgba(8,14,22,0.94) 38%,#04080f 100%);
+ border-top:2px solid rgba(0,223,255,0.35);
+}
+.cockpit-wheel{
+ position:absolute;left:14%;bottom:-48px;
+ width:190px;height:190px;border-radius:50%;
+ border:16px solid #121a24;
+ box-shadow:0 0 0 2px #2b435c,inset 0 0 14px #000;
+}
+.cockpit-wheel::after{
+ content:"DRIVE AI";position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);
+ font-size:9px;letter-spacing:2px;color:#00dfff;font-weight:bold;
+}
+.cockpit-screen{
+ position:absolute;left:50%;bottom:16px;transform:translateX(-50%);
+ width:170px;height:66px;border-radius:10px;
+ background:linear-gradient(145deg,#092038,#04101f);
+ border:1px solid #00dfff;box-shadow:0 0 16px rgba(0,223,255,0.35);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.cockpit-screen strong{font-size:22px;color:#00ffc3;line-height:1}
+.cockpit-screen small{font-size:8px;letter-spacing:1.5px;color:#9ed8f0;margin-top:3px}
+.speed-limit-sign{
+ position:absolute;right:180px;bottom:118px;z-index:6;
+ width:44px;height:44px;border-radius:50%;
+ background:#fff;border:4px solid #e11d48;
+ color:#0f172a;font-weight:900;font-size:13px;
+ display:flex;align-items:center;justify-content:center;
+ box-shadow:0 4px 12px rgba(0,0,0,0.5);pointer-events:none;
 }
 .lane-controls{
- display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;
+ display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px;
 }
-.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
 .metric{
  background:#10243a;border:1px solid #254761;
- padding:15px 8px;border-radius:10px;text-align:center;
+ padding:14px 8px;border-radius:10px;text-align:center;color:#eaf7ff;
 }
 .metric strong{
- display:block;font-size:24px;color:var(--cyan);margin-bottom:7px;
+ display:block;font-size:22px;color:var(--cyan);margin-bottom:6px;
 }
 .metric strong.low{color:var(--warn)}
 .metric small{color:#8caec4;font-size:9px;letter-spacing:1px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
 
-@media(max-width:1100px){
+@media(max-width:1150px){
  .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .camera-bar{grid-template-columns:repeat(3,minmax(0,1fr))}
  .metrics{grid-template-columns:repeat(3,1fr)}
- .fuel-row{grid-template-columns:1fr}
+ .fuel-row{grid-template-columns:1fr 1fr}
 }
 @media(max-width:850px){
  .vehicle-layout{grid-template-columns:1fr}
- #map,.scene-wrap{height:360px}
+ #map,.scene-wrap{height:380px}
 }
 @media(max-width:480px){
  main{padding:9px}
  header{padding:0 12px;height:65px}
- .logo{font-size:20px}
- .status{font-size:8px}
- .controls{grid-template-columns:1fr}
+ .logo{font-size:19px}
+ .controls,.camera-bar,.lane-controls{grid-template-columns:1fr}
  .metrics{grid-template-columns:1fr 1fr}
- #map,.scene-wrap{height:300px}
- .panel{padding:12px}
- .radar-box{width:108px;height:148px}
- #radarCanvas{width:94px;height:120px}
+ #map,.scene-wrap{height:320px}
+ .radar-360-wrap{width:124px;height:124px}
+ #radarCanvas{width:116px;height:116px}
 }
 </style>
 </head>
@@ -173,14 +239,17 @@ button.stop{background:#852c43}
 
 <header>
  <div class="logo">DRIVE <span>AI</span></div>
- <div class="status">● PERÚ 2-LANE ADAS SYSTEM</div>
+ <div class="header-right">
+  <div class="status" id="compassHud">🧭 RUMBO: N 0°</div>
+  <div class="status">● DUAL-HIGHWAY 360° ADAS</div>
+ </div>
 </header>
 
 <main>
 
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente</h3>
- <div class="subtitle">PERÚ 2 CARRILES · ADELANTAMIENTO AUTÓNOMO · RADAR DE PELIGROS REALES</div>
+ <div class="subtitle">AUTOPISTA IDA / REGRESO SEPARADA · CÁMARA INTERIOR &amp; REAL · RADAR 360° · VOZ ADAS</div>
  <div class="controls">
   <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
@@ -188,6 +257,16 @@ button.stop{background:#852c43}
   <button id="voiceBtn" class="secondary">♫ ACTIVAR VOZ</button>
   <button id="askBtn" class="secondary">🎙 PREGUNTAR AL GPS</button>
  </div>
+
+ <div class="camera-bar">
+  <button id="camChaseBtn" class="active-cam">🚘 CÁMARA EXTERIOR 3D</button>
+  <button id="camCockpitBtn" class="secondary">🎛 CÁMARA INTERIOR AR</button>
+  <button id="camAerialBtn" class="secondary">🛰 VISTA AÉREA</button>
+  <button id="camRealBtn" class="secondary">📷 CÁMARA REAL FÍSICA</button>
+  <button id="themeBtn" class="secondary">☀ MODO DÍA / NOCHE</button>
+  <button id="reportHazardBtn" class="warn-btn">⚠ REPORTAR PELIGRO</button>
+ </div>
+
  <div class="fuel-row">
   <div class="fuel-wrap">
    <div class="fuel-label">
@@ -199,7 +278,7 @@ button.stop{background:#852c43}
   <button id="stationBtn" class="secondary">⛽ GRIFO MÁS CERCANO</button>
   <button id="refuelBtn" class="secondary">⚡ RECARGAR 100%</button>
  </div>
- <div id="message">DRIVE AI listo. Pista de 2 carriles con esquive automático y radar táctico de peligros reales.</div>
+ <div id="message">DRIVE AI conectado. Autopista de doble sentido separado (Ida → / ← Regreso), radar circular 360° y cámara AR listos.</div>
 </section>
 
 <section class="vehicle-layout">
@@ -211,32 +290,48 @@ button.stop{background:#852c43}
  </div>
 
  <div class="panel">
-  <h3>◈ Experiencia de conducción 3D</h3>
+  <h3>◈ Experiencia de conducción 3D &amp; AR HUD</h3>
   <div class="scene-wrap">
    <canvas id="scene"></canvas>
+   <video id="physicalCamVideo" autoplay playsinline muted></video>
+   <canvas id="arOverlayCanvas"></canvas>
+
+   <div class="cockpit-overlay" id="cockpitOverlay">
+    <div class="cockpit-dash"></div>
+    <div class="cockpit-wheel"></div>
+    <div class="cockpit-screen">
+     <strong id="cockpitSpeed">0</strong>
+     <small>KM/H · AR GUIDANCE</small>
+    </div>
+   </div>
+
+   <div class="speed-limit-sign" id="speedLimitHud">90</div>
+
    <div class="hud-top">
     <div class="hud-tag" id="turnCue">MANIOBRA: --</div>
     <div class="hud-tag" id="etaCue">RESTA: --</div>
-    <div class="hud-tag" id="laneCue">CARRIL: DERECHO</div>
+    <div class="hud-tag" id="laneCue">IDA: CARRIL DER.</div>
     <div class="hud-tag" id="fuelCue">GASOLINA: 65%</div>
     <div class="hud-tag" id="weatherCue">CLIMA: DESPEJADO</div>
-    <div class="hud-tag" id="radarCue">RADAR: DESPEJADO</div>
+    <div class="hud-tag" id="radarCue">RADAR 360°: DESPEJADO</div>
     <div class="hud-tag" id="hazardCue">PELIGRO: NINGUNO</div>
     <div class="hud-tag" id="sceneStatus">3D DEMO READY</div>
    </div>
+
    <div class="hud-bottom">
-    <span>2 CARRILES · ESQUIVE ANTI-COLISIÓN</span>
-    <div class="radar-box">
-     <div class="radar-title">RADAR ADAS 2D</div>
-     <canvas id="radarCanvas" width="116" height="146"></canvas>
+    <span id="camModeLabel">VISTA: EXTERIOR 3D · IDA → / ← REGRESO</span>
+    <div class="radar-360-wrap">
+     <canvas id="radarCanvas" width="146" height="146"></canvas>
     </div>
    </div>
   </div>
+
   <div class="lane-controls">
-   <button id="laneLeftBtn" class="secondary">⬅ ADELANTAR (CARRIL IZQ.)</button>
-   <button id="laneRightBtn" class="secondary">➡ VOLVER (CARRIL DER.)</button>
+   <button id="laneLeftBtn" class="secondary">⬅ ADELANTAR (CARRIL IZQ. IDA)</button>
+   <button id="laneRightBtn" class="secondary">➡ VOLVER (CARRIL DER. IDA)</button>
+   <button id="centerVehicleBtn" class="secondary">⌖ CENTRAR VEHÍCULO</button>
   </div>
-  <div class="vehicle-info">TECLAS ← / → O A / D PARA CAMBIAR DE CARRIL · ESQUIVE AUTOMÁTICO ACTIVO</div>
+  <div class="vehicle-info">CALZADA DERECHA: IDA (2 CARRILES) · BARRERA CENTRAL · CALZADA IZQUIERDA: REGRESO (←)</div>
  </div>
 
 </section>
@@ -273,6 +368,7 @@ button.stop{background:#852c43}
   <div class="metric"><strong id="distance">--</strong><small>DISTANCIA</small></div>
   <div class="metric"><strong id="duration">--</strong><small>TIEMPO ESTIMADO</small></div>
   <div class="metric"><strong id="speed">0</strong><small>VELOCIDAD km/h</small></div>
+  <div class="metric"><strong id="limitMetric">90</strong><small>LÍMITE km/h</small></div>
   <div class="metric"><strong id="fuelMetric">65%</strong><small>GASOLINA</small></div>
   <div class="metric"><strong id="gpsStatus">OFF</strong><small>GPS REAL</small></div>
  </div>
@@ -291,7 +387,7 @@ button.stop{background:#852c43}
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
 /* =====================================================
-   1. CONFIGURACIÓN GENERAL (CARRETERA 2 CARRILES PERÚ)
+   1. CONFIGURACIÓN GENERAL (AUTOPISTA DOBLE SENTIDO SEPARADO)
 ===================================================== */
 
 const $=id=>document.getElementById(id);
@@ -306,9 +402,12 @@ proj4.defs("EPSG:4978",ECEF_DEF);
 proj4.defs("ECEF",ECEF_DEF);
 
 const DEFAULT_ORIGIN=[-76.2504,-13.8333]; // Paracas, Ica
-const LANE_LEFT=-2.15;  // Carril izquierdo (adelantamiento)
-const LANE_RIGHT=2.15;  // Carril derecho (circulación principal en Perú)
-const LANES=[LANE_LEFT,LANE_RIGHT];
+
+/* Calzada de IDA (lado derecho, offset positivo) y calzada de REGRESO (lado izquierdo, offset negativo) */
+const IDA_LANE_LEFT=2.65;   // Carril rápido / adelantamiento en sentido IDA
+const IDA_LANE_RIGHT=6.25;  // Carril derecho de circulación normal en sentido IDA
+const REGRESO_LANE_INNER=-2.65; // Carril interior en sentido REGRESO (←)
+const REGRESO_LANE_OUTER=-6.25; // Carril exterior en sentido REGRESO (←)
 
 const FALLBACK_STATIONS=[
  {name:"Grifo Primax Paracas",coords:[-76.2462,-13.8385]},
@@ -332,8 +431,8 @@ let simulation=false;
 let startingSequence=false;
 let progress=0;
 let playerDistMeters=0;
-let playerLaneOffset=LANE_RIGHT;
-let playerTargetLaneOffset=LANE_RIGHT;
+let playerLaneOffset=IDA_LANE_RIGHT;
+let playerTargetLaneOffset=IDA_LANE_RIGHT;
 let manualLaneOverrideUntil=0;
 let isOvertaking=false;
 let lastFrame=0;
@@ -344,11 +443,18 @@ let watchId=null;
 let hasRealRoute=false;
 let currentSpeedKmh=0;
 let baseTargetSpeedKmh=0;
+let currentSpeedLimit=90;
+let speedAlertAnnounced=false;
 let pendingVoiceTimer=null;
 let startDriveTimer=null;
 let recognition=null;
 let isListening=false;
 let lastSpokenAt=0;
+
+/* Modos de cámara y tema */
+let cameraMode="chase"; // "chase" | "cockpit" | "aerial" | "real"
+let physicalStream=null;
+let isDayMode=false;
 
 /* Combustible */
 let fuelPercent=65;
@@ -379,7 +485,7 @@ let latestFrontActor=null;
 let latestRearActor=null;
 
 /* =====================================================
-   2. MAPA
+   2. MAPA MAPLIBRE
 ===================================================== */
 
 const map=new maplibregl.Map({
@@ -432,6 +538,10 @@ function syncMapVehicle(coords,t,yawRad){
   marker.setLngLat(pt);
  }
  const bearingDeg=((-yawRad*180/Math.PI)%360+360)%360;
+ const dirs=["N","NE","E","SE","S","SO","O","NO"];
+ const dirLabel=dirs[Math.round(bearingDeg/45)%8];
+ $("compassHud").textContent=`🧭 RUMBO: ${dirLabel} ${Math.round(bearingDeg)}°`;
+
  map.easeTo({
   center:pt,
   bearing:bearingDeg,
@@ -787,10 +897,10 @@ async function answerDriverQuestion(transcript){
  if(q.includes("delante")||q.includes("frente")||q.includes("detrás")||q.includes("detras")||q.includes("atrás")||q.includes("atras")||q.includes("qué hay")||q.includes("que hay")){
   const front=latestFrontActor;
   const rear=latestRearActor;
-  let reply="Vía despejada sin vehículos cercanos en su carril.";
+  let reply="Calzada de ida despejada sin vehículos cercanos en su carril.";
   if(q.includes("detrás")||q.includes("detras")||q.includes("atrás")||q.includes("atras")){
    reply=rear
-    ?`Detrás de usted hay un ${rear.label} a ${Math.max(3,Math.round(rear.gapMeters))} metros.`
+    ?`Detrás de usted en la calzada de ida hay un ${rear.label} a ${Math.max(3,Math.round(rear.gapMeters))} metros.`
     :"No hay vehículos cerca detrás.";
   }else if(front){
    reply=`Adelante hay un ${front.label} a ${Math.max(3,Math.round(front.gapMeters))} metros.`;
@@ -833,11 +943,10 @@ async function answerDriverQuestion(transcript){
 
  let reply;
  if(q.includes("peligro")||q.includes("bache")||q.includes("obstáculo")||q.includes("obstaculo")||q.includes("alerta")||q.includes("radar")){
-  const length=routeCurve?routeCurve.getLength():routeMeters;
   const activeHazard=roadHazards.find(h=>h.distMeters>=playerDistMeters&&(h.distMeters-playerDistMeters)<160);
   reply=activeHazard
-   ?`Radar detecta ${activeHazard.label} a ${Math.round(activeHazard.distMeters-playerDistMeters)} metros.`
-   :"Radar despejado, sin peligros inmediatos en la vía.";
+   ?`Radar 360 detecta ${activeHazard.label} a ${Math.round(activeHazard.distMeters-playerDistMeters)} metros.`
+   :"Radar 360 despejado, sin peligros inmediatos en la autopista.";
  }else if(q.includes("tráfico")||q.includes("trafico")||q.includes("congestión")||q.includes("peaje")){
   const tollInfo=trafficSummary.tollCount>0
    ?` Se estiman ${trafficSummary.tollCount} peajes en la vía, aproximadamente ${trafficSummary.tollCostSoles} soles.`
@@ -845,7 +954,7 @@ async function answerDriverQuestion(transcript){
   const delayInfo=trafficSummary.delayMinutes>0
    ?` con una demora estimada de ${trafficSummary.delayMinutes} minutos`
    :"";
-  reply=`El estado de la vía presenta ${trafficSummary.level}${delayInfo}.${tollInfo}`;
+  reply=`El estado de la autopista presenta ${trafficSummary.level}${delayInfo}.${tollInfo}`;
  }else if(q.includes("clima")||q.includes("lluvia")||q.includes("llover")||q.includes("tiempo atmosférico")){
   reply=`Pronóstico en la ruta hacia ${destText}: ${weatherSummary.statusText}.`;
  }else if(q.includes("giro")||q.includes("izquierda")||q.includes("derecha")||q.includes("dónde")||q.includes("donde")){
@@ -856,7 +965,7 @@ async function answerDriverQuestion(transcript){
     :`${Math.round(next.remainingMeters)} metros`;
    reply=`Próxima maniobra: ${next.maneuver.phrase} en ${distLabel}.`;
   }else{
-   reply=`Continúe recto hacia ${destText}.`;
+   reply=`Continúe recto por la calzada de ida hacia ${destText}.`;
   }
  }else if(q.includes("distancia")||q.includes("kilómetro")||q.includes("kilometro")||q.includes("lejos")){
   reply=`Faltan ${remainingKm.toFixed(1)} kilómetros y estamos a ${etaText} de ${destText}.`;
@@ -955,7 +1064,60 @@ function updateTurnGuidance(t,totalMeters){
 }
 
 /* =====================================================
-   4. GPS
+   4. CÁMARAS (EXTERIOR 3D / INTERIOR AR / AÉREA / REAL FÍSICA)
+===================================================== */
+
+async function setCameraMode(mode){
+ const videoEl=$("physicalCamVideo");
+ const cockpitEl=$("cockpitOverlay");
+
+ if(mode!=="real"&&physicalStream){
+  physicalStream.getTracks().forEach(tr=>tr.stop());
+  physicalStream=null;
+  videoEl.srcObject=null;
+  videoEl.style.display="none";
+ }
+
+ if(mode==="real"){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+   show("Cámara física no disponible en este navegador. Manteniendo cámara 3D.");
+   return;
+  }
+  try{
+   show("Solicitando permiso de cámara física del vehículo...");
+   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+   physicalStream=stream;
+   videoEl.srcObject=stream;
+   videoEl.style.display="block";
+   cameraMode="real";
+  }catch(err){
+   console.warn("Sin acceso a cámara física:",err);
+   show("No se autorizó o no se detectó cámara física conectada. No se simulará cámara real.");
+   return;
+  }
+ }else{
+  cameraMode=mode;
+ }
+
+ $("camChaseBtn").className=cameraMode==="chase"?"active-cam":"secondary";
+ $("camCockpitBtn").className=cameraMode==="cockpit"?"active-cam":"secondary";
+ $("camAerialBtn").className=cameraMode==="aerial"?"active-cam":"secondary";
+ $("camRealBtn").className=cameraMode==="real"?"active-cam":"secondary";
+
+ cockpitEl.classList.toggle("visible",cameraMode==="cockpit");
+ if(car)car.visible=(cameraMode!=="cockpit"&&cameraMode!=="real");
+
+ const labels={
+  chase:"VISTA: EXTERIOR 3D · IDA → / ← REGRESO",
+  cockpit:"VISTA: INTERIOR CABINA AR · DETECCIÓN EN PARABRISAS",
+  aerial:"VISTA: AÉREA TÁCTICA 3D · DOBLE CALZADA",
+  real:"VISTA: CÁMARA FÍSICA REAL CONECTADA (EN VIVO)"
+ };
+ $("camModeLabel").textContent=labels[cameraMode];
+}
+
+/* =====================================================
+   5. GPS
 ===================================================== */
 
 function updateGPSMarker(position){
@@ -993,7 +1155,7 @@ function locateMe(){
 }
 
 /* =====================================================
-   5. BÚSQUEDA Y RUTAS
+   6. BÚSQUEDA Y RUTAS
 ===================================================== */
 
 async function searchDestination(){
@@ -1025,8 +1187,9 @@ async function calculateRoute(start,end){
   hasRealRoute=false;
   currentSpeedKmh=0;
   $("speed").textContent="0";
+  $("cockpitSpeed").textContent="0";
 
-  show("Calculando ruta de 2 carriles, radar de peligros y grifos...");
+  show("Calculando autopista de ida y regreso, radar 360° y grifos...");
   const url=
    `https://router.project-osrm.org/route/v1/driving/`+
    `${start[0]},${start[1]};${end[0]},${end[1]}`+
@@ -1069,7 +1232,7 @@ async function calculateRoute(start,end){
   $("sceneStatus").textContent="ROUTE READY";
 
   const tollPhrase=traffic.tollCount>0?` · ${traffic.tollCount} peajes est.`:``;
-  show(`Ruta lista (${formatDurationSpanish(route.duration)}${tollPhrase}). Pista de 2 carriles con esquive autónomo y radar activo.`);
+  show(`Autopista lista (${formatDurationSpanish(route.duration)}${tollPhrase}). Ida y regreso separados con radar 360°.`);
  }catch(error){
   console.error(error);
   show("No se pudo calcular la ruta. Comprueba tu conexión.");
@@ -1077,7 +1240,7 @@ async function calculateRoute(start,end){
 }
 
 /* =====================================================
-   6. MOTOR THREE.JS
+   7. MOTOR THREE.JS
 ===================================================== */
 
 const canvas=$("scene");
@@ -1091,10 +1254,11 @@ renderer.toneMappingExposure=1.18;
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x0b1522);
-scene.fog=new THREE.FogExp2(0x0b1522,.00065);
+scene.fog=new THREE.FogExp2(0x0b1522,.00055);
 
 const camera=new THREE.PerspectiveCamera(58,1,.1,3000);
-scene.add(new THREE.HemisphereLight(0xcfe9ff,0x1d2b38,2.1));
+const hemiLight=new THREE.HemisphereLight(0xcfe9ff,0x1d2b38,2.1);
+scene.add(hemiLight);
 
 const sunlight=new THREE.DirectionalLight(0xe6f4ff,2.4);
 sunlight.position.set(-30,60,35);
@@ -1112,6 +1276,8 @@ scene.add(world);
 let car=new THREE.Group();
 scene.add(car);
 
+let laneCarpetMesh=null;
+
 const wheels=[];
 const frontWheelPivots=[];
 let blinkerLeftMesh=null;
@@ -1125,7 +1291,7 @@ let cameraInitialized=false;
 const cameraLookTarget=new THREE.Vector3();
 
 /* =====================================================
-   7. TRANSFORMACIÓN WGS84 → ECEF → ENU
+   8. TRANSFORMACIÓN WGS84 → ECEF → ENU
 ===================================================== */
 
 function geographicToECEF(lon,lat,alt=0){
@@ -1151,31 +1317,51 @@ function createENUConverter(origin){
 }
 
 /* =====================================================
-   8. MATERIALES FUTURISTAS Y LIMPIEZA
+   9. MATERIALES Y ALFOMBRA AR DE CARRIL (IMAGEN 1)
 ===================================================== */
 
 function createFutureTrackTexture(){
  const c=document.createElement("canvas");
  c.width=512;c.height=512;
  const ctx=c.getContext("2d");
- ctx.fillStyle="#1c242e";ctx.fillRect(0,0,512,512);
+ ctx.fillStyle="#18222e";ctx.fillRect(0,0,512,512);
  for(let i=0;i<18000;i++){
   const x=Math.random()*512,y=Math.random()*512;
-  const shade=32+Math.random()*38,alpha=.06+Math.random()*.14,size=.6+Math.random()*1.5;
+  const shade=28+Math.random()*34,alpha=.06+Math.random()*.14,size=.6+Math.random()*1.5;
   ctx.fillStyle=`rgba(${shade},${shade+10},${shade+18},${alpha})`;
   ctx.fillRect(x,y,size,size);
  }
- ctx.strokeStyle="rgba(0,223,255,0.12)";ctx.lineWidth=2;
- for(let y=0;y<512;y+=64){ctx.beginPath();ctx.moveTo(28,y);ctx.lineTo(484,y);ctx.stroke();}
  const texture=new THREE.CanvasTexture(c);
  texture.wrapS=THREE.RepeatWrapping;texture.wrapT=THREE.RepeatWrapping;
  texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
  return texture;
 }
 
+function createLaneCarpetTexture(){
+ const c=document.createElement("canvas");
+ c.width=256;c.height=512;
+ const ctx=c.getContext("2d");
+ const grad=ctx.createLinearGradient(0,512,0,0);
+ grad.addColorStop(0,"rgba(0, 140, 255, 0.72)");
+ grad.addColorStop(0.5,"rgba(0, 235, 195, 0.65)");
+ grad.addColorStop(1,"rgba(0, 255, 150, 0.0)");
+ ctx.fillStyle=grad;
+ ctx.fillRect(16,0,224,512);
+
+ // Bordes luminosos de la alfombra guía
+ ctx.fillStyle="rgba(160, 255, 240, 0.85)";
+ ctx.fillRect(16,0,8,512);
+ ctx.fillRect(232,0,8,512);
+
+ const tex=new THREE.CanvasTexture(c);
+ tex.colorSpace=THREE.SRGBColorSpace;
+ return tex;
+}
+
 const trackTexture=createFutureTrackTexture();
+const laneCarpetTexture=createLaneCarpetTexture();
 const asphaltMaterial=new THREE.MeshStandardMaterial({map:trackTexture,roughness:.72,metalness:.24,color:0xd5e6f2,side:THREE.DoubleSide});
-const groundMaterial=new THREE.MeshStandardMaterial({color:0x14202c,roughness:.95,metalness:.1});
+const groundMaterial=new THREE.MeshStandardMaterial({color:0x101c28,roughness:.95,metalness:.1});
 
 function material(color,metalness=.2,roughness=.7){return new THREE.MeshStandardMaterial({color,metalness,roughness});}
 function addBox(parent,w,h,d,x,y,z,mat){
@@ -1195,7 +1381,7 @@ function disposeGroup(group){
 }
 
 /* =====================================================
-   9. VEHÍCULOS EN CARRETERA 2 CARRILES + ESQUIVE SIN CHOQUES
+   10. TRÁFICO SEPARADO: IDA (→) Y REGRESO (←)
 ===================================================== */
 
 const VEHICLE_SPECS={
@@ -1267,15 +1453,20 @@ function spawnRoadTraffic(curve){
  trafficActors.length=0;
  if(!curve)return;
 
- // Vehículos distribuidos en los 2 carriles de Perú (LANE_RIGHT = 2.15, LANE_LEFT = -2.15)
  const defs=[
-  {kind:"camion",label:"camión",dist:52,lane:LANE_RIGHT,speedMs:11.0,halfLen:5.2,color:0xe2e8f0},
-  {kind:"mototaxi",label:"mototaxi",dist:105,lane:LANE_RIGHT,speedMs:10.5,halfLen:1.5,color:0xfacc15},
-  {kind:"auto",label:"auto",dist:155,lane:LANE_LEFT,speedMs:16.5,halfLen:2.5,color:0x3b82f6},
-  {kind:"moto",label:"moto",dist:195,lane:LANE_RIGHT,speedMs:14.0,halfLen:1.1,color:0x10b981},
-  {kind:"auto",label:"auto",dist:250,lane:LANE_RIGHT,speedMs:12.0,halfLen:2.5,color:0x60a5fa},
-  {kind:"camion",label:"camión",dist:315,lane:LANE_RIGHT,speedMs:10.5,halfLen:5.2,color:0xcbd5e1},
-  {kind:"auto",label:"auto",dist:-42,lane:LANE_LEFT,speedMs:18.5,halfLen:2.5,color:0xef4444}
+  // Calzada de IDA (dir = 1, avanzan hacia adelante en carriles IDA_LANE_RIGHT y IDA_LANE_LEFT)
+  {dir:1,kind:"auto",label:"auto",dist:34,lane:IDA_LANE_RIGHT,speedMs:12.5,halfLen:2.5,color:0xe2e8f0},
+  {dir:1,kind:"camion",label:"camión",dist:82,lane:IDA_LANE_RIGHT,speedMs:11.0,halfLen:5.2,color:0xcbd5e1},
+  {dir:1,kind:"auto",label:"auto",dist:125,lane:IDA_LANE_LEFT,speedMs:16.5,halfLen:2.5,color:0xf8fafc},
+  {dir:1,kind:"mototaxi",label:"mototaxi",dist:168,lane:IDA_LANE_RIGHT,speedMs:10.5,halfLen:1.5,color:0xfacc15},
+  {dir:1,kind:"moto",label:"moto",dist:210,lane:IDA_LANE_LEFT,speedMs:17.5,halfLen:1.1,color:0x10b981},
+  {dir:1,kind:"auto",label:"auto",dist:-34,lane:IDA_LANE_LEFT,speedMs:18.0,halfLen:2.5,color:0x38bdf8},
+
+  // Calzada de REGRESO (dir = -1, circulan en sentido contrario separados por la barrera central)
+  {dir:-1,kind:"auto",label:"auto (regreso)",dist:48,lane:REGRESO_LANE_INNER,speedMs:16.0,halfLen:2.5,color:0xf1f5f9},
+  {dir:-1,kind:"camion",label:"camión (regreso)",dist:115,lane:REGRESO_LANE_OUTER,speedMs:13.0,halfLen:5.2,color:0x94a3b8},
+  {dir:-1,kind:"auto",label:"auto (regreso)",dist:185,lane:REGRESO_LANE_INNER,speedMs:17.5,halfLen:2.5,color:0x60a5fa},
+  {dir:-1,kind:"auto",label:"auto (regreso)",dist:255,lane:REGRESO_LANE_OUTER,speedMs:15.5,halfLen:2.5,color:0xe2e8f0}
  ];
 
  defs.forEach((d,i)=>{
@@ -1283,6 +1474,7 @@ function spawnRoadTraffic(curve){
   world.add(mesh);
   trafficActors.push({
    id:i,
+   dir:d.dir,
    kind:d.kind,
    label:d.label,
    distMeters:d.dist,
@@ -1302,10 +1494,9 @@ function spawnRoadHazards(curve){
 
  const length=Math.max(120,curve.getLength());
  const hazardDefs=[
-  {t:.15,lane:LANE_RIGHT,label:"bache profundo en carril derecho",short:"BACHE",color:0xff9f1c},
-  {t:.38,lane:LANE_RIGHT,label:"vehículo averiado en la vía",short:"AVERÍA",color:0xff4d6d},
-  {t:.62,lane:LANE_LEFT,label:"desprendimiento de piedras en carril izquierdo",short:"DERRUMBE",color:0xffbe0b},
-  {t:.82,lane:LANE_RIGHT,label:"zona de obras y reducción de calzada",short:"OBRAS",color:0xff4d6d}
+  {t:.18,lane:IDA_LANE_RIGHT,label:"bache profundo en carril derecho",short:"BACHE",color:0xff9f1c},
+  {t:.44,lane:IDA_LANE_RIGHT,label:"vehículo detenido en calzada de ida",short:"DETENIDO",color:0xff4d6d},
+  {t:.70,lane:IDA_LANE_LEFT,label:"obras en carril izquierdo",short:"OBRAS",color:0xffbe0b}
  ];
 
  const beaconMat=new THREE.MeshBasicMaterial({color:0xff4d6d});
@@ -1334,9 +1525,41 @@ function spawnRoadHazards(curve){
  });
 }
 
-function isLaneClearForPlayer(targetLane,frontMargin=24,rearMargin=18){
+function reportCustomHazard(){
+ if(!routeCurve)return;
+ const aheadDist=Math.min(routeCurve.getLength()-15,playerDistMeters+48);
+ const t=Math.max(0.01,Math.min(0.99,aheadDist/routeCurve.getLength()));
+ const pt=routeCurve.getPointAt(t);
+ const dir=routeCurve.getTangentAt(t).normalize();
+ const right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
+
+ const group=new THREE.Group();
+ const cone=new THREE.Mesh(new THREE.ConeGeometry(.48,1.2,12),new THREE.MeshStandardMaterial({color:0xff4d6d,roughness:.4}));
+ cone.position.y=.6;group.add(cone);
+
+ const pos=pt.clone().addScaledVector(right,playerTargetLaneOffset);
+ group.position.set(pos.x,0,pos.z);
+ world.add(group);
+
+ roadHazards.push({
+  t,
+  lane:playerTargetLaneOffset,
+  label:"peligro reportado por el conductor",
+  short:"REPORTE",
+  color:0xff4d6d,
+  distMeters:aheadDist,
+  mesh:group,
+  announced:true
+ });
+
+ show("Peligro reportado en el radar 360°. Iniciando esquive automático.");
+ say("Peligro reportado en la vía.",0,true,"critical");
+}
+
+function isLaneClearForPlayer(targetLane,frontMargin=25,rearMargin=18){
  const playerHalfLen=2.55;
  for(const actor of trafficActors){
+  if(actor.dir!==1)continue; // Solo verifica calzada de IDA
   const sameLane=Math.abs(actor.laneOffset-targetLane)<1.5||Math.abs(actor.targetLaneOffset-targetLane)<1.5;
   if(!sameLane)continue;
   const signed=actor.distMeters-playerDistMeters;
@@ -1359,7 +1582,7 @@ function requestLaneChange(targetLane,isManual=false){
 
  if(!isLaneClearForPlayer(targetLane,16,13)){
   if(isManual){
-   show("Carril ocupado: esperando espacio seguro para cambiar de carril...");
+   show("Carril ocupado en calzada de ida: esperando espacio seguro...");
   }
   return false;
  }
@@ -1372,13 +1595,13 @@ function updatePlayerAutonomousAvoidance(){
  const now=performance.now();
  const playerHalfLen=2.55;
 
- // Revisa obstáculos o vehículos lentos en el carril actual del jugador
  let blockingFront=null;
  for(const actor of trafficActors){
+  if(actor.dir!==1)continue;
   if(Math.abs(actor.laneOffset-playerTargetLaneOffset)<1.5){
    const signed=actor.distMeters-playerDistMeters;
    const gap=signed-(playerHalfLen+actor.halfLen);
-   if(signed>0&&gap<32){
+   if(signed>0&&gap<34){
     if(!blockingFront||gap<blockingFront.gap){
      blockingFront={kind:"vehicle",actor,gap};
     }
@@ -1389,7 +1612,7 @@ function updatePlayerAutonomousAvoidance(){
  for(const h of roadHazards){
   if(Math.abs(h.lane-playerTargetLaneOffset)<1.5){
    const signed=h.distMeters-playerDistMeters;
-   if(signed>0&&signed<42){
+   if(signed>0&&signed<44){
     if(!blockingFront||signed<blockingFront.gap){
      blockingFront={kind:"hazard",hazard:h,gap:signed};
     }
@@ -1398,31 +1621,29 @@ function updatePlayerAutonomousAvoidance(){
  }
 
  if(blockingFront){
-  const altLane=playerTargetLaneOffset>0?LANE_LEFT:LANE_RIGHT;
+  const altLane=playerTargetLaneOffset===IDA_LANE_RIGHT?IDA_LANE_LEFT:IDA_LANE_RIGHT;
   if(isLaneClearForPlayer(altLane,26,18)){
    playerTargetLaneOffset=altLane;
-   isOvertaking=(altLane===LANE_LEFT);
+   isOvertaking=(altLane===IDA_LANE_LEFT);
   }
- }else if(now>manualLaneOverrideUntil&&playerTargetLaneOffset===LANE_LEFT){
-  // Regresa al carril derecho de Perú una vez que haya adelantado con margen seguro
-  if(isLaneClearForPlayer(LANE_RIGHT,28,16)){
-   playerTargetLaneOffset=LANE_RIGHT;
+ }else if(now>manualLaneOverrideUntil&&playerTargetLaneOffset===IDA_LANE_LEFT){
+  if(isLaneClearForPlayer(IDA_LANE_RIGHT,28,16)){
+   playerTargetLaneOffset=IDA_LANE_RIGHT;
    isOvertaking=false;
   }
  }
 
- // Actualiza indicador visual del carril
  const laneTag=$("laneCue");
- if(playerTargetLaneOffset<0){
-  laneTag.textContent=isOvertaking?"CARRIL: IZQ (ADELANTANDO)":"CARRIL: IZQUIERDO";
+ if(playerTargetLaneOffset===IDA_LANE_LEFT){
+  laneTag.textContent=isOvertaking?"IDA: ADELANTANDO IZQ.":"IDA: CARRIL IZQ.";
   laneTag.classList.add("overtake");
  }else{
-  laneTag.textContent="CARRIL: DERECHO";
+  laneTag.textContent="IDA: CARRIL DER.";
   laneTag.classList.remove("overtake");
  }
 }
 
-function updateRoadHazards(t){
+function updateRoadHazards(){
  if(!roadHazards.length){
   $("hazardCue").textContent="PELIGRO: NINGUNO";
   $("hazardCue").classList.remove("alert");
@@ -1438,7 +1659,7 @@ function updateRoadHazards(t){
    active=h;
    if(simulation&&!h.announced){
     h.announced=true;
-    const msg=`Radar alerta peligro real: ${h.label} a ${Math.max(10,Math.round(diffMeters))} metros. Esquivando.`;
+    const msg=`Radar 360 alerta: ${h.label} a ${Math.max(10,Math.round(diffMeters))} metros.`;
     show(msg);
     say(msg,0,false,"critical");
    }
@@ -1456,7 +1677,7 @@ function updateRoadHazards(t){
 
 function updateRoadTraffic(delta){
  if(!routeCurve||!trafficActors.length){
-  $("radarCue").textContent="RADAR: DESPEJADO";
+  $("radarCue").textContent="RADAR 360°: DESPEJADO";
   $("radarCue").classList.remove("alert");
   return;
  }
@@ -1476,11 +1697,11 @@ function updateRoadTraffic(delta){
   if(simulation){
    let targetSpeed=actor.baseSpeedMs;
 
-   // Separación longitudinal entre vehículos del mismo carril
+   // Separación entre vehículos que van en el mismo sentido y carril
    for(const other of trafficActors){
-    if(other.id===actor.id)continue;
+    if(other.id===actor.id||other.dir!==actor.dir)continue;
     if(Math.abs(other.targetLaneOffset-actor.targetLaneOffset)<1.5){
-     const gap=other.distMeters-actor.distMeters;
+     const gap=(other.distMeters-actor.distMeters)*actor.dir;
      const minGap=actor.halfLen+other.halfLen+14;
      if(gap>0&&gap<minGap){
       targetSpeed=Math.min(targetSpeed,other.currentSpeedMs*0.80);
@@ -1488,37 +1709,46 @@ function updateRoadTraffic(delta){
     }
    }
 
-   // Separación física estricta entre cada vehículo y el auto del jugador
-   const sameLaneAsPlayer=
-    Math.abs(actor.laneOffset-playerLaneOffset)<1.7||
-    Math.abs(actor.targetLaneOffset-playerTargetLaneOffset)<1.7;
+   // Separación con el jugador solo en calzada de IDA
+   if(actor.dir===1){
+    const sameLaneAsPlayer=
+     Math.abs(actor.laneOffset-playerLaneOffset)<1.7||
+     Math.abs(actor.targetLaneOffset-playerTargetLaneOffset)<1.7;
 
-   if(sameLaneAsPlayer){
-    const signed=actor.distMeters-playerDistMeters;
-    const minPlayerGap=actor.halfLen+playerHalfLen+11;
-    if(signed>0&&signed<minPlayerGap+6){
-     // Si el jugador aún no terminó de cambiar de carril, iguala velocidad para NO chocar
-     speedLimiterRatio=Math.min(speedLimiterRatio,Math.max(0.45,(actor.currentSpeedMs*3.6)/Math.max(30,baseTargetSpeedKmh)));
-    }else if(signed<0&&Math.abs(signed)<minPlayerGap+5){
-     // Vehículo detrás frena para mantener distancia segura y no chocar
-     targetSpeed=Math.min(targetSpeed,(currentSpeedKmh/3.6)*0.90);
+    if(sameLaneAsPlayer){
+     const signed=actor.distMeters-playerDistMeters;
+     const minPlayerGap=actor.halfLen+playerHalfLen+11;
+     if(signed>0&&signed<minPlayerGap+6){
+      speedLimiterRatio=Math.min(speedLimiterRatio,Math.max(0.45,(actor.currentSpeedMs*3.6)/Math.max(30,baseTargetSpeedKmh)));
+     }else if(signed<0&&Math.abs(signed)<minPlayerGap+5){
+      targetSpeed=Math.min(targetSpeed,(currentSpeedKmh/3.6)*0.90);
+     }
     }
    }
 
    actor.currentSpeedMs+=(targetSpeed-actor.currentSpeedMs)*Math.min(1,delta*4);
-   actor.distMeters+=actor.currentSpeedMs*delta;
+   actor.distMeters+=actor.currentSpeedMs*delta*actor.dir;
    actor.laneOffset+=(actor.targetLaneOffset-actor.laneOffset)*Math.min(1,delta*2.8);
 
-   // Reciclaje ordenado en los 2 carriles
-   if(playerDistMeters-actor.distMeters>95){
-    const lane=actor.kind==="auto"&&actor.id%2===0?LANE_LEFT:LANE_RIGHT;
-    actor.targetLaneOffset=lane;
-    actor.laneOffset=lane;
-    actor.distMeters=playerDistMeters+165+(actor.id*22);
-   }else if(actor.distMeters-playerDistMeters>340){
-    actor.distMeters=playerDistMeters-65;
-    actor.targetLaneOffset=LANE_LEFT;
-    actor.laneOffset=LANE_LEFT;
+   // Reciclaje continuo en calzada de IDA o de REGRESO
+   if(actor.dir===1){
+    if(playerDistMeters-actor.distMeters>95){
+     const lane=actor.id%2===0?IDA_LANE_RIGHT:IDA_LANE_LEFT;
+     actor.targetLaneOffset=lane;
+     actor.laneOffset=lane;
+     actor.distMeters=playerDistMeters+175+(actor.id*24);
+    }else if(actor.distMeters-playerDistMeters>340){
+     actor.distMeters=playerDistMeters-65;
+     actor.targetLaneOffset=IDA_LANE_LEFT;
+     actor.laneOffset=IDA_LANE_LEFT;
+    }
+   }else{
+    // Tráfico de regreso viene desde adelante hacia atrás (←)
+    if(playerDistMeters-actor.distMeters>75){
+     actor.distMeters=playerDistMeters+230+(actor.id*26);
+    }else if(actor.distMeters-playerDistMeters>360){
+     actor.distMeters=playerDistMeters+190;
+    }
    }
   }
 
@@ -1529,10 +1759,13 @@ function updateRoadTraffic(delta){
 
   const pos=pt.clone().addScaledVector(right,actor.laneOffset);
   actor.mesh.position.set(pos.x,.035,pos.z);
-  actor.mesh.rotation.y=Math.atan2(-dir.x,-dir.z);
 
-  // Detección de proximidad en el carril del jugador
-  if(Math.abs(actor.laneOffset-playerLaneOffset)<1.6){
+  const baseYaw=Math.atan2(-dir.x,-dir.z);
+  // Si va en sentido REGRESO (dir = -1), gira 180° para mirar en sentido contrario
+  actor.mesh.rotation.y=actor.dir===1?baseYaw:(baseYaw+Math.PI);
+
+  // Detección de proximidad en la calzada de IDA
+  if(actor.dir===1&&Math.abs(actor.laneOffset-playerLaneOffset)<1.7){
    const deltaDist=actor.distMeters-playerDistMeters;
    const gapMeters=Math.max(1,Math.abs(deltaDist)-(playerHalfLen+actor.halfLen));
    if(deltaDist>=0){
@@ -1545,7 +1778,18 @@ function updateRoadTraffic(delta){
 
  if(simulation){
   currentSpeedKmh=baseTargetSpeedKmh*speedLimiterRatio;
-  $("speed").textContent=Math.round(currentSpeedKmh);
+  const roundedSpeed=Math.round(currentSpeedKmh);
+  $("speed").textContent=roundedSpeed;
+  $("cockpitSpeed").textContent=roundedSpeed;
+
+  if(roundedSpeed>currentSpeedLimit+5&&!speedAlertAnnounced){
+   speedAlertAnnounced=true;
+   const sMsg=`Alerta: exceso de velocidad. Límite de ${currentSpeedLimit} kilómetros por hora.`;
+   show(sMsg);
+   say(sMsg,0,false,"critical");
+  }else if(roundedSpeed<=currentSpeedLimit){
+   speedAlertAnnounced=false;
+  }
  }
 
  latestFrontActor=closestFront;
@@ -1577,96 +1821,143 @@ function updateRoadTraffic(delta){
   }
  }else{
   const tag=closestFront
-   ?`RADAR: ${closestFront.label.toUpperCase()} ${Math.round(closestFront.gapMeters)}m`
-   :"RADAR: DESPEJADO";
+   ?`RADAR 360°: ${closestFront.label.toUpperCase()} ${Math.round(closestFront.gapMeters)}m`
+   :"RADAR 360°: DESPEJADO";
   $("radarCue").textContent=tag;
   $("radarCue").classList.remove("alert");
  }
 }
 
 /* =====================================================
-   9B. RADAR TÁCTICO 2D EN TIEMPO REAL (2 CARRILES + PELIGROS)
+   10B. RADAR CIRCULAR FUTURISTA 360° & OVERLAY AR (IMAGEN 2)
 ===================================================== */
 
 const radarCanvas=$("radarCanvas");
 const radarCtx=radarCanvas.getContext("2d");
 
-function renderTacticalRadar(time){
+function renderCircularRadar360(time){
  const w=radarCanvas.width;
  const h=radarCanvas.height;
+ const cx=w/2;
+ const cy=h/2;
+ const maxR=w/2-4;
+
  radarCtx.clearRect(0,0,w,h);
 
- // Fondo de calzada de 2 carriles
- radarCtx.fillStyle="#0a1929";
- radarCtx.fillRect(14,4,w-28,h-8);
-
- // Bordes laterales
- radarCtx.strokeStyle="#00dfff";
- radarCtx.lineWidth=1.5;
- radarCtx.strokeRect(14,4,w-28,h-8);
-
- // Línea divisoria central amarilla (2 carriles Perú)
+ // Recorte circular
  radarCtx.save();
- radarCtx.strokeStyle="#ffbe0b";
- radarCtx.lineWidth=1.5;
- radarCtx.setLineDash([6,6]);
  radarCtx.beginPath();
- radarCtx.moveTo(w/2,6);
- radarCtx.lineTo(w/2,h-6);
- radarCtx.stroke();
- radarCtx.restore();
+ radarCtx.arc(cx,cy,maxR,0,Math.PI*2);
+ radarCtx.clip();
 
- const centerY=h*0.64;
- const scaleY=0.72; // píxeles por metro
- const laneToX=offset=>w/2+(offset/2.15)*22;
-
- // Anillos de distancia del radar
- radarCtx.strokeStyle="rgba(0,223,255,0.16)";
+ // Anillos concéntricos
+ radarCtx.strokeStyle="rgba(0,223,255,0.24)";
  radarCtx.lineWidth=1;
- [28,56,84].forEach(r=>{
+ [0.33,0.66,1].forEach(ratio=>{
   radarCtx.beginPath();
-  radarCtx.arc(w/2,centerY,r,0,Math.PI*2);
+  radarCtx.arc(cx,cy,maxR*ratio,0,Math.PI*2);
   radarCtx.stroke();
  });
 
- // Peligros reales en pista (triángulos rojos parpadeantes)
- const pulse=0.55+0.45*Math.sin(time*0.008);
+ // Ejes y separador central de calzada (Ida vs Regreso)
+ radarCtx.beginPath();
+ radarCtx.moveTo(cx,4);radarCtx.lineTo(cx,h-4);
+ radarCtx.moveTo(4,cy);radarCtx.lineTo(w-4,cy);
+ radarCtx.stroke();
+
+ // Barrido radar luminoso animado
+ const sweepAngle=(time*0.0028)%(Math.PI*2);
+ const grad=radarCtx.createRadialGradient(cx,cy,4,cx,cy,maxR);
+ grad.addColorStop(0,"rgba(0,255,195,0.35)");
+ grad.addColorStop(1,"rgba(0,223,255,0.02)");
+ radarCtx.fillStyle=grad;
+ radarCtx.beginPath();
+ radarCtx.moveTo(cx,cy);
+ radarCtx.arc(cx,cy,maxR,sweepAngle-0.55,sweepAngle);
+ radarCtx.closePath();
+ radarCtx.fill();
+
+ const scaleY=0.55;
+ const laneToX=offset=>cx+(offset/8.5)*(maxR*0.85);
+
+ // Peligros reportados
+ const pulse=0.55+0.45*Math.sin(time*0.009);
  for(const hz of roadHazards){
   const relMeters=hz.distMeters-playerDistMeters;
-  if(relMeters<-45||relMeters>110)continue;
+  if(Math.abs(relMeters)>120)continue;
   const x=laneToX(hz.lane);
-  const y=centerY-relMeters*scaleY;
+  const y=cy-relMeters*scaleY;
   radarCtx.fillStyle=`rgba(255,77,109,${pulse})`;
   radarCtx.beginPath();
-  radarCtx.moveTo(x,y-6);
-  radarCtx.lineTo(x-6,y+5);
-  radarCtx.lineTo(x+6,y+5);
-  radarCtx.closePath();
+  radarCtx.arc(x,y,4.5,0,Math.PI*2);
   radarCtx.fill();
  }
 
- // Vehículos en los 2 carriles
+ // Vehículos en ambas calzadas (Ida y Regreso)
  for(const actor of trafficActors){
   const relMeters=actor.distMeters-playerDistMeters;
-  if(relMeters<-45||relMeters>110)continue;
+  if(Math.abs(relMeters)>120)continue;
   const x=laneToX(actor.laneOffset);
-  const y=centerY-relMeters*scaleY;
-  const boxH=actor.kind==="camion"?15:(actor.kind==="moto"?7:10);
-  const boxW=actor.kind==="camion"?9:(actor.kind==="moto"?5:8);
-
-  radarCtx.fillStyle=actor.kind==="camion"?"#e2e8f0":(actor.kind==="mototaxi"?"#facc15":"#38bdf8");
-  radarCtx.fillRect(x-boxW/2,y-boxH/2,boxW,boxH);
+  const y=cy-relMeters*scaleY;
+  radarCtx.fillStyle=actor.dir===1?"#00dfff":"#ff9f1c";
+  radarCtx.fillRect(x-3,y-4,6,8);
  }
 
- // Auto del jugador
+ // Vehículo del usuario
  const px=laneToX(playerLaneOffset);
  radarCtx.fillStyle="#00ffc3";
  radarCtx.beginPath();
- radarCtx.moveTo(px,centerY-7);
- radarCtx.lineTo(px-5,centerY+6);
- radarCtx.lineTo(px+5,centerY+6);
+ radarCtx.moveTo(px,cy-6);
+ radarCtx.lineTo(px-4.5,cy+5);
+ radarCtx.lineTo(px+4.5,cy+5);
  radarCtx.closePath();
  radarCtx.fill();
+
+ radarCtx.restore();
+}
+
+const arCanvas=$("arOverlayCanvas");
+const arCtx=arCanvas.getContext("2d");
+
+function renderARBoundingBoxes(){
+ const w=arCanvas.clientWidth;
+ const h=arCanvas.clientHeight;
+ if(!w||!h)return;
+ if(arCanvas.width!==w||arCanvas.height!==h){
+  arCanvas.width=w;arCanvas.height=h;
+ }
+ arCtx.clearRect(0,0,w,h);
+
+ if(!routeCurve||cameraMode==="real")return;
+
+ // Proyecta cajas HUD 3D sobre los vehículos cercanos en calzada de IDA (estilo Imagen 2)
+ for(const actor of trafficActors){
+  if(actor.dir!==1)continue;
+  const dist=actor.distMeters-playerDistMeters;
+  if(dist<4||dist>95)continue;
+
+  const worldPos=actor.mesh.position.clone();
+  worldPos.y+=1.15;
+  const projected=worldPos.project(camera);
+  if(projected.z>1)continue;
+
+  const sx=(projected.x*0.5+0.5)*w;
+  const sy=(-projected.y*0.5+0.5)*h;
+  const boxSize=Math.max(26,Math.min(130,1450/dist));
+  const isClose=dist<16;
+  const color=isClose?"#ff4d6d":"#00ffc3";
+
+  arCtx.strokeStyle=color;
+  arCtx.lineWidth=2;
+  arCtx.strokeRect(sx-boxSize*0.65,sy-boxSize*0.5,boxSize*1.3,boxSize);
+
+  arCtx.fillStyle="rgba(4,16,28,0.82)";
+  arCtx.fillRect(sx-34,sy+boxSize*0.5+3,68,16);
+  arCtx.fillStyle=color;
+  arCtx.font="bold 10px Arial";
+  arCtx.textAlign="center";
+  arCtx.fillText(`${dist.toFixed(1)}m`,sx,sy+boxSize*0.5+14);
+ }
 }
 
 function createCar(){
@@ -1723,7 +2014,6 @@ function createCar(){
  addBox(car,spec.width*.65,.085,.05,0,.78+lift,-halfLen*.99,new THREE.MeshBasicMaterial({color:0xd9f8ff}));
  addBox(car,spec.width*.72,.10,.05,0,.72+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0xff244f}));
 
- // Direccionales izquierda y derecha
  blinkerLeftMesh=addBox(car,.22,.08,.06,-halfW*.78,.72+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0x332200}));
  blinkerRightMesh=addBox(car,.22,.08,.06,halfW*.78,.72+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0x332200}));
 
@@ -1752,6 +2042,20 @@ function createCar(){
  const underglow=new THREE.Mesh(new THREE.BoxGeometry(spec.width*.82,.025,halfLen*1.2),new THREE.MeshBasicMaterial({color:0x00dfff,transparent:true,opacity:.26}));
  underglow.position.y=.17+lift*.5;car.add(underglow);
 
+ // Alfombra AR luminosa proyectada delante del auto sobre el carril activo (estilo Imagen 1)
+ const carpetGeo=new THREE.PlaneGeometry(2.6,28);
+ carpetGeo.rotateX(-Math.PI/2);
+ const carpetMat=new THREE.MeshBasicMaterial({
+  map:laneCarpetTexture,
+  transparent:true,
+  opacity:0.88,
+  depthWrite:false,
+  side:THREE.DoubleSide
+ });
+ laneCarpetMesh=new THREE.Mesh(carpetGeo,carpetMat);
+ laneCarpetMesh.position.set(0,.08,-16.5);
+ car.add(laneCarpetMesh);
+
  const light1=new THREE.SpotLight(0xe6f6ff,35,65,.30,.55,1);
  light1.position.set(-halfW*.52,.65+lift,-halfLen*.85);
  light1.target.position.set(-halfW*.52,.2,-35);
@@ -1761,12 +2065,13 @@ function createCar(){
  light2.position.x=halfW*.52;light2.target.position.x=halfW*.52;
  car.add(light2);car.add(light2.target);
 
+ car.visible=(cameraMode!=="cockpit"&&cameraMode!=="real");
  scene.add(car);
  updateVehicleLabel();
 }
 
 /* =====================================================
-   10. CONSTRUCCIÓN DE PISTA DE 2 CARRILES (PERÚ)
+   11. AUTOPISTA 3D CON DOS CALZADAS SEPARADAS (IDA Y REGRESO)
 ===================================================== */
 
 let roadSamples=[];
@@ -1791,6 +2096,54 @@ function createStrip(points,offset,width,color,y=.065,materialType="basic"){
  geometry.setIndex(indices);geometry.computeVertexNormals();
  const mat=materialType==="basic"?new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color,roughness:.85,metalness:.2,side:THREE.DoubleSide});
  world.add(new THREE.Mesh(geometry,mat));
+}
+
+function buildCarriagewaySurface(samples,innerOffset,outerOffset){
+ const vertices=[],indices=[],uvs=[];
+ samples.forEach(s=>{
+  const a=s.p.clone().addScaledVector(s.right,innerOffset);
+  const b=s.p.clone().addScaledVector(s.right,outerOffset);
+  vertices.push(a.x,.025,a.z,b.x,.025,b.z);
+  uvs.push(0,s.distance/14,1,s.distance/14);
+ });
+ for(let i=0;i<samples.length-1;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+ geo.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
+ geo.setIndex(indices);geo.computeVertexNormals();
+ const mesh=new THREE.Mesh(geo,asphaltMaterial);
+ mesh.receiveShadow=true;
+ world.add(mesh);
+}
+
+function addDashedDivider(curve,length,laneCenterOffset){
+ const dashTransforms=[];
+ const dummy=new THREE.Object3D();
+ for(let start=0;start<length;start+=9.5){
+  const end=Math.min(start+4.0,length);
+  const a=curve.getPointAt(start/length);
+  const b=curve.getPointAt(end/length);
+  const dir=curve.getTangentAt(start/length).normalize();
+  const right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
+  const pa=a.clone().addScaledVector(right,laneCenterOffset);
+  const pb=b.clone().addScaledVector(right,laneCenterOffset);
+  const d=pb.clone().sub(pa);
+  const segLen=d.length();
+  if(segLen<0.25)continue;
+  dummy.position.set((pa.x+pb.x)*.5,.075,(pa.z+pb.z)*.5);
+  dummy.rotation.set(0,Math.atan2(-d.x,-d.z),0);
+  dummy.scale.set(1,1,segLen);
+  dummy.updateMatrix();
+  dashTransforms.push(dummy.matrix.clone());
+ }
+ if(dashTransforms.length){
+  const dashGeo=new THREE.BoxGeometry(.16,.04,1);
+  const dashMat=new THREE.MeshBasicMaterial({color:0xeaf7ff});
+  const dashMesh=new THREE.InstancedMesh(dashGeo,dashMat,dashTransforms.length);
+  dashTransforms.forEach((mat,i)=>dashMesh.setMatrixAt(i,mat));
+  dashMesh.instanceMatrix.needsUpdate=true;
+  world.add(dashMesh);
+ }
 }
 
 function create3DRoad(coords,isRealRoute=false){
@@ -1824,56 +2177,47 @@ function create3DRoad(coords,isRealRoute=false){
  terrain.rotation.x=-Math.PI/2;terrain.position.set((minX+maxX)/2,-.18,(minZ+maxZ)/2);terrain.receiveShadow=true;
  world.add(terrain);
 
- // Calzada de 2 carriles estándar (8.6 m de ancho total)
- const roadWidth=8.6,halfWidth=roadWidth/2;
- const vertices=[],indices=[],uvs=[];
- roadSamples.forEach(s=>{
-  const left=s.p.clone().addScaledVector(s.right,-halfWidth);
-  const right=s.p.clone().addScaledVector(s.right,halfWidth);
-  vertices.push(left.x,.025,left.z,right.x,.025,right.z);
-  uvs.push(0,s.distance/14,1,s.distance/14);
+ // 1. Calzada de REGRESO (izquierda: -8.2m a -0.8m)
+ buildCarriagewaySurface(roadSamples,-8.2,-0.8);
+ // 2. Calzada de IDA (derecha: +0.8m a +8.2m)
+ buildCarriagewaySurface(roadSamples,0.8,8.2);
+
+ // 3. Barrera central física de concreto entre ida y regreso (offset 0)
+ createStrip(roadSamples,0,1.2,0x334155,.35,"standard");
+ createStrip(roadSamples,0,.18,0x00dfff,.72,"basic");
+
+ // Líneas de borde y bermas
+ createStrip(roadSamples,-8.2,.20,0x00dfff,.075);
+ createStrip(roadSamples,-0.8,.16,0xffbe0b,.075);
+ createStrip(roadSamples,0.8,.16,0xffbe0b,.075);
+ createStrip(roadSamples,8.2,.20,0x00dfff,.075);
+
+ // Líneas discontinuas divisorias de carriles en cada sentido
+ addDashedDivider(curve,length,-4.45); // Entre carriles de REGRESO
+ addDashedDivider(curve,length,4.45);  // Entre carriles de IDA
+
+ // Puentes elevados / pórticos futuristas sobre la autopista (estilo Imagen 1)
+ const bridgeMat=new THREE.MeshStandardMaterial({color:0x1e354d,metalness:.5,roughness:.4});
+ [0.25,0.55,0.82].forEach(bt=>{
+  if(bt>=0.98)return;
+  const pt=curve.getPointAt(bt);
+  const dir=curve.getTangentAt(bt).normalize();
+  const bridge=new THREE.Group();
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(22,1.1,2.6),bridgeMat);
+  deck.position.y=7.2;bridge.add(deck);
+  const pLeft=new THREE.Mesh(new THREE.BoxGeometry(1.1,7.2,1.8),bridgeMat);
+  pLeft.position.set(-10.2,3.6,0);bridge.add(pLeft);
+  const pRight=new THREE.Mesh(new THREE.BoxGeometry(1.1,7.2,1.8),bridgeMat);
+  pRight.position.set(10.2,3.6,0);bridge.add(pRight);
+  bridge.position.set(pt.x,0,pt.z);
+  bridge.rotation.y=Math.atan2(-dir.x,-dir.z);
+  world.add(bridge);
  });
- for(let i=0;i<roadSamples.length-1;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
- const roadGeometry=new THREE.BufferGeometry();
- roadGeometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
- roadGeometry.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
- roadGeometry.setIndex(indices);roadGeometry.computeVertexNormals();
- const road=new THREE.Mesh(roadGeometry,asphaltMaterial);road.receiveShadow=true;world.add(road);
-
- // Bordes exteriores
- createStrip(roadSamples,-halfWidth-.08,.20,0x00dfff,.075);
- createStrip(roadSamples,halfWidth+.08,.20,0x00dfff,.075);
-
- // Línea central discontinua amarilla que divide los 2 carriles
- const dashTransforms=[];
- const dummy=new THREE.Object3D();
- const dashStep=9;
- for(let start=0;start<length;start+=dashStep){
-  const end=Math.min(start+3.8,length);
-  const a=curve.getPointAt(start/length);
-  const b=curve.getPointAt(end/length);
-  const d=b.clone().sub(a);
-  const segLen=d.length();
-  if(segLen<0.25)continue;
-  dummy.position.set((a.x+b.x)*.5,.075,(a.z+b.z)*.5);
-  dummy.rotation.set(0,Math.atan2(-d.x,-d.z),0);
-  dummy.scale.set(1,1,segLen);
-  dummy.updateMatrix();
-  dashTransforms.push(dummy.matrix.clone());
- }
- if(dashTransforms.length){
-  const dashGeo=new THREE.BoxGeometry(.16,.04,1);
-  const dashMat=new THREE.MeshBasicMaterial({color:0xffbe0b});
-  const dashMesh=new THREE.InstancedMesh(dashGeo,dashMat,dashTransforms.length);
-  dashTransforms.forEach((mat,i)=>dashMesh.setMatrixAt(i,mat));
-  dashMesh.instanceMatrix.needsUpdate=true;
-  world.add(dashMesh);
- }
 
  progress=0;
  playerDistMeters=0;
- playerLaneOffset=LANE_RIGHT;
- playerTargetLaneOffset=LANE_RIGHT;
+ playerLaneOffset=IDA_LANE_RIGHT;
+ playerTargetLaneOffset=IDA_LANE_RIGHT;
  createCar();
  spawnRoadTraffic(curve);
  spawnRoadHazards(curve);
@@ -1884,18 +2228,17 @@ function create3DRoad(coords,isRealRoute=false){
 
  updateCar(0,.016);
  updateRoadTraffic(.016);
- updateRoadHazards(0);
+ updateRoadHazards();
 }
 
 /* =====================================================
-   11. CÁMARA Y MOVIMIENTO LATERAL SUAVE
+   12. CÁMARAS (EXTERIOR / INTERIOR COCKPIT / AÉREA)
 ===================================================== */
 
 function updateCar(t,delta=.016,timeMs=0){
  if(!routeCurve)return;
  t=Math.max(0,Math.min(1,t));
 
- // Interpolación suave entre carril derecho e izquierdo al esquivar/adelantar
  const laneDiff=playerTargetLaneOffset-playerLaneOffset;
  playerLaneOffset+=laneDiff*(1-Math.exp(-delta*3.6));
 
@@ -1923,7 +2266,6 @@ function updateCar(t,delta=.016,timeMs=0){
  car.position.set(lanePos.x,.035,lanePos.z);
  car.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
 
- // Parpadeo de direccional durante cambio de carril
  const blinkOn=Math.sin(timeMs*0.015)>0;
  if(blinkerLeftMesh&&blinkerRightMesh){
   blinkerLeftMesh.material.color.setHex(laneDiff<-0.15&&blinkOn?0xffaa00:0x332200);
@@ -1935,22 +2277,41 @@ function updateCar(t,delta=.016,timeMs=0){
  const wheelAngleDelta=(speedMs*delta)/Math.max(wheelRadius,.1);
  wheels.forEach(wheel=>{wheel.rotation.x-=wheelAngleDelta;});
 
- const behind=new THREE.Vector3(0,5.6,13.2).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
- const desired=car.position.clone().add(behind);
- if(!cameraInitialized)camera.position.copy(desired);
- else camera.position.lerp(desired,1-Math.exp(-delta*7.2));
+ // Posicionamiento de cámara según modo elegido
+ if(cameraMode==="cockpit"){
+  const eyeOffset=new THREE.Vector3(0,1.42,-0.35).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
+  camera.position.copy(car.position).add(eyeOffset);
+  const look=car.position.clone().addScaledVector(direction,26);
+  look.y=1.22;
+  camera.lookAt(look);
+  cameraInitialized=true;
+ }else if(cameraMode==="aerial"){
+  const highOffset=new THREE.Vector3(-2.5,24,14).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
+  const desired=car.position.clone().add(highOffset);
+  if(!cameraInitialized)camera.position.copy(desired);
+  else camera.position.lerp(desired,1-Math.exp(-delta*6));
+  const look=car.position.clone().addScaledVector(direction,14);
+  look.y=0.5;
+  cameraLookTarget.lerp(look,1-Math.exp(-delta*8));
+  camera.lookAt(cameraLookTarget);
+ }else{
+  // Vista exterior elevada tipo autopista 3D (Imagen 1)
+  const behind=new THREE.Vector3(-1.4,6.4,13.6).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
+  const desired=car.position.clone().add(behind);
+  if(!cameraInitialized)camera.position.copy(desired);
+  else camera.position.lerp(desired,1-Math.exp(-delta*7.2));
 
- const lookAhead=Math.min(18,9+Math.abs(yawRate)*12);
- const look=car.position.clone().addScaledVector(direction,lookAhead);
- look.y=1.15;
- if(!cameraInitialized){cameraLookTarget.copy(look);cameraInitialized=true;}
- else cameraLookTarget.lerp(look,1-Math.exp(-delta*8));
-
- camera.lookAt(cameraLookTarget);
+  const lookAhead=Math.min(20,11+Math.abs(yawRate)*12);
+  const look=car.position.clone().addScaledVector(direction,lookAhead);
+  look.y=1.05;
+  if(!cameraInitialized){cameraLookTarget.copy(look);cameraInitialized=true;}
+  else cameraLookTarget.lerp(look,1-Math.exp(-delta*8));
+  camera.lookAt(cameraLookTarget);
+ }
 }
 
 /* =====================================================
-   12. CARRETERA DE DEMOSTRACIÓN
+   13. CARRETERA DE DEMOSTRACIÓN
 ===================================================== */
 
 function createDemoRoad(){
@@ -1966,11 +2327,11 @@ function createDemoRoad(){
  $("sceneStatus").textContent="3D DEMO READY";
  $("turnCue").textContent="MANIOBRA: --";
  $("etaCue").textContent="RESTA: --";
- show("DRIVE AI listo. Pista de 2 carriles (Perú) con esquive autónomo y radar táctico.");
+ show("DRIVE AI listo. Autopista con ida y regreso separados, cámara interior AR y radar 360°.");
 }
 
 /* =====================================================
-   13. SIMULACIÓN
+   14. SIMULACIÓN
 ===================================================== */
 
 function getVisualSimulationDuration(lengthMeters){
@@ -1986,13 +2347,14 @@ function beginDrivingNow(){
  lastFrontAlertTime=0;
  lastRearAlertTime=0;
  lowFuelAnnounced=false;
+ speedAlertAnnounced=false;
 
  startingSequence=false;
  simulation=true;
  progress=0;
  playerDistMeters=0;
- playerLaneOffset=LANE_RIGHT;
- playerTargetLaneOffset=LANE_RIGHT;
+ playerLaneOffset=IDA_LANE_RIGHT;
+ playerTargetLaneOffset=IDA_LANE_RIGHT;
  lastFrame=performance.now();
  lastMapSync=0;
 
@@ -2006,11 +2368,12 @@ function beginDrivingNow(){
  baseTargetSpeedKmh=Math.min(115,(lengthMeters/simulationDuration)*3.6);
  currentSpeedKmh=baseTargetSpeedKmh;
  $("speed").textContent=Math.round(currentSpeedKmh);
+ $("cockpitSpeed").textContent=Math.round(currentSpeedKmh);
  $("sceneStatus").textContent="DRIVE ACTIVE";
 
  updateCar(0,.016,lastFrame);
  updateRoadTraffic(.016);
- updateRoadHazards(0);
+ updateRoadHazards();
  syncMapVehicle(routeCoordinates,0,smoothYaw);
  updateTurnGuidance(0,lengthMeters);
  updateEtaAndSafetyAlerts(0);
@@ -2039,12 +2402,13 @@ function stopSimulation(){
  if(pendingVoiceTimer)clearTimeout(pendingVoiceTimer);
  currentSpeedKmh=0;
  $("speed").textContent="0";
+ $("cockpitSpeed").textContent="0";
  $("sceneStatus").textContent=hasRealRoute?"ROUTE READY":"3D DEMO READY";
  show("Simulación detenida.");
 }
 
 /* =====================================================
-   14. ANIMACIÓN PRINCIPAL
+   15. ANIMACIÓN PRINCIPAL
 ===================================================== */
 
 function animate(time){
@@ -2066,7 +2430,7 @@ function animate(time){
 
   if(progress>=1){
    progress=1;playerDistMeters=lengthMeters;simulation=false;
-   currentSpeedKmh=0;$("speed").textContent="0";
+   currentSpeedKmh=0;$("speed").textContent="0";$("cockpitSpeed").textContent="0";
    $("sceneStatus").textContent="ARRIVED";
    $("turnCue").textContent="MANIOBRA: DESTINO";
    $("etaCue").textContent="RESTA: 0 min";
@@ -2079,7 +2443,7 @@ function animate(time){
 
   updateCar(progress,delta,time);
   updateRoadTraffic(delta);
-  updateRoadHazards(progress);
+  updateRoadHazards();
 
   if(time-lastMapSync>320){
    lastMapSync=time;
@@ -2087,14 +2451,15 @@ function animate(time){
   }
  }
 
- renderTacticalRadar(time);
+ renderCircularRadar360(time);
+ renderARBoundingBoxes();
  renderer.render(scene,camera);
 }
 
 requestAnimationFrame(animate);
 
 /* =====================================================
-   15. RESPONSIVE
+   16. RESPONSIVE Y CONTROLES
 ===================================================== */
 
 function resize(){
@@ -2113,24 +2478,41 @@ if("ResizeObserver" in window){
 }
 resize();
 
-/* =====================================================
-   16. CONTROLES Y ARRANQUE
-===================================================== */
-
 $("gpsBtn").addEventListener("click",locateMe);
 $("searchBtn").addEventListener("click",searchDestination);
 $("simulateBtn").addEventListener("click",startSimulation);
 $("stopBtn").addEventListener("click",stopSimulation);
 $("askBtn").addEventListener("click",toggleVoiceQuestion);
 $("stationBtn").addEventListener("click",()=>findNearestGasStation(true));
+$("reportHazardBtn").addEventListener("click",reportCustomHazard);
 
-$("laneLeftBtn").addEventListener("click",()=>requestLaneChange(LANE_LEFT,true));
-$("laneRightBtn").addEventListener("click",()=>requestLaneChange(LANE_RIGHT,true));
+$("camChaseBtn").addEventListener("click",()=>setCameraMode("chase"));
+$("camCockpitBtn").addEventListener("click",()=>setCameraMode("cockpit"));
+$("camAerialBtn").addEventListener("click",()=>setCameraMode("aerial"));
+$("camRealBtn").addEventListener("click",()=>setCameraMode("real"));
+
+$("themeBtn").addEventListener("click",()=>{
+ isDayMode=!isDayMode;
+ document.body.classList.toggle("day-mode",isDayMode);
+ scene.background=new THREE.Color(isDayMode?0x7fb5e6:0x0b1522);
+ scene.fog.color.setHex(isDayMode?0x7fb5e6:0x0b1522);
+ hemiLight.intensity=isDayMode?2.6:2.1;
+ sunlight.intensity=isDayMode?3.1:2.4;
+});
+
+$("centerVehicleBtn").addEventListener("click",()=>{
+ cameraInitialized=false;
+ if(routeCoordinates.length)syncMapVehicle(routeCoordinates,progress,smoothYaw);
+ show("Cámara y mapa centrados en tu vehículo.");
+});
+
+$("laneLeftBtn").addEventListener("click",()=>requestLaneChange(IDA_LANE_LEFT,true));
+$("laneRightBtn").addEventListener("click",()=>requestLaneChange(IDA_LANE_RIGHT,true));
 
 window.addEventListener("keydown",e=>{
  if(document.activeElement&&["INPUT","SELECT"].includes(document.activeElement.tagName))return;
- if(e.key==="ArrowLeft"||e.key==="a"||e.key==="A")requestLaneChange(LANE_LEFT,true);
- if(e.key==="ArrowRight"||e.key==="d"||e.key==="D")requestLaneChange(LANE_RIGHT,true);
+ if(e.key==="ArrowLeft"||e.key==="a"||e.key==="A")requestLaneChange(IDA_LANE_LEFT,true);
+ if(e.key==="ArrowRight"||e.key==="d"||e.key==="D")requestLaneChange(IDA_LANE_RIGHT,true);
 });
 
 $("fuelLevel").addEventListener("input",e=>{fuelPercent=Number(e.target.value);updateFuelUI();});
@@ -2146,7 +2528,7 @@ $("destination").addEventListener("keydown",event=>{if(event.key==="Enter")searc
 $("voiceBtn").addEventListener("click",()=>{
  voiceEnabled=!voiceEnabled;
  $("voiceBtn").textContent=voiceEnabled?"♫ SILENCIAR VOZ":"♫ ACTIVAR VOZ";
- show(voiceEnabled?"Voz activada: alertará de peligros reales del radar y proximidad en carril.":"Voz desactivada.");
+ show(voiceEnabled?"Voz activada: alertará de peligros reales del radar y maniobras.":"Voz desactivada.");
 });
 
 ["vehicleType","vehicleBrand","vehicleColor"].forEach(id=>{
