@@ -181,7 +181,7 @@ body.day-mode #message{color:#123b63}
 
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente</h3>
- <div class="subtitle">SKY DOME + DUNAS/BIOMAS 3D · TRÁFICO ADELANTE/ATRÁS · ADELANTAMIENTO · RADAR SOLAR AGI · RADAR 360°</div>
+ <div class="subtitle">PISTA PBR + ÁRBOLES ORGÁNICOS 3D · TRÁFICO ADELANTE/ATRÁS · ADELANTAMIENTO · RADAR SOLAR AGI · RADAR 360°</div>
  <div class="controls">
   <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
@@ -216,7 +216,7 @@ body.day-mode #message{color:#123b63}
   <button id="stationBtn" class="secondary">⛽ GRIFO MÁS CERCANO</button>
   <button id="refuelBtn" class="secondary">⚡ RECARGAR 100%</button>
  </div>
- <div id="message">DRIVE AI listo. Paisaje 3D con cielo degradado, dunas/biomas y aviso de tiempo restante activo.</div>
+ <div id="message">DRIVE AI listo. Pistas PBR, vegetación 3D detallada y aviso de tiempo restante activos.</div>
 </section>
 
 <section class="vehicle-layout">
@@ -353,7 +353,7 @@ const FALLBACK_STATIONS=[
 
 let currentPosition=null,marker=null,destinationMarker=null,stationMarker=null,nearestStation=null,destinationName="";
 let routeCoordinates=[],routeCurve=null,routeMeters=0,routeDurationSeconds=0;
-let biomeSamples=[],lastAnnouncedBiome="",currentActiveBiome="arid";
+let biomeSamples=[],lastAnnouncedBiome="",currentActiveBiome="forest";
 let simulation=false,startingSequence=false,progress=0,playerDistMeters=0;
 let playerLaneOffset=IDA_LANE_RIGHT,playerTargetLaneOffset=IDA_LANE_RIGHT,manualLaneOverrideUntil=0,isOvertaking=false;
 let lastFrame=0,lastMapSync=0,simulationDuration=45,voiceEnabled=false,hasRealRoute=false;
@@ -455,7 +455,7 @@ function getActiveVehicleCoords(){
  return currentPosition||DEFAULT_ORIGIN;
 }
 
-/* THREE.JS + SKY DOME + IBL + BIOMAS */
+/* THREE.JS + SKY DOME + IBL + VEGETACIÓN ORGÁNICA */
 const canvas=$("scene");
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
@@ -463,11 +463,11 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.24;
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x3d1e3b);scene.fog=new THREE.FogExp2(0x9c4d3b,.00065);
+scene.background=new THREE.Color(0x3d1e3b);scene.fog=new THREE.FogExp2(0x9fb4c2,.00075);
 const camera=new THREE.PerspectiveCamera(56,1,.1,3200);
-const hemiLight=new THREE.HemisphereLight(0xffb894,0x3f4e59,2.5);scene.add(hemiLight);
-const sunlight=new THREE.DirectionalLight(0xff9a5a,3.2);sunlight.position.set(-34,54,42);sunlight.castShadow=true;sunlight.shadow.mapSize.set(2048,2048);scene.add(sunlight);
-const rimLight=new THREE.DirectionalLight(0x00dfff,1.0);rimLight.position.set(25,18,-35);scene.add(rimLight);
+const hemiLight=new THREE.HemisphereLight(0xeef6ff,0x37473b,2.7);scene.add(hemiLight);
+const sunlight=new THREE.DirectionalLight(0xfff1dc,3.4);sunlight.position.set(-45,72,55);sunlight.castShadow=true;sunlight.shadow.mapSize.set(2048,2048);scene.add(sunlight);
+const rimLight=new THREE.DirectionalLight(0x00dfff,.9);rimLight.position.set(25,18,-35);scene.add(rimLight);
 
 const skyMat=new THREE.MeshBasicMaterial({side:THREE.BackSide,depthWrite:false,color:0xffffff});
 const skyDome=new THREE.Mesh(new THREE.SphereGeometry(2000,32,20),skyMat);
@@ -480,10 +480,10 @@ let laneCarpetMesh=null,pmremGenerator=null,envRT=null,headlightSpots=[];
 let blinkerLeftMesh=null,blinkerRightMesh=null;
 
 const SOLAR_PRESETS={
- dawn:{label:"AMANECER",bg:0x362a4b,fog:0x6e4d5e,skyTop:0x2b2452,skyHor:0xff9e7d,ground:0x4a3836,hemiSky:0xffb894,hemiGround:0x2a2233,hemiInt:2.2,sunColor:0xffa366,sunInt:2.7,exposure:1.18,headlightInt:32,warmHud:true,voice:"Radar solar detecta amanecer."},
- day:{label:"DÍA",bg:0x3b6e94,fog:0x7aa4bf,skyTop:0x2b6cb0,skyHor:0xd8eeff,ground:0x6b6355,hemiSky:0xf4faff,hemiGround:0x3f4e59,hemiInt:2.8,sunColor:0xffffff,sunInt:3.6,exposure:1.26,headlightInt:14,warmHud:false,voice:"Radar solar detecta luz diurna."},
- dusk:{label:"ATARDECER",bg:0x3d1e3b,fog:0xc87d4b,skyTop:0x2b3d6e,skyHor:0xffa24c,ground:0x7a5634,hemiSky:0xffb36b,hemiGround:0x4a3222,hemiInt:2.4,sunColor:0xff8f40,sunInt:3.1,exposure:1.22,headlightInt:42,warmHud:true,voice:"Radar solar detecta atardecer. Luces bajas activas."},
- night:{label:"ANOCHECER",bg:0x070d19,fog:0x0b1629,skyTop:0x050914,skyHor:0x1b3354,ground:0x0b121c,hemiSky:0x4a7cb5,hemiGround:0x0c131d,hemiInt:1.35,sunColor:0x8db6e8,sunInt:1.1,exposure:1.08,headlightInt:70,warmHud:false,voice:"Radar solar detecta anochecer. Faros activos."}
+ dawn:{label:"AMANECER",bg:0x362a4b,fog:0x8a6d7a,skyTop:0x2b2452,skyHor:0xffb094,ground:0x3d3b32,hemiSky:0xffc4a8,hemiGround:0x2d2b26,hemiInt:2.3,sunColor:0xffb07a,sunInt:2.9,exposure:1.18,headlightInt:28,warmHud:true,voice:"Radar solar detecta amanecer."},
+ day:{label:"DÍA",bg:0x4b7fa8,fog:0x9cb9cc,skyTop:0x2a69a8,skyHor:0xdff2ff,ground:0x47593d,hemiSky:0xf4faff,hemiGround:0x3a4a34,hemiInt:2.9,sunColor:0xfffaf0,sunInt:3.7,exposure:1.25,headlightInt:12,warmHud:false,voice:"Radar solar detecta luz diurna."},
+ dusk:{label:"ATARDECER",bg:0x3d1e3b,fog:0xb88664,skyTop:0x2b3f6b,skyHor:0xffb066,ground:0x4c4333,hemiSky:0xffc288,hemiGround:0x382e24,hemiInt:2.5,sunColor:0xff9c52,sunInt:3.2,exposure:1.22,headlightInt:38,warmHud:true,voice:"Radar solar detecta atardecer. Luces bajas activas."},
+ night:{label:"ANOCHECER",bg:0x070d19,fog:0x0e1a2e,skyTop:0x050914,skyHor:0x1b3354,ground:0x0c131c,hemiSky:0x4a7cb5,hemiGround:0x0c131d,hemiInt:1.4,sunColor:0x8db6e8,sunInt:1.15,exposure:1.08,headlightInt:68,warmHud:false,voice:"Radar solar detecta anochecer. Faros activos."}
 };
 
 function updateSkyDome(preset){
@@ -523,8 +523,7 @@ function applySolarPhase(phase,announce=false){
  hemiLight.color.setHex(p.hemiSky);hemiLight.groundColor.setHex(p.hemiGround);hemiLight.intensity=p.hemiInt;
  sunlight.color.setHex(p.sunColor);sunlight.intensity=p.sunInt;renderer.toneMappingExposure=p.exposure;
  headlightSpots.forEach(sp=>{sp.intensity=p.headlightInt;});
- updateSkyDome(p);
- rebuildEnvironmentIBL(p);
+ updateSkyDome(p);rebuildEnvironmentIBL(p);
  $("solarCue").textContent=`LUZ AGI: ${p.label}`;
  $("solarCue").classList.toggle("solar-warm",!!p.warmHud);
  if(announce&&phase!==lastAnnouncedSolarPhase){lastAnnouncedSolarPhase=phase;show(p.voice);say(p.voice,0,false,"normal");}
@@ -560,7 +559,82 @@ function setSolarMode(mode){
 }
 setInterval(()=>{if(solarMode==="auto")refreshSolarRadar();},60000);
 
-/* BIOMAS + DUNAS + PALMERAS + MONTAÑAS */
+/* TEXTURAS ORGÁNICAS PARA ÁRBOLES Y FRONDAS REALISTAS */
+function createFoliageTexture(){
+ const c=document.createElement("canvas");c.width=c.height=256;const ctx=c.getContext("2d");
+ ctx.clearRect(0,0,256,256);
+ for(let i=0;i<160;i++){
+  const ang=Math.random()*Math.PI*2,dist=Math.pow(Math.random(),.65)*112;
+  const x=128+Math.cos(ang)*dist,y=128+Math.sin(ang)*dist;
+  const rx=12+Math.random()*22,ry=5+Math.random()*10;
+  const g=Math.floor(72+Math.random()*58),r=Math.floor(g*.58),b=Math.floor(g*.34);
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang+Math.random()*.5);
+  ctx.fillStyle=`rgba(${r},${g},${b},0.92)`;
+  ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+function createPalmFrondTexture(){
+ const c=document.createElement("canvas");c.width=256;c.height=256;const ctx=c.getContext("2d");
+ ctx.clearRect(0,0,256,256);
+ ctx.strokeStyle="#4b6b2c";ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(128,248);ctx.quadraticCurveTo(132,120,128,14);ctx.stroke();
+ for(let i=0;i<26;i++){
+  const t=i/25,y=220-t*195,len=(1-Math.abs(t-.45)*1.1)*95;
+  [-1,1].forEach(s=>{
+   ctx.strokeStyle=i%2===0?"#3c6628":"#558238";ctx.lineWidth=4;
+   ctx.beginPath();ctx.moveTo(128,y);ctx.quadraticCurveTo(128+s*len*.55,y-14,128+s*len,y+24);ctx.stroke();
+  });
+ }
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const foliageTex=createFoliageTexture();
+const palmFrondTex=createPalmFrondTexture();
+
+function createOrganicTree(kind="forest",seed=1){
+ const g=new THREE.Group();
+ const barkMat=new THREE.MeshStandardMaterial({color:0x4a3525,roughness:.95,metalness:.02});
+ const hScale=.88+((seed*37)%10)*.04;
+
+ if(kind==="palm"){
+  const segs=6;
+  for(let i=0;i<segs;i++){
+   const seg=new THREE.Mesh(new THREE.CylinderGeometry(.24*(1-i*.08),.31*(1-i*.08),1.45,7),barkMat);
+   seg.position.set(Math.sin(i*.25)*.18,i*1.32+.7,0);
+   seg.rotation.z=-.06;seg.castShadow=true;g.add(seg);
+  }
+  const frondMat=new THREE.MeshStandardMaterial({map:palmFrondTex,alphaTest:.45,side:THREE.DoubleSide,roughness:.75});
+  const topY=segs*1.32;
+  for(let k=0;k<7;k++){
+   const frond=new THREE.Mesh(new THREE.PlaneGeometry(3.2,4.2),frondMat);
+   frond.position.set(0,topY,0);
+   frond.rotation.order="YXZ";
+   frond.rotation.y=(k/7)*Math.PI*2;
+   frond.rotation.x=Math.PI*.42+((k%2)*.12);
+   frond.castShadow=true;g.add(frond);
+  }
+ }else{
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28,.48,4.2*hScale,8),barkMat);
+  trunk.position.y=2.1*hScale;trunk.castShadow=true;g.add(trunk);
+  const leafMat=new THREE.MeshStandardMaterial({map:foliageTex,alphaTest:.4,side:THREE.DoubleSide,roughness:.82});
+  const layers=[
+   {y:4.4*hScale,s:4.6,r:.2},
+   {y:5.5*hScale,s:3.8,r:1.1},
+   {y:6.5*hScale,s:2.7,r:2.0}
+  ];
+  layers.forEach(l=>{
+   for(let p=0;p<2;p++){
+    const card=new THREE.Mesh(new THREE.PlaneGeometry(l.s,l.s),leafMat);
+    card.position.set(Math.cos(l.r+p)*.45,l.y,Math.sin(l.r+p)*.45);
+    card.rotation.set(p===0?-Math.PI*.35:.25,l.r+p*1.5,0);
+    card.castShadow=true;g.add(card);
+   }
+  });
+ }
+ g.scale.setScalar(hScale);
+ return g;
+}
+
+/* BIOMAS + RELIEVE + VEGETACIÓN ORGÁNICA */
 async function fetchRouteElevations(coords){
  const step=Math.max(1,Math.floor(coords.length/48));
  const sampled=[];for(let i=0;i<coords.length;i+=step)sampled.push(coords[i]);sampled.push(coords[coords.length-1]);
@@ -582,22 +656,22 @@ function clearBiomeGroup(){
  biomeGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else if(o.material)o.material.dispose();});
  biomeGroup.clear();
 }
-function buildDuneRibbon(curve,samples,sideSign){
- const segs=150,cols=8,positions=[],colors=[],indices=[],color=new THREE.Color();
+function buildTerrainRibbon(curve,samples,sideSign){
+ const segs=150,cols=9,positions=[],colors=[],indices=[],color=new THREE.Color();
  for(let i=0;i<=segs;i++){
   const t=i/segs,p=curve.getPointAt(t),dir=curve.getTangentAt(t).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
-  const b=samples[Math.min(samples.length-1,Math.floor(t*samples.length))]?.biome||"arid";
+  const b=samples[Math.min(samples.length-1,Math.floor(t*samples.length))]?.biome||"forest";
   for(let j=0;j<=cols;j++){
-   const u=j/cols,distOut=12+u*260;
-   const ridge=Math.sin(t*Math.PI*20+j*.8)*.5+.5;
-   const height=b==="mountain"?(10+u*76)*(.45+ridge*.85):b==="beach"?(sideSign<0?-1.1:(1.5+u*20)*ridge):b==="forest"?(3+u*28)*(.4+ridge*.7):(4+u*44)*(.4+ridge*.9);
+   const u=j/cols,distOut=11+u*280;
+   const wave=Math.sin(t*Math.PI*22+j*.85)*.5+.5;
+   const height=b==="mountain"?(12+u*85)*(.45+wave*.85):b==="beach"?(sideSign<0?-1.15:(1.2+u*16)*wave):b==="forest"?(1.5+u*26)*(.35+wave*.65):(3.5+u*42)*(.4+wave*.85);
    const pt=p.clone().addScaledVector(right,sideSign*distOut);
-   positions.push(pt.x,height-1.1,pt.z);
-   if(b==="beach"&&sideSign<0&&u<.35)color.setHex(0x0e7490);
-   else if(b==="beach")color.setHex(0xe2c792);
-   else if(b==="forest")color.setHex(0x3a6b48);
-   else if(b==="mountain")color.setHex(0x7c6f64);
-   else color.setHex(0xd4ad6a);
+   positions.push(pt.x,height-1.15,pt.z);
+   if(b==="beach"&&sideSign<0&&u<.35)color.setHex(0x0d6e8a);
+   else if(b==="beach")color.setHex(0xdcc28f);
+   else if(b==="forest")color.setHex(u<.25?0x485c3a:0x364d2e);
+   else if(b==="mountain")color.setHex(0x6b625a);
+   else color.setHex(0xc4a268);
    colors.push(color.r,color.g,color.b);
   }
  }
@@ -611,41 +685,29 @@ function buildDuneRibbon(curve,samples,sideSign){
 function buildBiomeScenery(curve,samples){
  clearBiomeGroup();
  if(!curve||!samples.length)return;
- buildDuneRibbon(curve,samples,-1);
- buildDuneRibbon(curve,samples,1);
- const len=curve.getLength(),trunkT=[],crownT=[],peakT=[],dummy=new THREE.Object3D();
- for(let dist=18;dist<len-18;dist+=16){
-  const t=dist/len,biome=samples[Math.min(samples.length-1,Math.floor(t*samples.length))]?.biome||"arid";
+ buildTerrainRibbon(curve,samples,-1);
+ buildTerrainRibbon(curve,samples,1);
+ const len=curve.getLength(),rockT=[],dummy=new THREE.Object3D();
+ let placed=0;
+ for(let dist=22;dist<len-22&&placed<220;dist+=22){
+  const t=dist/len,biome=samples[Math.min(samples.length-1,Math.floor(t*samples.length))]?.biome||"forest";
   const pt=curve.getPointAt(t),dir=curve.getTangentAt(t).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize(),yaw=Math.atan2(-dir.x,-dir.z);
-  if(biome==="arid"||biome==="beach"){
-   [-13,13,-24,24].forEach((side,idx)=>{
-    if((dist+idx*7)%3!==0)return;
-    const p=pt.clone().addScaledVector(right,side);
-    dummy.position.set(p.x,0,p.z);dummy.rotation.set(0,yaw,0);dummy.scale.set(.75,1.45+(dist%4)*.25,.75);dummy.updateMatrix();trunkT.push(dummy.matrix.clone());
-    const cm=dummy.matrix.clone();cm.elements[13]+=5.2;cm.elements[0]*=2.8;cm.elements[5]*=.42;cm.elements[10]*=2.8;crownT.push(cm);
-   });
-  }else if(biome==="forest"){
-   [-14,14,-24,24,-34,34].forEach(side=>{
-    const p=pt.clone().addScaledVector(right,side);
-    dummy.position.set(p.x,0,p.z);dummy.rotation.set(0,yaw,0);dummy.scale.set(1.1,1.15+(dist%5)*.2,1.1);dummy.updateMatrix();trunkT.push(dummy.matrix.clone());
-    const cm=dummy.matrix.clone();cm.elements[13]+=4.3;crownT.push(cm);
-   });
-  }else if(biome==="mountain"){
-   [-38,40,-72,76].forEach((side,idx)=>{
-    const p=pt.clone().addScaledVector(right,side);
-    dummy.position.set(p.x,0,p.z);dummy.rotation.set(0,yaw+idx,0);dummy.scale.set(26+(dist%12),24+(dist%18),26);dummy.updateMatrix();peakT.push(dummy.matrix.clone());
-   });
-  }
+  const sides=biome==="beach"?[14,26]:[-14,14,-25,25];
+  sides.forEach((side,idx)=>{
+   if(placed>=220)return;
+   const p=pt.clone().addScaledVector(right,side);
+   if(biome==="mountain"&&idx>1){
+    dummy.position.set(p.x,3,p.z);dummy.rotation.set(0,yaw+idx,0);dummy.scale.set(16+(dist%10),18+(dist%14),16);dummy.updateMatrix();rockT.push(dummy.matrix.clone());
+   }else{
+    const tree=createOrganicTree((biome==="arid"||biome==="beach")?"palm":"forest",dist+idx);
+    tree.position.set(p.x,0,p.z);tree.rotation.y=yaw+idx*.9;
+    biomeGroup.add(tree);placed++;
+   }
+  });
  }
- if(trunkT.length){
-  const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.28,.45,4.6,6),new THREE.MeshStandardMaterial({color:0x5c4033,roughness:.92}),trunkT.length);
-  const crowns=new THREE.InstancedMesh(new THREE.ConeGeometry(2.2,5.6,7),new THREE.MeshStandardMaterial({color:0x2f6f44,roughness:.85}),crownT.length);
-  trunkT.forEach((m,i)=>trunks.setMatrixAt(i,m));crownT.forEach((m,i)=>crowns.setMatrixAt(i,m));
-  trunks.instanceMatrix.needsUpdate=crowns.instanceMatrix.needsUpdate=true;biomeGroup.add(trunks,crowns);
- }
- if(peakT.length){
-  const peaks=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,6),new THREE.MeshStandardMaterial({color:0x6e635a,roughness:.96}),peakT.length);
-  peakT.forEach((m,i)=>peaks.setMatrixAt(i,m));peaks.instanceMatrix.needsUpdate=true;biomeGroup.add(peaks);
+ if(rockT.length){
+  const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x665e56,roughness:.95}),rockT.length);
+  rockT.forEach((m,i)=>rocks.setMatrixAt(i,m));rocks.instanceMatrix.needsUpdate=true;biomeGroup.add(rocks);
  }
 }
 function syncBiomeHudAndVoice(biome){
@@ -654,19 +716,19 @@ function syncBiomeHudAndVoice(biome){
   beach:{hud:"ENTORNO: PLAYA / COSTA",voice:"Entorno costero detectado, playa y mar cerca de la ruta."},
   mountain:{hud:"ENTORNO: MONTAÑA",voice:"Tramo montañoso detectado en la ruta."},
   forest:{hud:"ENTORNO: BOSQUE / ÁRBOLES",voice:"Zona con árboles y vegetación en la vía."},
-  arid:{hud:"ENTORNO: DESIERTO / DUNAS",voice:"Tramo de dunas y valle en la ruta."}
+  arid:{hud:"ENTORNO: DESIERTO / PALMERAS",voice:"Tramo de dunas y palmeras en la ruta."}
  };
- const info=mapB[biome]||mapB.arid;
+ const info=mapB[biome]||mapB.forest;
  $("biomeCue").textContent=info.hud;
  if(simulation&&biome!==lastAnnouncedBiome){lastAnnouncedBiome=biome;show(info.voice);say(info.voice,0,false,"normal");}
 }
 
 /* TEXTURAS PBR + AUTOPISTA + SUV OMODA */
 function createAsphaltMaps(){
- const c=document.createElement("canvas");c.width=c.height=512;const ctx=c.getContext("2d");ctx.fillStyle="#242a32";ctx.fillRect(0,0,512,512);
+ const c=document.createElement("canvas");c.width=c.height=512;const ctx=c.getContext("2d");ctx.fillStyle="#222830";ctx.fillRect(0,0,512,512);
  const b=document.createElement("canvas");b.width=b.height=512;const bctx=b.getContext("2d");bctx.fillStyle="#808080";bctx.fillRect(0,0,512,512);
- for(let i=0;i<36000;i++){const x=Math.random()*512,y=Math.random()*512,v=38+Math.random()*42;ctx.fillStyle=`rgba(${v},${v+4},${v+8},.2)`;ctx.fillRect(x,y,1.5,1.5);const bv=Math.floor(90+Math.random()*135);bctx.fillStyle=`rgb(${bv},${bv},${bv})`;bctx.fillRect(x,y,1.5,1.5);}
- [86,172,340,426].forEach(lx=>{const g=ctx.createLinearGradient(lx-28,0,lx+28,0);g.addColorStop(0,"rgba(15,18,22,0)");g.addColorStop(.5,"rgba(12,15,19,.34)");g.addColorStop(1,"rgba(15,18,22,0)");ctx.fillStyle=g;ctx.fillRect(lx-28,0,56,512);});
+ for(let i=0;i<36000;i++){const x=Math.random()*512,y=Math.random()*512,v=36+Math.random()*40;ctx.fillStyle=`rgba(${v},${v+4},${v+8},.22)`;ctx.fillRect(x,y,1.5,1.5);const bv=Math.floor(90+Math.random()*135);bctx.fillStyle=`rgb(${bv},${bv},${bv})`;bctx.fillRect(x,y,1.5,1.5);}
+ [86,172,340,426].forEach(lx=>{const g=ctx.createLinearGradient(lx-28,0,lx+28,0);g.addColorStop(0,"rgba(15,18,22,0)");g.addColorStop(.5,"rgba(12,15,19,.36)");g.addColorStop(1,"rgba(15,18,22,0)");ctx.fillStyle=g;ctx.fillRect(lx-28,0,56,512);});
  const mapTex=new THREE.CanvasTexture(c);mapTex.wrapS=mapTex.wrapT=THREE.RepeatWrapping;mapTex.colorSpace=THREE.SRGBColorSpace;mapTex.anisotropy=8;
  const bumpTex=new THREE.CanvasTexture(b);bumpTex.wrapS=bumpTex.wrapT=THREE.RepeatWrapping;bumpTex.anisotropy=8;
  return{mapTex,bumpTex};
@@ -690,8 +752,8 @@ function createPlateTexture(text="DRIVE AI"){
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 const asphaltMaps=createAsphaltMaps();
-const asphaltMaterial=new THREE.MeshStandardMaterial({map:asphaltMaps.mapTex,bumpMap:asphaltMaps.bumpTex,bumpScale:.045,roughness:.78,metalness:.14,side:THREE.DoubleSide});
-const groundMaterial=new THREE.MeshStandardMaterial({color:0xc9a56b,roughness:.95,metalness:.03});
+const asphaltMaterial=new THREE.MeshStandardMaterial({map:asphaltMaps.mapTex,bumpMap:asphaltMaps.bumpTex,bumpScale:.05,roughness:.76,metalness:.14,side:THREE.DoubleSide});
+const groundMaterial=new THREE.MeshStandardMaterial({color:0x3f5434,roughness:.95,metalness:.03});
 const contactShadowTex=createContactShadowTexture();
 const grilleTexture=createParametricGrilleTexture();
 const plateTexture=createPlateTexture("DRIVE AI");
@@ -1046,7 +1108,7 @@ function answerDriverQuestion(questionText=""){
  const q=questionText.toLowerCase();
  let msg=`Faltan ${formatDurationSpanish(remSec)} y ${remKm.toFixed(1)} kilómetros para ${destinationName||"su destino"}.`;
  if(q.includes("entorno")||q.includes("paisaje")||q.includes("playa")||q.includes("montaña")){
-  msg=`Estamos en tramo ${currentActiveBiome==="beach"?"costero con playa":currentActiveBiome==="mountain"?"montañoso":currentActiveBiome==="forest"?"con árboles":"de dunas y valle"}, y faltan ${formatDurationSpanish(remSec)}.`;
+  msg=`Estamos en tramo ${currentActiveBiome==="beach"?"costero con playa":currentActiveBiome==="mountain"?"montañoso":currentActiveBiome==="forest"?"con árboles":"de dunas y palmeras"}, y faltan ${formatDurationSpanish(remSec)}.`;
  }
  show(msg);say(msg,0,true);
 }
@@ -1077,10 +1139,10 @@ async function calculateRoute(start,end){
   const elevs=await fetchRouteElevations(routeCoordinates);
   biomeSamples=elevs.map(pt=>({...pt,biome:classifyBiome(pt)}));
   buildBiomeScenery(routeCurve,biomeSamples);
-  syncBiomeHudAndVoice(biomeSamples[0]?.biome||"arid");
+  syncBiomeHudAndVoice(biomeSamples[0]?.biome||"forest");
   await refreshSolarRadar();
   hasRealRoute=true;$("sceneStatus").textContent="ROUTE READY";
-  show("Ruta satelital, paisaje 3D con dunas/biomas y ETA cargados.");
+  show("Ruta satelital, pista PBR, vegetación 3D y ETA cargados.");
  }catch(_){show("Error al calcular ruta.");}
 }
 
@@ -1153,7 +1215,7 @@ function animate(time){
   fuelPercent=Math.max(0,fuelPercent-Math.max(0,(progress-prev)*28));updateFuelUI();
   updateEtaAndVoice(progress,time);
   if(biomeSamples.length){
-   const b=biomeSamples[Math.min(biomeSamples.length-1,Math.floor(progress*biomeSamples.length))]?.biome||"arid";
+   const b=biomeSamples[Math.min(biomeSamples.length-1,Math.floor(progress*biomeSamples.length))]?.biome||"forest";
    syncBiomeHudAndVoice(b);
   }
   updateCar(progress,delta,time);updateRoadTraffic(delta);updateRoadHazards();
@@ -1208,7 +1270,7 @@ $("dockCenterBtn").addEventListener("click",()=>$("centerVehicleBtn").click());
 
 const demo=[];const [oLon,oLat]=DEFAULT_ORIGIN;for(let i=0;i<=180;i++){const t=i/180;demo.push([oLon+Math.sin(t*Math.PI*2)*.0012,oLat+t*.0038,0]);}
 create3DRoad(demo,false);
-buildBiomeScenery(routeCurve,[{biome:"arid"},{biome:"beach"},{biome:"mountain"},{biome:"forest"}]);
+buildBiomeScenery(routeCurve,[{biome:"forest"},{biome:"arid"},{biome:"beach"},{biome:"mountain"}]);
 updateFuelUI();applySolarPhase("dusk",false);
 </script>
 </body>
