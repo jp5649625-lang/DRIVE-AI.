@@ -294,7 +294,7 @@ body.day-mode #message{color:#123b63}
 
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente</h3>
- <div class="subtitle">AUTOPISTA IDA / REGRESO SEPARADA · RADAR SOLAR AGI · CÁMARA INTERIOR &amp; REAL · RADAR 360°</div>
+ <div class="subtitle">AUTOPISTA IDA / REGRESO SEPARADA · RADAR SOLAR AGI · IBL REALISTA · RADAR 360°</div>
  <div class="controls">
   <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
@@ -331,7 +331,7 @@ body.day-mode #message{color:#123b63}
   <button id="stationBtn" class="secondary">⛽ GRIFO MÁS CERCANO</button>
   <button id="refuelBtn" class="secondary">⚡ RECARGAR 100%</button>
  </div>
- <div id="message">DRIVE AI conectado. Radar solar AGI, SUV eléctrico OMODA-style y autopista doble sentido listos.</div>
+ <div id="message">DRIVE AI conectado. Radar solar AGI, entorno IBL realista, SUV OMODA-style y autopista multicapa listos.</div>
 </section>
 
 <section class="vehicle-layout">
@@ -532,33 +532,17 @@ let isDayMode=false;
 let fuelPercent=65;
 let lowFuelAnnounced=false;
 
-let solarMode="auto"; // auto | dawn | day | dusk | night
+let solarMode="auto";
 let detectedSolarPhase="day";
 let lastAnnouncedSolarPhase="day";
 let solarTimes={sunriseMs:null,sunsetMs:null};
 
-let trafficSummary={
- level:"fluido",
- delayMinutes:0,
- tollCount:0,
- tollCostSoles:0,
- trafficAnnounced:false
-};
-
-let weatherSummary={
- statusText:"Despejado",
- badgeText:"CLIMA: DESPEJADO",
- willRain:false,
- rainMinutesAway:null,
- rainAnnounced:false
-};
+let trafficSummary={level:"fluido",delayMinutes:0,tollCount:0,tollCostSoles:0,trafficAnnounced:false};
+let weatherSummary={statusText:"Despejado",badgeText:"CLIMA: DESPEJADO",willRain:false,rainMinutesAway:null,rainAnnounced:false};
 
 const trafficActors=[];
 const roadHazards=[];
-let lastFrontAlertTime=0;
-let lastRearAlertTime=0;
-let latestFrontActor=null;
-let latestRearActor=null;
+let lastFrontAlertTime=0,lastRearAlertTime=0,latestFrontActor=null,latestRearActor=null;
 
 /* =====================================================
    2. MAPA MAPLIBRE
@@ -571,7 +555,6 @@ const map=new maplibregl.Map({
  zoom:8,
  pitch:42
 });
-
 map.addControl(new maplibregl.NavigationControl());
 map.on("load",()=>map.resize());
 
@@ -579,27 +562,10 @@ function drawMapRoute(geometry,lineColor="#00dfff"){
  const draw=()=>{
   if(map.getLayer("route-line"))map.removeLayer("route-line");
   if(map.getSource("route"))map.removeSource("route");
-
-  map.addSource("route",{
-   type:"geojson",
-   data:{type:"Feature",geometry,properties:{}}
-  });
-
-  map.addLayer({
-   id:"route-line",
-   type:"line",
-   source:"route",
-   layout:{"line-cap":"round","line-join":"round"},
-   paint:{
-    "line-color":lineColor,
-    "line-width":5,
-    "line-opacity":.92
-   }
-  });
+  map.addSource("route",{type:"geojson",data:{type:"Feature",geometry,properties:{}}});
+  map.addLayer({id:"route-line",type:"line",source:"route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":lineColor,"line-width":5,"line-opacity":.92}});
  };
-
- if(map.isStyleLoaded())draw();
- else map.once("load",draw);
+ if(map.isStyleLoaded())draw();else map.once("load",draw);
 }
 
 function syncMapVehicle(coords,t,yawRad){
@@ -608,165 +574,119 @@ function syncMapVehicle(coords,t,yawRad){
  const pt=coords[idx];
  if(!marker){
   const el=document.createElement("div");
-  el.style.cssText=
-   "width:18px;height:18px;border:4px solid white;border-radius:50%;background:#00dfff;box-shadow:0 0 18px #00dfff";
+  el.style.cssText="width:18px;height:18px;border:4px solid white;border-radius:50%;background:#00dfff;box-shadow:0 0 18px #00dfff";
   marker=new maplibregl.Marker({element:el}).setLngLat(pt).addTo(map);
- }else{
-  marker.setLngLat(pt);
- }
+ }else marker.setLngLat(pt);
  const bearingDeg=((-yawRad*180/Math.PI)%360+360)%360;
  const dirs=["N","NE","E","SE","S","SO","O","NO"];
- const dirLabel=dirs[Math.round(bearingDeg/45)%8];
- $("compassHud").textContent=`🧭 RUMBO: ${dirLabel} ${Math.round(bearingDeg)}°`;
-
- map.easeTo({
-  center:pt,
-  bearing:bearingDeg,
-  pitch:52,
-  zoom:Math.max(map.getZoom(),13.5),
-  duration:350
- });
+ $("compassHud").textContent=`🧭 RUMBO: ${dirs[Math.round(bearingDeg/45)%8]} ${Math.round(bearingDeg)}°`;
+ map.easeTo({center:pt,bearing:bearingDeg,pitch:52,zoom:Math.max(map.getZoom(),13.5),duration:350});
 }
 
 /* =====================================================
-   3. VOZ ESTRICTA Y LLEGADA SIN CORTES
+   3. VOZ Y LLEGADA
 ===================================================== */
 
 function speakUninterrupted(text,onEndCallback=null){
- if(!("speechSynthesis" in window)){
-  if(onEndCallback)onEndCallback();
-  return;
- }
+ if(!("speechSynthesis" in window)){if(onEndCallback)onEndCallback();return;}
  if(pendingVoiceTimer){clearTimeout(pendingVoiceTimer);pendingVoiceTimer=null;}
- const utterance=new SpeechSynthesisUtterance(text);
- utterance.lang="es-ES";
- utterance.rate=1.02;
- activeUtterances.add(utterance);
- const cleanup=()=>{
-  activeUtterances.delete(utterance);
-  isSpeakingArrival=false;
-  if(onEndCallback)onEndCallback();
- };
- utterance.onend=cleanup;
- utterance.onerror=cleanup;
+ const u=new SpeechSynthesisUtterance(text);u.lang="es-ES";u.rate=1.02;activeUtterances.add(u);
+ const done=()=>{activeUtterances.delete(u);isSpeakingArrival=false;if(onEndCallback)onEndCallback();};
+ u.onend=done;u.onerror=done;
  if(speechSynthesis.paused)speechSynthesis.resume();
- speechSynthesis.speak(utterance);
+ speechSynthesis.speak(u);
 }
 
 function say(text,delayMs=0,force=false,priority="normal"){
  if(isSpeakingArrival)return;
  if((!voiceEnabled&&!force)||!("speechSynthesis" in window))return;
  const now=performance.now();
- const minGap=priority==="critical"?11500:7500;
- if(!force&&now-lastSpokenAt<minGap)return;
+ if(!force&&now-lastSpokenAt<(priority==="critical"?11500:7500))return;
  if(pendingVoiceTimer)clearTimeout(pendingVoiceTimer);
- const speakNow=()=>{
+ const run=()=>{
   if(isSpeakingArrival)return;
-  lastSpokenAt=performance.now();
-  speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance(text);
-  utterance.lang="es-ES";
-  utterance.rate=1.02;
-  activeUtterances.add(utterance);
-  utterance.onend=()=>activeUtterances.delete(utterance);
-  utterance.onerror=()=>activeUtterances.delete(utterance);
-  if(speechSynthesis.paused)speechSynthesis.resume();
-  speechSynthesis.speak(utterance);
+  lastSpokenAt=performance.now();speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang="es-ES";u.rate=1.02;activeUtterances.add(u);
+  u.onend=()=>activeUtterances.delete(u);u.onerror=()=>activeUtterances.delete(u);
+  if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u);
  };
- if(delayMs>0)pendingVoiceTimer=setTimeout(speakNow,delayMs);
- else speakNow();
+ if(delayMs>0)pendingVoiceTimer=setTimeout(run,delayMs);else run();
 }
-
-setInterval(()=>{
- if("speechSynthesis" in window&&speechSynthesis.speaking&&speechSynthesis.paused){
-  speechSynthesis.resume();
- }
-},2500);
 
 function haversineMeters(a,b){
- const R=6371000;
- const toRad=d=>d*Math.PI/180;
- const dLat=toRad(b[1]-a[1]);
- const dLon=toRad(b[0]-a[0]);
- const lat1=toRad(a[1]);
- const lat2=toRad(b[1]);
- const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+ const R=6371000,toRad=d=>d*Math.PI/180;
+ const h=Math.sin(toRad(b[1]-a[1])/2)**2+Math.cos(toRad(a[1]))*Math.cos(toRad(b[1]))*Math.sin(toRad(b[0]-a[0])/2)**2;
  return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
 }
-
 function getActiveVehicleCoords(){
- if(routeCoordinates&&routeCoordinates.length>1){
-  const idx=Math.min(routeCoordinates.length-1,Math.max(0,Math.floor(progress*(routeCoordinates.length-1))));
-  return routeCoordinates[idx];
- }
+ if(routeCoordinates?.length>1)return routeCoordinates[Math.min(routeCoordinates.length-1,Math.max(0,Math.floor(progress*(routeCoordinates.length-1))))];
  return currentPosition||DEFAULT_ORIGIN;
 }
 
 /* =====================================================
-   3B. RADAR SOLAR AGI (AMANECER / DÍA / ATARDECER / ANOCHECER)
+   3B. RADAR SOLAR AGI + ENTORNO IBL (PMREMGenerator)
 ===================================================== */
 
 const SOLAR_PRESETS={
  dawn:{
-  label:"AMANECER",
-  bg:0x2b2546,
-  fog:0x4b3b57,
-  hemiSky:0xffb38a,
-  hemiGround:0x241d30,
-  hemiInt:2.1,
-  sunColor:0xff9a62,
-  sunInt:2.4,
-  exposure:1.15,
-  headlightInt:30,
-  warmHud:true,
+  label:"AMANECER",bg:0x362a4b,fog:0x6e4d5e,skyTop:0x2b2452,skyHor:0xff9e7d,ground:0x26212e,
+  hemiSky:0xffb894,hemiGround:0x2a2233,hemiInt:2.2,sunColor:0xffa366,sunInt:2.7,exposure:1.18,headlightInt:32,warmHud:true,
   voice:"Radar solar detecta amanecer. Iluminación cálida activada."
  },
  day:{
-  label:"DÍA",
-  bg:0x2b5876,
-  fog:0x4e7994,
-  hemiSky:0xeaf6ff,
-  hemiGround:0x2b3e4f,
-  hemiInt:2.6,
-  sunColor:0xffffff,
-  sunInt:3.1,
-  exposure:1.25,
-  headlightInt:12,
-  warmHud:false,
+  label:"DÍA",bg:0x3b6e94,fog:0x7aa4bf,skyTop:0x2b6cb0,skyHor:0xd8eeff,ground:0x4b5c66,
+  hemiSky:0xf4faff,hemiGround:0x3f4e59,hemiInt:2.8,sunColor:0xffffff,sunInt:3.6,exposure:1.26,headlightInt:14,warmHud:false,
   voice:"Radar solar detecta luz diurna plena."
  },
  dusk:{
-  label:"ATARDECER",
-  bg:0x361d38,
-  fog:0x783c38,
-  hemiSky:0xff8552,
-  hemiGround:0x241321,
-  hemiInt:1.9,
-  sunColor:0xff6b35,
-  sunInt:2.2,
-  exposure:1.12,
-  headlightInt:42,
-  warmHud:true,
+  label:"ATARDECER",bg:0x3d1e3b,fog:0x9c4d3b,skyTop:0x29173b,skyHor:0xff6b35,ground:0x281722,
+  hemiSky:0xff8e5c,hemiGround:0x2b1724,hemiInt:2.0,sunColor:0xff7038,sunInt:2.5,exposure:1.15,headlightInt:44,warmHud:true,
   voice:"Radar solar detecta atardecer. Encendiendo luces bajas."
  },
  night:{
-  label:"ANOCHECER",
-  bg:0x070d19,
-  fog:0x091324,
-  hemiSky:0x3b6ea5,
-  hemiGround:0x0b121c,
-  hemiInt:1.25,
-  sunColor:0x7aa2d6,
-  sunInt:0.9,
-  exposure:1.05,
-  headlightInt:65,
-  warmHud:false,
+  label:"ANOCHECER",bg:0x070d19,fog:0x0b1629,skyTop:0x050914,skyHor:0x1b3354,ground:0x0b121c,
+  hemiSky:0x4a7cb5,hemiGround:0x0c131d,hemiInt:1.35,sunColor:0x8db6e8,sunInt:1.1,exposure:1.08,headlightInt:70,warmHud:false,
   voice:"Radar solar detecta anochecer. Faros y radar nocturno activos."
  }
 };
 
 let renderer,scene,camera,hemiLight,sunlight,rimLight,world,car,laneCarpetMesh;
+let pmremGenerator=null,envRT=null;
 let headlightSpots=[];
+
+function rebuildEnvironmentIBL(preset){
+ if(!renderer||!scene)return;
+ if(!pmremGenerator)pmremGenerator=new THREE.PMREMGenerator(renderer);
+
+ const envScene=new THREE.Scene();
+ const skyCanvas=document.createElement("canvas");
+ skyCanvas.width=512;skyCanvas.height=256;
+ const ctx=skyCanvas.getContext("2d");
+ const grad=ctx.createLinearGradient(0,0,0,256);
+ const topHex="#"+preset.skyTop.toString(16).padStart(6,"0");
+ const horHex="#"+preset.skyHor.toString(16).padStart(6,"0");
+ const gndHex="#"+preset.ground.toString(16).padStart(6,"0");
+ grad.addColorStop(0,topHex);
+ grad.addColorStop(0.52,horHex);
+ grad.addColorStop(0.55,gndHex);
+ grad.addColorStop(1,gndHex);
+ ctx.fillStyle=grad;ctx.fillRect(0,0,512,256);
+
+ // Franjas de luz tipo estudio/horizonte para reflejos metálicos limpios
+ ctx.fillStyle="rgba(255,255,255,0.22)";
+ ctx.fillRect(0,114,512,10);
+
+ const envTex=new THREE.CanvasTexture(skyCanvas);
+ envTex.mapping=THREE.EquirectangularReflectionMapping;
+ envTex.colorSpace=THREE.SRGBColorSpace;
+ envScene.background=envTex;
+
+ const nextRT=pmremGenerator.fromScene(envScene,0.03);
+ scene.environment=nextRT.texture;
+ if(envRT)envRT.dispose();
+ envRT=nextRT;
+ envTex.dispose();
+}
 
 function applySolarPhase(phase,announce=false){
  const p=SOLAR_PRESETS[phase]||SOLAR_PRESETS.day;
@@ -776,19 +696,11 @@ function applySolarPhase(phase,announce=false){
   scene.background=new THREE.Color(p.bg);
   if(scene.fog)scene.fog.color.setHex(p.fog);
  }
- if(hemiLight){
-  hemiLight.color.setHex(p.hemiSky);
-  hemiLight.groundColor.setHex(p.hemiGround);
-  hemiLight.intensity=p.hemiInt;
- }
- if(sunlight){
-  sunlight.color.setHex(p.sunColor);
-  sunlight.intensity=p.sunInt;
- }
- if(renderer){
-  renderer.toneMappingExposure=p.exposure;
- }
+ if(hemiLight){hemiLight.color.setHex(p.hemiSky);hemiLight.groundColor.setHex(p.hemiGround);hemiLight.intensity=p.hemiInt;}
+ if(sunlight){sunlight.color.setHex(p.sunColor);sunlight.intensity=p.sunInt;}
+ if(renderer)renderer.toneMappingExposure=p.exposure;
  headlightSpots.forEach(sp=>{sp.intensity=p.headlightInt;});
+ rebuildEnvironmentIBL(p);
 
  const cue=$("solarCue");
  cue.textContent=`LUZ AGI: ${p.label}`;
@@ -796,243 +708,164 @@ function applySolarPhase(phase,announce=false){
 
  if(announce&&phase!==lastAnnouncedSolarPhase){
   lastAnnouncedSolarPhase=phase;
-  const msg=`GPS / Radar Solar: ${p.voice}`;
-  show(msg);
+  show(`GPS / Radar Solar: ${p.voice}`);
   say(p.voice,0,false,"normal");
  }
 }
 
 function computeSolarPhaseFromClock(){
- const now=Date.now();
- const margin=45*60*1000;
+ const now=Date.now(),margin=45*60*1000;
  if(solarTimes.sunriseMs&&solarTimes.sunsetMs){
   if(Math.abs(now-solarTimes.sunriseMs)<=margin)return"dawn";
   if(Math.abs(now-solarTimes.sunsetMs)<=margin)return"dusk";
-  if(now>solarTimes.sunriseMs&&now<solarTimes.sunsetMs)return"day";
-  return"night";
+  return(now>solarTimes.sunriseMs&&now<solarTimes.sunsetMs)?"day":"night";
  }
  const h=new Date().getHours();
- if(h>=5&&h<7)return"dawn";
- if(h>=7&&h<17)return"day";
- if(h>=17&&h<19)return"dusk";
- return"night";
+ if(h>=5&&h<7)return"dawn";if(h>=7&&h<17)return"day";if(h>=17&&h<19)return"dusk";return"night";
 }
 
 async function refreshSolarRadar(){
  const coords=getActiveVehicleCoords();
  try{
-  const url=`https://api.open-meteo.com/v1/forecast?latitude=${coords[1]}&longitude=${coords[0]}&daily=sunrise,sunset&timezone=auto`;
-  const res=await fetch(url);
+  const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${coords[1]}&longitude=${coords[0]}&daily=sunrise,sunset&timezone=auto`);
   if(res.ok){
-   const data=await res.json();
-   const sr=data?.daily?.sunrise?.[0];
-   const ss=data?.daily?.sunset?.[0];
-   if(sr&&ss){
-    solarTimes.sunriseMs=new Date(sr).getTime();
-    solarTimes.sunsetMs=new Date(ss).getTime();
-   }
+   const d=await res.json();
+   const sr=d?.daily?.sunrise?.[0],ss=d?.daily?.sunset?.[0];
+   if(sr&&ss){solarTimes.sunriseMs=new Date(sr).getTime();solarTimes.sunsetMs=new Date(ss).getTime();}
   }
  }catch(_){}
-
- if(solarMode==="auto"){
-  const phase=computeSolarPhaseFromClock();
-  applySolarPhase(phase,true);
- }
+ if(solarMode==="auto")applySolarPhase(computeSolarPhaseFromClock(),true);
 }
 
 function setSolarMode(mode){
  solarMode=mode;
- $("solarAutoBtn").className=mode==="auto"?"active-cam":"secondary";
- $("solarDawnBtn").className=mode==="dawn"?"active-cam":"secondary";
- $("solarDayBtn").className=mode==="day"?"active-cam":"secondary";
- $("solarDuskBtn").className=mode==="dusk"?"active-cam":"secondary";
- $("solarNightBtn").className=mode==="night"?"active-cam":"secondary";
-
- if(mode==="auto"){
-  refreshSolarRadar();
- }else{
-  applySolarPhase(mode,true);
- }
+ ["auto","dawn","day","dusk","night"].forEach(m=>{
+  const id="solar"+m[0].toUpperCase()+m.slice(1)+"Btn";
+  $(id).className=mode===m?"active-cam":"secondary";
+ });
+ if(mode==="auto")refreshSolarRadar();else applySolarPhase(mode,true);
 }
-
 setInterval(()=>{if(solarMode==="auto")refreshSolarRadar();},60000);
 
 /* =====================================================
-   4. GRIFOS Y PREGUNTAS
+   4. GRIFOS, CLIMA, RUTAS Y GPS
 ===================================================== */
 
 async function findNearestGasStation(speakResult=true){
  const origin=getActiveVehicleCoords();
- show("Buscando la gasolinera más cercana...");
  let best=null;
  try{
-  const query=encodeURIComponent(
-   `[out:json][timeout:8];(node["amenity"="fuel"](around:35000,${origin[1]},${origin[0]});way["amenity"="fuel"](around:35000,${origin[1]},${origin[0]}););out center 12;`
-  );
-  const res=await fetch(`https://overpass-api.de/api/interpreter?data=${query}`);
+  const q=encodeURIComponent(`[out:json][timeout:8];(node["amenity"="fuel"](around:35000,${origin[1]},${origin[0]});way["amenity"="fuel"](around:35000,${origin[1]},${origin[0]}););out center 12;`);
+  const res=await fetch(`https://overpass-api.de/api/interpreter?data=${q}`);
   if(res.ok){
    const data=await res.json();
    for(const el of (data.elements||[])){
-    const lat=el.lat??el.center?.lat;
-    const lon=el.lon??el.center?.lon;
+    const lat=el.lat??el.center?.lat,lon=el.lon??el.center?.lon;
     if(typeof lat!=="number"||typeof lon!=="number")continue;
-    const distMeters=haversineMeters(origin,[lon,lat]);
-    const name=el.tags?.name||el.tags?.brand||"Estación de servicio";
-    if(!best||distMeters<best.distMeters)best={name,coords:[lon,lat],distMeters};
+    const d=haversineMeters(origin,[lon,lat]);
+    if(!best||d<best.distMeters)best={name:el.tags?.name||el.tags?.brand||"Estación de servicio",coords:[lon,lat],distMeters:d};
    }
   }
  }catch(_){}
-
  if(!best){
   for(const st of FALLBACK_STATIONS){
-   const distMeters=haversineMeters(origin,st.coords);
-   if(!best||distMeters<best.distMeters)best={...st,distMeters};
+   const d=haversineMeters(origin,st.coords);
+   if(!best||d<best.distMeters)best={...st,distMeters:d};
   }
  }
  nearestStation=best;
  if(stationMarker)stationMarker.remove();
  const el=document.createElement("div");
- el.style.cssText="width:22px;height:22px;border:3px solid #050b15;border-radius:50%;background:#00ffc3;box-shadow:0 0 16px #00ffc3;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:#050b15";
+ el.style.cssText="width:22px;height:22px;border:3px solid #050b15;border-radius:50%;background:#00ffc3;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:#050b15";
  el.textContent="⛽";
  stationMarker=new maplibregl.Marker({element:el}).setLngLat(best.coords).addTo(map);
  if(speakResult){
-  const kmText=(best.distMeters/1000).toFixed(1);
-  const msg=`Gasolinera más cercana: ${best.name}, a ${kmText} kilómetros.`;
-  show(msg);
-  say(msg,0,true);
+  const msg=`Gasolinera más cercana: ${best.name}, a ${(best.distMeters/1000).toFixed(1)} kilómetros.`;
+  show(msg);say(msg,0,true);
  }
  return best;
 }
 
 function updateFuelUI(){
- const rounded=Math.max(0,Math.min(100,Math.round(fuelPercent)));
- $("fuelLevel").value=String(rounded);
- $("fuelText").textContent=`${rounded}%`;
- $("fuelMetric").textContent=`${rounded}%`;
- $("fuelCue").textContent=`GASOLINA: ${rounded}%`;
- const isLow=rounded<=20;
- $("fuelMetric").classList.toggle("low",isLow);
- $("fuelCue").classList.toggle("alert",isLow);
- if(!isLow)lowFuelAnnounced=false;
+ const r=Math.max(0,Math.min(100,Math.round(fuelPercent)));
+ $("fuelLevel").value=String(r);$("fuelText").textContent=`${r}%`;$("fuelMetric").textContent=`${r}%`;$("fuelCue").textContent=`GASOLINA: ${r}%`;
+ const low=r<=20;$("fuelMetric").classList.toggle("low",low);$("fuelCue").classList.toggle("alert",low);
+ if(!low)lowFuelAnnounced=false;
  else if(simulation&&!lowFuelAnnounced){
   lowFuelAnnounced=true;
   findNearestGasStation(false).then(st=>{
-   const kmText=st?(st.distMeters/1000).toFixed(1):null;
-   const alertMsg=st?`Atención, recargue combustible. Queda ${rounded}%. Grifo más cercano: ${st.name}, a ${kmText} km.`:`Atención, recargue combustible. Queda ${rounded}%.`;
-   show(alertMsg);say(alertMsg,0,false,"critical");
+   const msg=st?`Atención, recargue combustible. Queda ${r}%. Grifo: ${st.name}.`:`Atención, recargue combustible. Queda ${r}%.`;
+   show(msg);say(msg,0,false,"critical");
   });
  }
 }
 
-function formatDurationSpanish(seconds){
- const totalMin=Math.max(0,Math.round(seconds/60));
- if(totalMin<1)return"menos de un minuto";
- const hours=Math.floor(totalMin/60);
- const mins=totalMin%60;
- if(hours===0)return mins===1?"1 minuto":`${mins} minutos`;
- if(mins===0)return hours===1?"1 hora":`${hours} horas`;
- return`${hours===1?"1 hora":`${hours} horas`} y ${mins===1?"1 minuto":`${mins} minutos`}`;
+function formatDurationSpanish(sec){
+ const m=Math.max(0,Math.round(sec/60));
+ if(m<1)return"menos de un minuto";
+ const h=Math.floor(m/60),rm=m%60;
+ if(!h)return rm===1?"1 minuto":`${rm} minutos`;
+ if(!rm)return h===1?"1 hora":`${h} horas`;
+ return`${h===1?"1 hora":`${h} horas`} y ${rm===1?"1 minuto":`${rm} minutos`}`;
 }
-
-function formatEtaBadge(seconds){
- const totalMin=Math.max(0,Math.round(seconds/60));
- if(totalMin<60)return`RESTA: ${totalMin} min`;
- return`RESTA: ${Math.floor(totalMin/60)}h ${totalMin%60}m`;
+function formatEtaBadge(sec){
+ const m=Math.max(0,Math.round(sec/60));
+ return m<60?`RESTA: ${m} min`:`RESTA: ${Math.floor(m/60)}h ${m%60}m`;
 }
-
 function evaluateTrafficAndTolls(route){
- const km=route.distance/1000;
- const avgKmh=km/Math.max(route.duration/3600,.01);
- let level="fluido",delayMinutes=0;
- if(avgKmh<32){level="congestión intensa";delayMinutes=Math.max(8,Math.round(km*.25));}
- else if(avgKmh<52){level="tráfico moderado";delayMinutes=Math.max(4,Math.round(km*.10));}
+ const km=route.distance/1000,avg=km/Math.max(route.duration/3600,.01);
+ let level="fluido",delay=0;
+ if(avg<32){level="congestión intensa";delay=Math.max(8,Math.round(km*.25));}
+ else if(avg<52){level="tráfico moderado";delay=Math.max(4,Math.round(km*.10));}
  const tollCount=km>=55?Math.max(1,Math.round(km/85)):0;
- trafficSummary={level,delayMinutes,tollCount,tollCostSoles:Number((tollCount*10.4).toFixed(1)),trafficAnnounced:false};
+ trafficSummary={level,delayMinutes:delay,tollCount,tollCostSoles:Number((tollCount*10.4).toFixed(1)),trafficAnnounced:false};
  return trafficSummary;
 }
-
 async function fetchRouteWeather(start,end){
  try{
-  const url=`https://api.open-meteo.com/v1/forecast?latitude=${start[1]},${end[1]}&longitude=${start[0]},${end[0]}&hourly=precipitation_probability,precipitation,weather_code&forecast_days=1&timezone=auto`;
-  const res=await fetch(url);
-  if(!res.ok)throw new Error("Clima");
+  const res=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${start[1]},${end[1]}&longitude=${start[0]},${end[0]}&hourly=precipitation_probability,precipitation&forecast_days=1&timezone=auto`);
   const data=await res.json();
-  const points=Array.isArray(data)?data:[data];
-  const nowHour=new Date().getHours();
-  let willRain=false,maxProb=0;
-  for(const pt of points){
-   const probs=pt?.hourly?.precipitation_probability||[];
-   const precips=pt?.hourly?.precipitation||[];
-   for(let offset=0;offset<=3;offset++){
-    const idx=Math.min(probs.length-1,nowHour+offset);
-    const p=Number(probs[idx]||0),mm=Number(precips[idx]||0);
-    if(p>maxProb)maxProb=p;
-    if(p>=45||mm>=0.4)willRain=true;
+  const pts=Array.isArray(data)?data:[data],nowH=new Date().getHours();
+  let willRain=false,maxP=0;
+  for(const pt of pts){
+   const probs=pt?.hourly?.precipitation_probability||[],precs=pt?.hourly?.precipitation||[];
+   for(let o=0;o<=3;o++){
+    const i=Math.min(probs.length-1,nowH+o),p=Number(probs[i]||0),mm=Number(precs[i]||0);
+    if(p>maxP)maxP=p;if(p>=45||mm>=0.4)willRain=true;
    }
   }
-  weatherSummary={
-   statusText:willRain?`Posible lluvia (${maxProb}%)`:"Cielo despejado",
-   badgeText:willRain?`CLIMA: LLUVIA (${maxProb}%)`:"CLIMA: DESPEJADO",
-   willRain,rainMinutesAway:null,rainAnnounced:false
-  };
- }catch(_){
-  weatherSummary={statusText:"Condiciones estables",badgeText:"CLIMA: ESTABLE",willRain:false,rainMinutesAway:null,rainAnnounced:false};
- }
- $("weatherCue").textContent=weatherSummary.badgeText;
- $("weatherCue").classList.toggle("alert",weatherSummary.willRain);
+  weatherSummary={statusText:willRain?`Posible lluvia (${maxP}%)`:"Cielo despejado",badgeText:willRain?`CLIMA: LLUVIA (${maxP}%)`:"CLIMA: DESPEJADO",willRain,rainMinutesAway:null,rainAnnounced:false};
+ }catch(_){weatherSummary={statusText:"Estable",badgeText:"CLIMA: ESTABLE",willRain:false,rainMinutesAway:null,rainAnnounced:false};}
+ $("weatherCue").textContent=weatherSummary.badgeText;$("weatherCue").classList.toggle("alert",weatherSummary.willRain);
 }
-
-function mapModifierToInstruction(modifier,type){
- if(type==="arrive")return{phrase:"Ha llegado a su destino",shortLabel:"DESTINO"};
- if(!modifier)return{phrase:"Continúe recto",shortLabel:"RECTO"};
- if(modifier.includes("right"))return{phrase:"Gire a la derecha",shortLabel:"DERECHA"};
- if(modifier.includes("left"))return{phrase:"Gire a la izquierda",shortLabel:"IZQUIERDA"};
- return{phrase:"Continúe recto",shortLabel:"RECTO"};
-}
-
 function extractManeuvers(route){
- const maneuvers=[];
- let cumulative=0;
- for(const leg of (route.legs||[])){
-  for(const step of (leg.steps||[])){
-   const loc=step.maneuver?.location;
-   if(Array.isArray(loc)&&loc.length===2){
-    const info=mapModifierToInstruction(step.maneuver?.modifier||"",step.maneuver?.type||"");
-    maneuvers.push({location:loc,distanceFromStart:cumulative,phrase:info.phrase,shortLabel:info.shortLabel,announced:false});
-   }
-   cumulative+=Number(step.distance||0);
+ const out=[];let cum=0;
+ for(const leg of (route.legs||[]))for(const st of (leg.steps||[])){
+  const loc=st.maneuver?.location,mod=st.maneuver?.modifier||"",type=st.maneuver?.type||"";
+  if(Array.isArray(loc)&&loc.length===2){
+   const shortLabel=type==="arrive"?"DESTINO":mod.includes("right")?"DERECHA":mod.includes("left")?"IZQUIERDA":"RECTO";
+   out.push({location:loc,distanceFromStart:cum,shortLabel,announced:false});
   }
+  cum+=Number(st.distance||0);
  }
- return maneuvers;
+ return out;
 }
-
-function getNextManeuver(t,totalMeters){
- if(!routeManeuvers.length||!totalMeters)return null;
- const currentDist=t*totalMeters;
- let best=null,rem=Infinity;
- for(const m of routeManeuvers){
-  const diff=m.distanceFromStart-currentDist;
-  if(diff>=-25&&diff<rem){rem=diff;best=m;}
- }
+function getNextManeuver(t,total){
+ if(!routeManeuvers.length||!total)return null;
+ const d=t*total;let best=null,rem=Infinity;
+ for(const m of routeManeuvers){const diff=m.distanceFromStart-d;if(diff>=-25&&diff<rem){rem=diff;best=m;}}
  return best?{maneuver:best,remainingMeters:Math.max(0,rem)}:null;
 }
-
-async function answerDriverQuestion(transcript){
- const q=(transcript||"").toLowerCase().trim();
- if(q.includes("luz")||q.includes("sol")||q.includes("amanecer")||q.includes("atardecer")||q.includes("noche")){
-  const reply=`El radar solar detecta ${SOLAR_PRESETS[detectedSolarPhase].label.toLowerCase()}.`;
-  show(reply);say(reply,0,true);return;
+async function answerDriverQuestion(q){
+ const s=(q||"").toLowerCase();
+ if(s.includes("luz")||s.includes("sol")||s.includes("amanecer")||s.includes("atardecer")||s.includes("noche")){
+  const r=`El radar solar detecta ${SOLAR_PRESETS[detectedSolarPhase].label.toLowerCase()}.`;show(r);say(r,0,true);return;
  }
- if(!hasRealRoute||!routeDurationSeconds){
-  const msg="Aún no hay una ruta activa. Busca un destino como Lima primero.";
-  show(msg);say(msg,0,true);return;
- }
+ if(!hasRealRoute||!routeDurationSeconds){const m="Busca un destino primero.";show(m);say(m,0,true);return;}
  const remKm=Math.max(0,(1-progress)*(routeMeters/1000));
- const etaText=formatDurationSpanish(Math.max(0,(1-progress)*routeDurationSeconds));
- const reply=`Estamos a ${etaText} de ${destinationName||"su destino"}, faltan ${remKm.toFixed(1)} kilómetros.`;
- show(reply);say(reply,0,true);
+ const r=`Estamos a ${formatDurationSpanish(Math.max(0,(1-progress)*routeDurationSeconds))} de ${destinationName||"su destino"}, faltan ${remKm.toFixed(1)} km.`;
+ show(r);say(r,0,true);
 }
-
 function toggleVoiceQuestion(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){answerDriverQuestion("luz");return;}
@@ -1043,163 +876,101 @@ function toggleVoiceQuestion(){
  recognition.onend=()=>{isListening=false;$("askBtn").classList.remove("listening");$("askBtn").textContent="🎙 PREGUNTAR AL GPS";};
  recognition.start();
 }
-
-function updateEtaAndSafetyAlerts(t){
- if(!routeDurationSeconds)return;
- $("etaCue").textContent=formatEtaBadge(Math.max(0,(1-t)*routeDurationSeconds));
-}
-
-function updateTurnGuidance(t,totalMeters){
- const next=getNextManeuver(t,totalMeters);
+function updateEtaAndSafetyAlerts(t){if(routeDurationSeconds)$("etaCue").textContent=formatEtaBadge(Math.max(0,(1-t)*routeDurationSeconds));}
+function updateTurnGuidance(t,total){
+ const next=getNextManeuver(t,total);
  if(!next){$("turnCue").textContent="MANIOBRA: RECTO";return;}
  const m=next.remainingMeters>1000?`${(next.remainingMeters/1000).toFixed(1)} km`:`${Math.max(0,Math.round(next.remainingMeters))} m`;
  $("turnCue").textContent=`${next.maneuver.shortLabel} · ${m}`;
 }
-
 function syncGantrySign(){
- const mainDest=destinationName?destinationName.toUpperCase():"LIMA";
- const kmText=routeMeters>0?`${Math.max(1,Math.round((1-progress)*(routeMeters/1000)))} km`:"62 km";
- $("gantryMain").textContent=`↑ ${mainDest} · ${kmText}`;
- $("gantrySecondary").textContent="↑ AUTOPISTA PRINCIPAL";
+ const dest=destinationName?destinationName.toUpperCase():"LIMA";
+ const km=routeMeters>0?`${Math.max(1,Math.round((1-progress)*(routeMeters/1000)))} km`:"62 km";
+ $("gantryMain").textContent=`↑ ${dest} · ${km}`;$("gantrySecondary").textContent="↑ AUTOPISTA PRINCIPAL";
 }
-
-/* =====================================================
-   5. CÁMARAS Y GPS
-===================================================== */
-
 async function setCameraMode(mode){
- const videoEl=$("physicalCamVideo");
- const cockpitEl=$("cockpitOverlay");
- if(mode!=="real"&&physicalStream){
-  physicalStream.getTracks().forEach(tr=>tr.stop());
-  physicalStream=null;videoEl.srcObject=null;videoEl.style.display="none";
- }
+ const v=$("physicalCamVideo"),c=$("cockpitOverlay");
+ if(mode!=="real"&&physicalStream){physicalStream.getTracks().forEach(t=>t.stop());physicalStream=null;v.srcObject=null;v.style.display="none";}
  if(mode==="real"){
-  if(!navigator.mediaDevices?.getUserMedia){show("Cámara física no disponible.");return;}
-  try{
-   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
-   physicalStream=stream;videoEl.srcObject=stream;videoEl.style.display="block";cameraMode="real";
-  }catch(_){show("No se pudo activar la cámara física.");return;}
- }else{cameraMode=mode;}
-
+  try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});physicalStream=s;v.srcObject=s;v.style.display="block";cameraMode="real";}
+  catch(_){show("No se pudo activar la cámara física.");return;}
+ }else cameraMode=mode;
  $("camChaseBtn").className=cameraMode==="chase"?"active-cam":"secondary";
  $("camCockpitBtn").className=cameraMode==="cockpit"?"active-cam":"secondary";
  $("camAerialBtn").className=cameraMode==="aerial"?"active-cam":"secondary";
  $("camRealBtn").className=cameraMode==="real"?"active-cam":"secondary";
- cockpitEl.classList.toggle("visible",cameraMode==="cockpit");
+ c.classList.toggle("visible",cameraMode==="cockpit");
  if(car)car.visible=(cameraMode!=="cockpit"&&cameraMode!=="real");
 }
-
-function updateGPSMarker(position){
- currentPosition=[position.coords.longitude,position.coords.latitude];
- if(!marker){
-  const el=document.createElement("div");
-  el.style.cssText="width:18px;height:18px;border:4px solid white;border-radius:50%;background:#00dfff;box-shadow:0 0 18px #00dfff";
-  marker=new maplibregl.Marker({element:el}).setLngLat(currentPosition).addTo(map);
- }else{marker.setLngLat(currentPosition);}
- $("gpsStatus").textContent="ON";
- map.easeTo({center:currentPosition,duration:700});
- refreshSolarRadar();
+function updateGPSMarker(pos){
+ currentPosition=[pos.coords.longitude,pos.coords.latitude];
+ if(!marker){const el=document.createElement("div");el.style.cssText="width:18px;height:18px;border:4px solid white;border-radius:50%;background:#00dfff";marker=new maplibregl.Marker({element:el}).setLngLat(currentPosition).addTo(map);}
+ else marker.setLngLat(currentPosition);
+ $("gpsStatus").textContent="ON";map.easeTo({center:currentPosition,duration:700});refreshSolarRadar();
 }
-
 function locateMe(){
  if(!navigator.geolocation){show("GPS no disponible.");return;}
- navigator.geolocation.getCurrentPosition(position=>{
-  updateGPSMarker(position);
-  if(watchId===null){
-   watchId=navigator.geolocation.watchPosition(updateGPSMarker,()=>{},{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
-  }
- },()=>show("No se pudo obtener la ubicación GPS."),{enableHighAccuracy:true,timeout:15000});
+ navigator.geolocation.getCurrentPosition(p=>{updateGPSMarker(p);if(watchId===null)watchId=navigator.geolocation.watchPosition(updateGPSMarker,()=>{},{enableHighAccuracy:true,maximumAge:3000,timeout:15000});},()=>show("Error GPS."),{enableHighAccuracy:true,timeout:15000});
 }
-
-/* =====================================================
-   6. BÚSQUEDA Y RUTAS
-===================================================== */
-
 async function searchDestination(){
- const destination=$("destination").value.trim();
- if(!destination){show("Escribe un destino.");return;}
- destinationName=destination;syncGantrySign();
- const startCoords=currentPosition||DEFAULT_ORIGIN;
+ const d=$("destination").value.trim();if(!d){show("Escribe un destino.");return;}
+ destinationName=d;syncGantrySign();
  try{
-  show("Buscando destino...");
-  const res=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(destination));
-  const results=await res.json();
-  if(!results.length){show("No encontramos el destino.");return;}
-  await calculateRoute(startCoords,[Number(results[0].lon),Number(results[0].lat)]);
- }catch(_){show("Error al buscar destino.");}
+  const res=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(d));
+  const r=await res.json();if(!r.length){show("No encontrado.");return;}
+  await calculateRoute(currentPosition||DEFAULT_ORIGIN,[Number(r[0].lon),Number(r[0].lat)]);
+ }catch(_){show("Error al buscar.");}
 }
-
 async function calculateRoute(start,end){
  try{
   simulation=false;startingSequence=false;if(startDriveTimer)clearTimeout(startDriveTimer);
   hasRealRoute=false;currentSpeedKmh=0;$("speed").textContent="0";$("cockpitSpeed").textContent="0";
-  const url=`https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson&steps=true`;
-  const res=await fetch(url);
-  const data=await res.json();
-  if(!data.routes?.length){show("No encontramos una ruta.");return;}
-  const route=data.routes[0];
-  routeCoordinates=route.geometry.coordinates;
-  routeManeuvers=extractManeuvers(route);
+  const res=await fetch(`https://router.project-osrm.org/route/v1/driving/${start[0]},${start[1]};${end[0]},${end[1]}?overview=full&geometries=geojson&steps=true`);
+  const data=await res.json();if(!data.routes?.length){show("Sin ruta.");return;}
+  const route=data.routes[0];routeCoordinates=route.geometry.coordinates;routeManeuvers=extractManeuvers(route);
   const traffic=evaluateTrafficAndTolls(route);
   drawMapRoute(route.geometry,traffic.delayMinutes>5?"#ff9f1c":"#00dfff");
   if(destinationMarker)destinationMarker.remove();
   destinationMarker=new maplibregl.Marker({color:"#00dfff"}).setLngLat(end).addTo(map);
-  const bounds=new maplibregl.LngLatBounds();
-  routeCoordinates.forEach(pt=>bounds.extend(pt));
-  map.fitBounds(bounds,{padding:55,duration:1200});
+  const b=new maplibregl.LngLatBounds();routeCoordinates.forEach(p=>b.extend(p));map.fitBounds(b,{padding:55,duration:1200});
   routeMeters=route.distance;routeDurationSeconds=route.duration;
-  $("distance").textContent=(route.distance/1000).toFixed(1)+" km";
-  $("duration").textContent=formatDurationSpanish(route.duration);
-  $("etaCue").textContent=formatEtaBadge(route.duration);
-  syncGantrySign();
+  $("distance").textContent=(route.distance/1000).toFixed(1)+" km";$("duration").textContent=formatDurationSpanish(route.duration);
+  $("etaCue").textContent=formatEtaBadge(route.duration);syncGantrySign();
   await Promise.all([fetchRouteWeather(start,end),findNearestGasStation(false),refreshSolarRadar()]);
-  create3DRoad(routeCoordinates,true);
-  hasRealRoute=true;$("sceneStatus").textContent="ROUTE READY";
+  create3DRoad(routeCoordinates,true);hasRealRoute=true;$("sceneStatus").textContent="ROUTE READY";
   show(`Autopista lista (${formatDurationSpanish(route.duration)}).`);
- }catch(_){show("No se pudo calcular la ruta.");}
+ }catch(_){show("Error de ruta.");}
 }
 
 /* =====================================================
-   7. MOTOR THREE.JS
+   5. MOTOR THREE.JS + TEXTURAS PBR (ALBEDO + BUMP + ROUGHNESS)
 ===================================================== */
 
 const canvas=$("scene");
 renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.25;
+renderer.toneMappingExposure=1.26;
 
 scene=new THREE.Scene();
-scene.background=new THREE.Color(0x2b5876);
-scene.fog=new THREE.FogExp2(0x4e7994,.00048);
+scene.background=new THREE.Color(0x3b6e94);
+scene.fog=new THREE.FogExp2(0x7aa4bf,.00045);
 
 camera=new THREE.PerspectiveCamera(56,1,.1,3000);
-hemiLight=new THREE.HemisphereLight(0xeaf6ff,0x2b3e4f,2.6);
-scene.add(hemiLight);
-
-sunlight=new THREE.DirectionalLight(0xffffff,3.1);
-sunlight.position.set(-32,62,38);
-sunlight.castShadow=true;
-sunlight.shadow.mapSize.set(2048,2048);
+hemiLight=new THREE.HemisphereLight(0xf4faff,0x3f4e59,2.8);scene.add(hemiLight);
+sunlight=new THREE.DirectionalLight(0xffffff,3.6);
+sunlight.position.set(-34,68,42);sunlight.castShadow=true;sunlight.shadow.mapSize.set(2048,2048);
 scene.add(sunlight);
+rimLight=new THREE.DirectionalLight(0x00dfff,1.2);rimLight.position.set(25,18,-35);scene.add(rimLight);
 
-rimLight=new THREE.DirectionalLight(0x00dfff,1.25);
-rimLight.position.set(25,18,-35);
-scene.add(rimLight);
+world=new THREE.Group();scene.add(world);
+car=new THREE.Group();scene.add(car);
 
-world=new THREE.Group();
-scene.add(world);
-car=new THREE.Group();
-scene.add(car);
-
-const wheels=[];
-const frontWheelPivots=[];
-let blinkerLeftMesh=null,blinkerRightMesh=null;
-let wheelRadius=.42;
+const wheels=[],frontWheelPivots=[];
+let blinkerLeftMesh=null,blinkerRightMesh=null,wheelRadius=.43;
 let smoothYaw=0,prevYaw=0,smoothSteer=0,cameraInitialized=false;
 const cameraLookTarget=new THREE.Vector3();
 
@@ -1208,82 +979,109 @@ function createENUConverter(origin){
  const lon=origin[0]*Math.PI/180,lat=origin[1]*Math.PI/180,alt=origin[2]||0;
  const e0=geographicToECEF(origin[0],origin[1],alt);
  const sL=Math.sin(lon),cL=Math.cos(lon),sA=Math.sin(lat),cA=Math.cos(lat);
- return pt=>{
-  const e=geographicToECEF(pt[0],pt[1],pt[2]||0);
-  const dx=e.x-e0.x,dy=e.y-e0.y,dz=e.z-e0.z;
-  return new THREE.Vector3(-sL*dx+cL*dy,cA*cL*dx+cA*sL*dy+sA*dz,-(-sA*cL*dx-sA*sL*dy+cA*dz));
- };
+ return pt=>{const e=geographicToECEF(pt[0],pt[1],pt[2]||0),dx=e.x-e0.x,dy=e.y-e0.y,dz=e.z-e0.z;return new THREE.Vector3(-sL*dx+cL*dy,cA*cL*dx+cA*sL*dy+sA*dz,-(-sA*cL*dx-sA*sL*dy+cA*dz));};
 }
 
-function createFutureTrackTexture(){
+function createAsphaltMaps(){
  const c=document.createElement("canvas");c.width=512;c.height=512;
  const ctx=c.getContext("2d");
- ctx.fillStyle="#222a34";ctx.fillRect(0,0,512,512);
- for(let i=0;i<24000;i++){
-  const x=Math.random()*512,y=Math.random()*512,s=36+Math.random()*44;
-  ctx.fillStyle=`rgba(${s},${s+6},${s+12},${.08+Math.random()*.18})`;
-  ctx.fillRect(x,y,1.4,1.4);
+ ctx.fillStyle="#2a313a";ctx.fillRect(0,0,512,512);
+
+ const b=document.createElement("canvas");b.width=512;b.height=512;
+ const bctx=b.getContext("2d");
+ bctx.fillStyle="#808080";bctx.fillRect(0,0,512,512);
+
+ for(let i=0;i<36000;i++){
+  const x=Math.random()*512,y=Math.random()*512;
+  const v=42+Math.random()*46;
+  ctx.fillStyle=`rgba(${v},${v+4},${v+8},${.12+Math.random()*.22})`;
+  ctx.fillRect(x,y,1.5,1.5);
+  const bv=Math.floor(90+Math.random()*135);
+  bctx.fillStyle=`rgb(${bv},${bv},${bv})`;
+  bctx.fillRect(x,y,1.5,1.5);
  }
- const tex=new THREE.CanvasTexture(c);
- tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;
- return tex;
+ // Huellas de rodadura más oscuras/pulidas en cada carril
+ [86,172,340,426].forEach(lx=>{
+  const g=ctx.createLinearGradient(lx-28,0,lx+28,0);
+  g.addColorStop(0,"rgba(15,18,22,0)");
+  g.addColorStop(0.5,"rgba(12,15,19,0.34)");
+  g.addColorStop(1,"rgba(15,18,22,0)");
+  ctx.fillStyle=g;ctx.fillRect(lx-28,0,56,512);
+ });
+
+ const mapTex=new THREE.CanvasTexture(c);mapTex.wrapS=mapTex.wrapT=THREE.RepeatWrapping;mapTex.colorSpace=THREE.SRGBColorSpace;mapTex.anisotropy=8;
+ const bumpTex=new THREE.CanvasTexture(b);bumpTex.wrapS=bumpTex.wrapT=THREE.RepeatWrapping;bumpTex.anisotropy=8;
+ return{mapTex,bumpTex};
+}
+
+function createTerrainTexture(){
+ const c=document.createElement("canvas");c.width=512;c.height=512;
+ const ctx=c.getContext("2d");
+ ctx.fillStyle="#4b5a44";ctx.fillRect(0,0,512,512);
+ for(let i=0;i<18000;i++){
+  const x=Math.random()*512,y=Math.random()*512;
+  ctx.fillStyle=Math.random()>.5?"rgba(96,112,80,0.22)":"rgba(52,62,48,0.22)";
+  ctx.fillRect(x,y,3,3);
+ }
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(90,90);t.colorSpace=THREE.SRGBColorSpace;
+ return t;
 }
 
 function createLaneCarpetTexture(){
  const c=document.createElement("canvas");c.width=256;c.height=512;
  const ctx=c.getContext("2d");
  const grad=ctx.createLinearGradient(0,512,0,0);
- grad.addColorStop(0,"rgba(0,175,255,0.68)");
- grad.addColorStop(0.55,"rgba(0,235,255,0.35)");
- grad.addColorStop(1,"rgba(0,255,220,0)");
+ grad.addColorStop(0,"rgba(0,175,255,0.68)");grad.addColorStop(0.55,"rgba(0,235,255,0.35)");grad.addColorStop(1,"rgba(0,255,220,0)");
  ctx.fillStyle=grad;ctx.fillRect(26,0,204,512);
  ctx.strokeStyle="rgba(185,250,255,0.92)";ctx.lineWidth=14;ctx.lineCap="round";ctx.lineJoin="round";
  for(let y=460;y>=60;y-=82){ctx.beginPath();ctx.moveTo(64,y);ctx.lineTo(128,y-44);ctx.lineTo(192,y);ctx.stroke();}
- const tex=new THREE.CanvasTexture(c);
- tex.wrapS=THREE.ClampToEdgeWrapping;tex.wrapT=THREE.RepeatWrapping;
- return tex;
+ const tex=new THREE.CanvasTexture(c);tex.wrapS=THREE.ClampToEdgeWrapping;tex.wrapT=THREE.RepeatWrapping;return tex;
 }
 
 function createParametricGrilleTexture(){
  const c=document.createElement("canvas");c.width=512;c.height=128;
  const ctx=c.getContext("2d");
- ctx.fillStyle="#9aa6b2";ctx.fillRect(0,0,512,128);
- ctx.fillStyle="#1f2933";
+ ctx.fillStyle="#aeb8c2";ctx.fillRect(0,0,512,128);
+ ctx.fillStyle="#182028";
  for(let y=8;y<124;y+=14){
   for(let x=(y%28===0?0:10);x<512;x+=20){
-   ctx.beginPath();
-   ctx.moveTo(x,y+6);ctx.lineTo(x+7,y);ctx.lineTo(x+14,y+6);ctx.lineTo(x+7,y+12);
-   ctx.closePath();ctx.fill();
+   ctx.beginPath();ctx.moveTo(x,y+6);ctx.lineTo(x+7,y);ctx.lineTo(x+14,y+6);ctx.lineTo(x+7,y+12);ctx.closePath();ctx.fill();
   }
  }
- const tex=new THREE.CanvasTexture(c);
- tex.colorSpace=THREE.SRGBColorSpace;
- return tex;
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+
+function createContactShadowTexture(){
+ const c=document.createElement("canvas");c.width=128;c.height=256;
+ const ctx=c.getContext("2d");
+ ctx.clearRect(0,0,128,256);
+ const g=ctx.createRadialGradient(64,128,10,64,128,62);
+ g.addColorStop(0,"rgba(0,0,0,0.72)");g.addColorStop(1,"rgba(0,0,0,0)");
+ ctx.fillStyle=g;ctx.fillRect(0,0,128,256);
+ return new THREE.CanvasTexture(c);
 }
 
 function createPlateTexture(text="DRIVE AI"){
  const c=document.createElement("canvas");c.width=256;c.height=64;
  const ctx=c.getContext("2d");
- ctx.fillStyle="#f8fafc";ctx.fillRect(0,0,256,64);
- ctx.strokeStyle="#0f172a";ctx.lineWidth=6;ctx.strokeRect(3,3,250,58);
- ctx.fillStyle="#0284c7";ctx.fillRect(6,6,34,52);
- ctx.fillStyle="#fff";ctx.font="bold 14px Arial";ctx.fillText("PE",13,38);
+ ctx.fillStyle="#f8fafc";ctx.fillRect(0,0,256,64);ctx.strokeStyle="#0f172a";ctx.lineWidth=6;ctx.strokeRect(3,3,250,58);
+ ctx.fillStyle="#0284c7";ctx.fillRect(6,6,34,52);ctx.fillStyle="#fff";ctx.font="bold 14px Arial";ctx.fillText("PE",13,38);
  ctx.fillStyle="#0f172a";ctx.font="900 30px Arial";ctx.textAlign="center";ctx.fillText(text,142,43);
- const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 
-const plateTexture=createPlateTexture("DRIVE AI");
-const trackTexture=createFutureTrackTexture();
-const laneCarpetTexture=createLaneCarpetTexture();
+const asphaltMaps=createAsphaltMaps();
+const asphaltMaterial=new THREE.MeshStandardMaterial({
+ map:asphaltMaps.mapTex,bumpMap:asphaltMaps.bumpTex,bumpScale:0.045,
+ roughness:0.78,metalness:0.14,side:THREE.DoubleSide
+});
+const groundMaterial=new THREE.MeshStandardMaterial({map:createTerrainTexture(),roughness:0.94,metalness:0.05});
+const contactShadowTex=createContactShadowTexture();
 const grilleTexture=createParametricGrilleTexture();
-const asphaltMaterial=new THREE.MeshStandardMaterial({map:trackTexture,roughness:.76,metalness:.16,color:0xc9d6e2,side:THREE.DoubleSide});
-const groundMaterial=new THREE.MeshStandardMaterial({color:0x1b3042,roughness:.92,metalness:.08});
+const plateTexture=createPlateTexture("DRIVE AI");
 
 function material(color,metalness=.2,roughness=.7){return new THREE.MeshStandardMaterial({color,metalness,roughness});}
-function addBox(parent,w,h,d,x,y,z,mat){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
- m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
-}
+function addBox(parent,w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 function disposeGroup(group){
  group.traverse(obj=>{
   if(obj.geometry)obj.geometry.dispose();
@@ -1293,255 +1091,50 @@ function disposeGroup(group){
 }
 
 /* =====================================================
-   8. TRÁFICO Y PELIGROS
+   6. VEHÍCULO 3D SUV FUTURISTA (OMODA-STYLE + SOMBRA DE CONTACTO)
 ===================================================== */
 
 const VEHICLE_SPECS={
- suv:{width:2.04,length:4.96,bodyDepth:.72,cabinScale:.96,cabinHeight:.56,lift:.16,wheelRadius:.43,wheelbase:1.54},
- sport:{width:1.96,length:4.78,bodyDepth:.54,cabinScale:.90,cabinHeight:.44,lift:0,wheelRadius:.37,wheelbase:1.48},
- sedan:{width:1.90,length:4.88,bodyDepth:.60,cabinScale:.94,cabinHeight:.50,lift:.03,wheelRadius:.38,wheelbase:1.52},
- pickup:{width:2.06,length:5.36,bodyDepth:.70,cabinScale:.96,cabinHeight:.56,lift:.16,wheelRadius:.44,wheelbase:1.68},
- offroad:{width:2.08,length:4.90,bodyDepth:.74,cabinScale:.97,cabinHeight:.60,lift:.22,wheelRadius:.46,wheelbase:1.50}
+ suv:{width:2.04,length:4.96,bodyDepth:.72,cabinHeight:.56,lift:.16,wheelRadius:.43,wheelbase:1.54},
+ sport:{width:1.96,length:4.78,bodyDepth:.54,cabinHeight:.44,lift:0,wheelRadius:.37,wheelbase:1.48},
+ sedan:{width:1.90,length:4.88,bodyDepth:.60,cabinHeight:.50,lift:.03,wheelRadius:.38,wheelbase:1.52},
+ pickup:{width:2.06,length:5.36,bodyDepth:.70,cabinHeight:.56,lift:.16,wheelRadius:.44,wheelbase:1.68},
+ offroad:{width:2.08,length:4.90,bodyDepth:.74,cabinHeight:.60,lift:.22,wheelRadius:.46,wheelbase:1.50}
 };
 
 function updateVehicleLabel(){
- const brand=$("vehicleBrand").value;
- const typeText=$("vehicleType").selectedOptions[0].textContent;
- const model=$("vehicleModel").value.trim();
- $("vehicleLabel").textContent=model?`${brand} ${model} · ${typeText}`:`${brand} · ${typeText}`;
+ const b=$("vehicleBrand").value,t=$("vehicleType").selectedOptions[0].textContent,m=$("vehicleModel").value.trim();
+ $("vehicleLabel").textContent=m?`${b} ${m} · ${t}`:`${b} · ${t}`;
 }
-
-function buildActorMesh(kind,colorHex){
- const group=new THREE.Group();
- const paint=new THREE.MeshPhysicalMaterial({color:colorHex,metalness:.72,roughness:.24,clearcoat:.9});
- const dark=new THREE.MeshStandardMaterial({color:0x0f1924,metalness:.62,roughness:.2});
- const tire=new THREE.MeshStandardMaterial({color:0x090c10,roughness:.88});
- const tailLight=new THREE.MeshBasicMaterial({color:0xff244f});
- const headLight=new THREE.MeshBasicMaterial({color:0xe8fbff});
- if(kind==="camion"){
-  addBox(group,2.24,1.25,2.3,0,.95,-3.55,paint);
-  addBox(group,2.34,2.38,6.8,0,1.72,1.50,new THREE.MeshStandardMaterial({color:0xdbe4ee,roughness:.45}));
-  addBox(group,2.02,.16,.1,0,.78,-4.72,headLight);addBox(group,2.02,.18,.1,0,.92,4.95,tailLight);
-  [[-1.08,.52,-3.55],[1.08,.52,-3.55],[-1.08,.52,1.15],[1.08,.52,1.15],[-1.08,.52,3.45],[1.08,.52,3.45]].forEach(([x,y,z])=>{
-   const w=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,.36,16),tire);w.rotation.z=Math.PI/2;w.position.set(x,y,z);group.add(w);
-  });
- }else{
-  addBox(group,1.88,.66,4.48,0,.62,0,paint);
-  addBox(group,1.54,.52,2.26,0,1.16,.08,dark);
-  addBox(group,1.44,.12,.08,0,.72,-2.25,headLight);addBox(group,1.52,.14,.08,0,.74,2.25,tailLight);
-  [[-0.91,.36,1.36],[0.91,.36,1.36],[-0.91,.36,-1.36],[0.91,.36,-1.36]].forEach(([x,y,z])=>{
-   const w=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,16),tire);w.rotation.z=Math.PI/2;w.position.set(x,y,z);group.add(w);
-  });
- }
- return group;
-}
-
-function spawnRoadTraffic(curve){
- trafficActors.length=0;
- if(!curve)return;
- const defs=[
-  {dir:1,kind:"auto",label:"auto",dist:38,lane:IDA_LANE_RIGHT,speedMs:12.5,halfLen:2.5,color:0xe2e8f0},
-  {dir:1,kind:"camion",label:"camión",dist:92,lane:IDA_LANE_RIGHT,speedMs:11.0,halfLen:5.2,color:0xcbd5e1},
-  {dir:1,kind:"auto",label:"auto",dist:142,lane:IDA_LANE_LEFT,speedMs:16.5,halfLen:2.5,color:0xf8fafc},
-  {dir:-1,kind:"auto",label:"auto (regreso)",dist:52,lane:REGRESO_LANE_INNER,speedMs:16.0,halfLen:2.5,color:0xf1f5f9},
-  {dir:-1,kind:"camion",label:"camión (regreso)",dist:124,lane:REGRESO_LANE_OUTER,speedMs:13.0,halfLen:5.2,color:0x94a3b8}
- ];
- defs.forEach((d,i)=>{
-  const mesh=buildActorMesh(d.kind,d.color);world.add(mesh);
-  trafficActors.push({id:i,dir:d.dir,kind:d.kind,label:d.label,distMeters:d.dist,laneOffset:d.lane,targetLaneOffset:d.lane,baseSpeedMs:d.speedMs,currentSpeedMs:d.speedMs,halfLen:d.halfLen,mesh});
- });
-}
-
-function spawnRoadHazards(curve){
- roadHazards.length=0;if(!curve)return;
- const length=Math.max(120,curve.getLength());
- const hazardDefs=[
-  {t:.20,lane:IDA_LANE_RIGHT,label:"bache profundo",short:"BACHE",color:0xff9f1c},
-  {t:.52,lane:IDA_LANE_RIGHT,label:"vehículo detenido",short:"DETENIDO",color:0xff4d6d}
- ];
- hazardDefs.forEach(def=>{
-  const pt=curve.getPointAt(def.t),dir=curve.getTangentAt(def.t).normalize();
-  const right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
-  const group=new THREE.Group();
-  const cone=new THREE.Mesh(new THREE.ConeGeometry(.44,1.1,12),new THREE.MeshStandardMaterial({color:def.color,roughness:.5}));
-  cone.position.y=.55;group.add(cone);
-  const pos=pt.clone().addScaledVector(right,def.lane);
-  group.position.set(pos.x,0,pos.z);world.add(group);
-  roadHazards.push({...def,distMeters:def.t*length,mesh:group,announced:false});
- });
-}
-
-function reportCustomHazard(){
- if(!routeCurve)return;
- const ahead=Math.min(routeCurve.getLength()-15,playerDistMeters+48);
- const t=Math.max(.01,Math.min(.99,ahead/routeCurve.getLength()));
- const pt=routeCurve.getPointAt(t),dir=routeCurve.getTangentAt(t).normalize();
- const right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
- const group=new THREE.Group();
- const cone=new THREE.Mesh(new THREE.ConeGeometry(.48,1.2,12),new THREE.MeshStandardMaterial({color:0xff4d6d}));
- cone.position.y=.6;group.add(cone);
- const pos=pt.clone().addScaledVector(right,playerTargetLaneOffset);
- group.position.set(pos.x,0,pos.z);world.add(group);
- roadHazards.push({t,lane:playerTargetLaneOffset,label:"peligro reportado",short:"REPORTE",color:0xff4d6d,distMeters:ahead,mesh:group,announced:true});
- show("Peligro reportado en el radar 360°.");say("Peligro reportado en la vía.",0,true,"critical");
-}
-
-function isLaneClearForPlayer(targetLane,frontMargin=25,rearMargin=18){
- for(const actor of trafficActors){
-  if(actor.dir!==1)continue;
-  if(Math.abs(actor.laneOffset-targetLane)<1.5){
-   const s=actor.distMeters-playerDistMeters,c=Math.abs(s)-(2.55+actor.halfLen);
-   if(s>=0&&c<frontMargin)return false;
-   if(s<0&&c<rearMargin)return false;
-  }
- }
- return true;
-}
-
-function requestLaneChange(targetLane,isManual=false){
- if(isManual)manualLaneOverrideUntil=performance.now()+4500;
- if(Math.abs(playerTargetLaneOffset-targetLane)<.2)return true;
- if(!isLaneClearForPlayer(targetLane,16,13)){if(isManual)show("Carril ocupado.");return false;}
- playerTargetLaneOffset=targetLane;return true;
-}
-
-function updatePlayerAutonomousAvoidance(){
- const now=performance.now();
- let blocking=false;
- for(const actor of trafficActors){
-  if(actor.dir===1&&Math.abs(actor.laneOffset-playerTargetLaneOffset)<1.5){
-   const s=actor.distMeters-playerDistMeters;
-   if(s>0&&(s-(2.55+actor.halfLen))<34){blocking=true;break;}
-  }
- }
- if(blocking){
-  const alt=playerTargetLaneOffset===IDA_LANE_RIGHT?IDA_LANE_LEFT:IDA_LANE_RIGHT;
-  if(isLaneClearForPlayer(alt,26,18)){playerTargetLaneOffset=alt;isOvertaking=(alt===IDA_LANE_LEFT);}
- }else if(now>manualLaneOverrideUntil&&playerTargetLaneOffset===IDA_LANE_LEFT){
-  if(isLaneClearForPlayer(IDA_LANE_RIGHT,28,16)){playerTargetLaneOffset=IDA_LANE_RIGHT;isOvertaking=false;}
- }
- $("laneCue").textContent=playerTargetLaneOffset===IDA_LANE_LEFT?(isOvertaking?"IDA: ADELANTANDO IZQ.":"IDA: CARRIL IZQ."):"IDA: CARRIL DER.";
- $("laneCue").classList.toggle("overtake",playerTargetLaneOffset===IDA_LANE_LEFT);
-}
-
-function updateRoadHazards(){
- let active=null,minDist=Infinity;
- for(const h of roadHazards){
-  const d=h.distMeters-playerDistMeters;
-  if(d>=-8&&d<=95&&d<minDist){
-   minDist=d;active=h;
-   if(simulation&&!h.announced){h.announced=true;say(`Radar 360 alerta: ${h.label}.`,0,false,"critical");}
-  }
- }
- $("hazardCue").textContent=active?`PELIGRO: ${active.short} (${Math.max(5,Math.round(minDist))}m)`:"PELIGRO: NINGUNO";
- $("hazardCue").classList.toggle("alert",!!active);
-}
-
-function updateRoadTraffic(delta){
- if(!routeCurve||!trafficActors.length)return;
- const length=Math.max(120,routeCurve.getLength());
- let closestFront=null,closestRear=null;
- if(simulation)updatePlayerAutonomousAvoidance();
-
- for(const actor of trafficActors){
-  if(simulation){
-   actor.distMeters+=actor.baseSpeedMs*delta*actor.dir;
-   if(actor.dir===1&&playerDistMeters-actor.distMeters>95)actor.distMeters=playerDistMeters+195+(actor.id*24);
-   if(actor.dir===-1&&playerDistMeters-actor.distMeters>75)actor.distMeters=playerDistMeters+240+(actor.id*26);
-  }
-  const t=Math.max(.001,Math.min(.999,actor.distMeters/length));
-  const pt=routeCurve.getPointAt(t),dir=routeCurve.getTangentAt(t).normalize();
-  const right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
-  const pos=pt.clone().addScaledVector(right,actor.laneOffset);
-  actor.mesh.position.set(pos.x,.035,pos.z);
-  const baseYaw=Math.atan2(-dir.x,-dir.z);
-  actor.mesh.rotation.y=actor.dir===1?baseYaw:(baseYaw+Math.PI);
-
-  if(actor.dir===1&&Math.abs(actor.laneOffset-playerLaneOffset)<1.7){
-   const deltaDist=actor.distMeters-playerDistMeters;
-   const gap=Math.max(1,Math.abs(deltaDist)-(2.55+actor.halfLen));
-   if(deltaDist>=0&&(!closestFront||gap<closestFront.gap))closestFront={...actor,gap};
-   if(deltaDist<0&&(!closestRear||gap<closestRear.gap))closestRear={...actor,gap};
-  }
- }
- latestFrontActor=closestFront;latestRearActor=closestRear;
- $("radarCue").textContent=closestFront?`RADAR 360°: ${closestFront.label.toUpperCase()} ${Math.round(closestFront.gap)}m`:"RADAR 360°: DESPEJADO";
- $("radarCue").classList.toggle("alert",!!(closestFront&&closestFront.gap<12));
-}
-
-/* =====================================================
-   8B. RADAR 360° & OVERLAY AR
-===================================================== */
-
-const radarCanvas=$("radarCanvas"),radarCtx=radarCanvas.getContext("2d");
-function renderCircularRadar360(time){
- const w=radarCanvas.width,h=radarCanvas.height,cx=w/2,cy=h/2,maxR=w/2-4;
- radarCtx.clearRect(0,0,w,h);
- radarCtx.save();radarCtx.beginPath();radarCtx.arc(cx,cy,maxR,0,Math.PI*2);radarCtx.clip();
- radarCtx.strokeStyle="rgba(0,223,255,0.24)";
- [0.33,0.66,1].forEach(r=>{radarCtx.beginPath();radarCtx.arc(cx,cy,maxR*r,0,Math.PI*2);radarCtx.stroke();});
- const sweep=(time*0.0028)%(Math.PI*2);
- radarCtx.fillStyle="rgba(0,255,195,0.22)";
- radarCtx.beginPath();radarCtx.moveTo(cx,cy);radarCtx.arc(cx,cy,maxR,sweep-.55,sweep);radarCtx.closePath();radarCtx.fill();
- const laneToX=o=>cx+(o/8.5)*(maxR*.85);
- for(const actor of trafficActors){
-  const rel=actor.distMeters-playerDistMeters;
-  if(Math.abs(rel)>120)continue;
-  radarCtx.fillStyle=actor.dir===1?"#00dfff":"#ff4d6d";
-  radarCtx.fillRect(laneToX(actor.laneOffset)-3,cy-rel*.55-4,6,8);
- }
- radarCtx.fillStyle="#00ffc3";
- const px=laneToX(playerLaneOffset);
- radarCtx.beginPath();radarCtx.moveTo(px,cy-6);radarCtx.lineTo(px-4.5,cy+5);radarCtx.lineTo(px+4.5,cy+5);radarCtx.closePath();radarCtx.fill();
- radarCtx.restore();
-}
-
-const arCanvas=$("arOverlayCanvas"),arCtx=arCanvas.getContext("2d");
-function renderARBoundingBoxes(){
- const w=arCanvas.clientWidth,h=arCanvas.clientHeight;
- if(!w||!h)return;
- if(arCanvas.width!==w||arCanvas.height!==h){arCanvas.width=w;arCanvas.height=h;}
- arCtx.clearRect(0,0,w,h);
- if(!routeCurve||cameraMode==="real")return;
- for(const actor of trafficActors){
-  if(actor.dir!==1)continue;
-  const dist=actor.distMeters-playerDistMeters;
-  if(dist<4||dist>95)continue;
-  const p=actor.mesh.position.clone();p.y+=1.15;p.project(camera);
-  if(p.z>1)continue;
-  const sx=(p.x*.5+.5)*w,sy=(-p.y*.5+.5)*h;
-  const box=Math.max(26,Math.min(130,1450/dist));
-  arCtx.strokeStyle=dist<16?"#ff4d6d":"#00ffc3";
-  arCtx.lineWidth=2;arCtx.strokeRect(sx-box*.65,sy-box*.5,box*1.3,box);
- }
-}
-
-/* =====================================================
-   9. VEHÍCULO 3D SUV FUTURISTA (ESTILO OMODA)
-===================================================== */
 
 function createCar(){
  disposeGroup(car);scene.remove(car);car=new THREE.Group();
  wheels.length=0;frontWheelPivots.length=0;headlightSpots=[];
  blinkerLeftMesh=null;blinkerRightMesh=null;
 
- const type=$("vehicleType").value;
- const spec=VEHICLE_SPECS[type]||VEHICLE_SPECS.suv;
- const color=$("vehicleColor").value;
+ const type=$("vehicleType").value,spec=VEHICLE_SPECS[type]||VEHICLE_SPECS.suv,color=$("vehicleColor").value;
  wheelRadius=spec.wheelRadius;
 
- const paint=new THREE.MeshPhysicalMaterial({color,metalness:.76,roughness:.24,clearcoat:1,clearcoatRoughness:.12});
- const darkCladding=material(0x161c24,.35,.72);
- const glass=new THREE.MeshPhysicalMaterial({color:0x0b1520,metalness:.85,roughness:.08,clearcoat:1});
- const tire=material(0x090c10,.12,.88);
- const alloy=material(0xd8e2ec,.9,.18);
- const grilleMat=new THREE.MeshStandardMaterial({map:grilleTexture,metalness:.65,roughness:.35});
- const drlMat=new THREE.MeshBasicMaterial({color:0xf0fbff});
+ const paint=new THREE.MeshPhysicalMaterial({
+  color,metalness:0.86,roughness:0.18,clearcoat:1.0,clearcoatRoughness:0.08,envMapIntensity:1.45
+ });
+ const darkCladding=material(0x141920,0.38,0.68);
+ const glass=new THREE.MeshPhysicalMaterial({color:0x0a131c,metalness:0.9,roughness:0.06,clearcoat:1.0,envMapIntensity:1.6});
+ const tire=material(0x080b0e,0.12,0.86);
+ const alloy=material(0xe2eaf2,0.94,0.14);
+ const grilleMat=new THREE.MeshStandardMaterial({map:grilleTexture,metalness:0.72,roughness:0.32});
+ const drlMat=new THREE.MeshBasicMaterial({color:0xf4fcff});
  const tailMat=new THREE.MeshBasicMaterial({color:0xff1e4d});
 
  const halfLen=spec.length/2,halfW=spec.width/2,lift=spec.lift;
 
- // Carrocería SUV esculpida
+ // Sombra de contacto suave bajo el vehículo
+ const shadowPlane=new THREE.Mesh(
+  new THREE.PlaneGeometry(spec.width*1.35,spec.length*1.28),
+  new THREE.MeshBasicMaterial({map:contactShadowTex,transparent:true,depthWrite:false,opacity:0.85})
+ );
+ shadowPlane.rotation.x=-Math.PI/2;shadowPlane.position.y=0.015;car.add(shadowPlane);
+
  const bodyShape=new THREE.Shape();
  bodyShape.moveTo(-halfLen*.32,-halfLen);bodyShape.lineTo(halfLen*.32,-halfLen);
  bodyShape.lineTo(halfLen*.48,-halfLen*.72);bodyShape.lineTo(halfLen*.52,-halfLen*.32);
@@ -1550,76 +1143,56 @@ function createCar(){
  bodyShape.lineTo(-halfLen*.52,-halfLen*.32);bodyShape.lineTo(-halfLen*.48,-halfLen*.72);
  bodyShape.closePath();
 
- const bodyGeo=new THREE.ExtrudeGeometry(bodyShape,{depth:spec.bodyDepth,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.07,bevelThickness:.05});
+ const bodyGeo=new THREE.ExtrudeGeometry(bodyShape,{depth:spec.bodyDepth,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.075,bevelThickness:.055});
  bodyGeo.rotateX(Math.PI/2);
- const body=new THREE.Mesh(bodyGeo,paint);
- body.position.y=.92+spec.bodyDepth*.48+lift;body.castShadow=true;body.receiveShadow=true;car.add(body);
+ const body=new THREE.Mesh(bodyGeo,paint);body.position.y=.92+spec.bodyDepth*.48+lift;body.castShadow=true;body.receiveShadow=true;car.add(body);
 
- // Parrilla paramétrica frontal estilo OMODA
- const grille=addBox(car,spec.width*.64,.38,.12,0,.74+lift,-halfLen*.99,grilleMat);
- grille.rotation.x=-.22;
-
- // Faros LED afilados + DRL
+ const grille=addBox(car,spec.width*.64,.38,.12,0,.74+lift,-halfLen*.99,grilleMat);grille.rotation.x=-.22;
  addBox(car,spec.width*.34,.07,.16,-halfW*.58,.96+lift,-halfLen*.92,drlMat);
  addBox(car,spec.width*.34,.07,.16,halfW*.58,.96+lift,-halfLen*.92,drlMat);
 
- // Techo flotante oscurecido con rieles
  const cabinShape=new THREE.Shape();
  cabinShape.moveTo(-halfLen*.31,-halfLen*.58);cabinShape.lineTo(halfLen*.31,-halfLen*.58);
  cabinShape.lineTo(halfLen*.40,-halfLen*.30);cabinShape.lineTo(halfLen*.37,halfLen*.36);
  cabinShape.lineTo(halfLen*.26,halfLen*.54);cabinShape.lineTo(-halfLen*.26,halfLen*.54);
  cabinShape.lineTo(-halfLen*.37,halfLen*.36);cabinShape.lineTo(-halfLen*.40,-halfLen*.30);
  cabinShape.closePath();
-
  const cabinGeo=new THREE.ExtrudeGeometry(cabinShape,{depth:spec.cabinHeight,bevelEnabled:true,bevelSegments:3,bevelSize:.04,bevelThickness:.04});
  cabinGeo.rotateX(Math.PI/2);
- const cabin=new THREE.Mesh(cabinGeo,glass);
- cabin.position.y=body.position.y+spec.cabinHeight*.92;cabin.castShadow=true;car.add(cabin);
+ const cabin=new THREE.Mesh(cabinGeo,glass);cabin.position.y=body.position.y+spec.cabinHeight*.92;cabin.castShadow=true;car.add(cabin);
 
- // Rieles de techo
  addBox(car,.09,.07,halfLen*.92,-halfW*.62,cabin.position.y+.06,halfLen*.06,darkCladding);
  addBox(car,.09,.07,halfLen*.92,halfW*.62,cabin.position.y+.06,halfLen*.06,darkCladding);
-
- // Faldón inferior negro mate
  addBox(car,spec.width*.94,.18,spec.length*.94,0,.36+lift,0,darkCladding);
-
- // Barra trasera LED y placa
  addBox(car,spec.width*.84,.10,.08,0,.98+lift,halfLen*.99,tailMat);
+
  const plate=new THREE.Mesh(new THREE.PlaneGeometry(.66,.17),new THREE.MeshBasicMaterial({map:plateTexture}));
  plate.position.set(0,.56+lift,halfLen*1.015);car.add(plate);
 
  blinkerLeftMesh=addBox(car,.22,.08,.06,-halfW*.78,.95+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0x332200}));
  blinkerRightMesh=addBox(car,.22,.08,.06,halfW*.78,.95+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0x332200}));
 
- // Rines bitono aerodinámicos + pasos de rueda negros
  const wb=spec.wheelbase;
  [[-halfW-.02,wheelRadius,wb,true],[halfW+.02,wheelRadius,wb,true],[-halfW-.02,wheelRadius,-wb,false],[halfW+.02,wheelRadius,-wb,false]].forEach(([x,y,z,isFront])=>{
   const arch=new THREE.Mesh(new THREE.TorusGeometry(wheelRadius+.11,.09,8,20,Math.PI),darkCladding);
   arch.position.set(x*.93,y,z);arch.rotation.y=Math.PI/2;car.add(arch);
-
   const pivot=new THREE.Group();pivot.position.set(x,y,z);
   const wg=new THREE.Group();
   const tireMesh=new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius,wheelRadius,wheelRadius*.68,28),tire);
   tireMesh.rotation.z=Math.PI/2;tireMesh.castShadow=true;wg.add(tireMesh);
-
   const rim=new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius*.68,wheelRadius*.68,wheelRadius*.72,20),alloy);
   rim.rotation.z=Math.PI/2;wg.add(rim);
-
-  // Asas negras bitono
   for(let k=0;k<4;k++){
    const spoke=new THREE.Mesh(new THREE.BoxGeometry(wheelRadius*.74,wheelRadius*.22,wheelRadius*.95),darkCladding);
    spoke.rotation.x=(k*Math.PI)/2;wg.add(spoke);
   }
-  pivot.add(wg);car.add(pivot);
-  wheels.push(wg);if(isFront)frontWheelPivots.push(pivot);
+  pivot.add(wg);car.add(pivot);wheels.push(wg);if(isFront)frontWheelPivots.push(pivot);
  });
 
- // Alfombra AR de carril
  const carpetGeo=new THREE.PlaneGeometry(2.75,30);carpetGeo.rotateX(-Math.PI/2);
  laneCarpetMesh=new THREE.Mesh(carpetGeo,new THREE.MeshBasicMaterial({map:createLaneCarpetTexture(),transparent:true,opacity:.88,depthWrite:false,side:THREE.DoubleSide}));
  laneCarpetMesh.position.set(0,.085,-17.5);car.add(laneCarpetMesh);
 
- // Faros proyectores controlados por el radar solar
  const sp1=new THREE.SpotLight(0xeefaff,24,72,.32,.55,1);
  sp1.position.set(-halfW*.55,.78+lift,-halfLen*.92);sp1.target.position.set(-halfW*.55,.2,-38);
  car.add(sp1);car.add(sp1.target);
@@ -1628,13 +1201,11 @@ function createCar(){
  headlightSpots.push(sp1,sp2);
 
  car.visible=(cameraMode!=="cockpit"&&cameraMode!=="real");
- scene.add(car);
- updateVehicleLabel();
- applySolarPhase(detectedSolarPhase,false);
+ scene.add(car);updateVehicleLabel();applySolarPhase(detectedSolarPhase,false);
 }
 
 /* =====================================================
-   10. AUTOPISTA 3D
+   7. AUTOPISTA 3D MULTICAPA + GUARDARRAÍLES + BALIZAS
 ===================================================== */
 
 let roadSamples=[];
@@ -1651,9 +1222,8 @@ function createStrip(points,offset,width,color,y=.065,materialType="basic"){
   indices.push(base,base+1,base+2,base+1,base+3,base+2);
  }
  if(!vertices.length)return;
- const geo=new THREE.BufferGeometry();
- geo.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
- const mat=materialType==="basic"?new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color,roughness:.78,metalness:.26,side:THREE.DoubleSide});
+ const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
+ const mat=materialType==="basic"?new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color,roughness:.55,metalness:.65,side:THREE.DoubleSide});
  world.add(new THREE.Mesh(geo,mat));
 }
 
@@ -1661,11 +1231,10 @@ function buildCarriagewaySurface(samples,innerOffset,outerOffset){
  const vertices=[],indices=[],uvs=[];
  samples.forEach(s=>{
   const a=s.p.clone().addScaledVector(s.right,innerOffset),b=s.p.clone().addScaledVector(s.right,outerOffset);
-  vertices.push(a.x,.025,a.z,b.x,.025,b.z);uvs.push(0,s.distance/14,1,s.distance/14);
+  vertices.push(a.x,.025,a.z,b.x,.025,b.z);uvs.push(0,s.distance/12,1,s.distance/12);
  });
  for(let i=0;i<samples.length-1;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
- const geo=new THREE.BufferGeometry();
- geo.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
+ const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
  const mesh=new THREE.Mesh(geo,asphaltMaterial);mesh.receiveShadow=true;world.add(mesh);
 }
 
@@ -1677,13 +1246,38 @@ function addDashedDivider(curve,length,laneCenterOffset){
   const dir=curve.getTangentAt(start/length).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
   const pa=a.clone().addScaledVector(right,laneCenterOffset),pb=b.clone().addScaledVector(right,laneCenterOffset);
   const d=pb.clone().sub(pa),segLen=d.length();if(segLen<.25)continue;
-  dummy.position.set((pa.x+pb.x)*.5,.075,(pa.z+pb.z)*.5);
-  dummy.rotation.set(0,Math.atan2(-d.x,-d.z),0);dummy.scale.set(1,1,segLen);dummy.updateMatrix();
+  dummy.position.set((pa.x+pb.x)*.5,.075,(pa.z+pb.z)*.5);dummy.rotation.set(0,Math.atan2(-d.x,-d.z),0);dummy.scale.set(1,1,segLen);dummy.updateMatrix();
   transforms.push(dummy.matrix.clone());
  }
  if(transforms.length){
   const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.18,.04,1),new THREE.MeshBasicMaterial({color:0xf8fafc}),transforms.length);
   transforms.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;world.add(mesh);
+ }
+}
+
+function addGuardrailPostsAndReflectors(curve,length){
+ const postTransforms=[],beaconTransforms=[],dummy=new THREE.Object3D();
+ for(let dist=0;dist<length;dist+=12){
+  const pt=curve.getPointAt(dist/length),dir=curve.getTangentAt(dist/length).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
+  const yaw=Math.atan2(-dir.x,-dir.z);
+  [-8.65,8.65].forEach((offset,idx)=>{
+   const p=pt.clone().addScaledVector(right,offset);
+   dummy.position.set(p.x,.42,p.z);dummy.rotation.set(0,yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+   postTransforms.push(dummy.matrix.clone());
+
+   const b=pt.clone().addScaledVector(right,offset*.985);
+   dummy.position.set(b.x,.72,b.z);dummy.updateMatrix();
+   beaconTransforms.push({matrix:dummy.matrix.clone(),color:idx===0?0xffbe0b:0xf8fafc});
+  });
+ }
+ if(postTransforms.length){
+  const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.14,.84,.14),new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:.75,roughness:.32}),postTransforms.length);
+  postTransforms.forEach((m,i)=>posts.setMatrixAt(i,m));posts.instanceMatrix.needsUpdate=true;world.add(posts);
+
+  const beacons=new THREE.InstancedMesh(new THREE.BoxGeometry(.16,.12,.16),new THREE.MeshBasicMaterial({color:0xffffff}),beaconTransforms.length);
+  beaconTransforms.forEach((item,i)=>{beacons.setMatrixAt(i,item.matrix);beacons.setColorAt(i,new THREE.Color(item.color));});
+  beacons.instanceMatrix.needsUpdate=true;if(beacons.instanceColor)beacons.instanceColor.needsUpdate=true;
+  world.add(beacons);
  }
 }
 
@@ -1700,70 +1294,183 @@ function create3DRoad(coords,isRealRoute=false){
   if(i>0)cum+=p.distanceTo(sampled[i-1]);
   roadSamples.push({p,tangent:t,right:r,distance:cum});
  }
- let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+ let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=Infinity;
  roadSamples.forEach(s=>{minX=Math.min(minX,s.p.x);maxX=Math.max(maxX,s.p.x);minZ=Math.min(minZ,s.p.z);maxZ=Math.max(maxZ,s.p.z);});
  const terrain=new THREE.Mesh(new THREE.PlaneGeometry(Math.max(2500,maxX-minX+1400),Math.max(2500,maxZ-minZ+1400)),groundMaterial);
  terrain.rotation.x=-Math.PI/2;terrain.position.set((minX+maxX)/2,-.18,(minZ+maxZ)/2);terrain.receiveShadow=true;world.add(terrain);
 
+ // Bermas exteriores + calzadas
+ createStrip(roadSamples,-9.4,2.8,0x374151,.01,"standard");
+ createStrip(roadSamples,9.4,2.8,0x374151,.01,"standard");
  buildCarriagewaySurface(roadSamples,-8.2,-0.8);
  buildCarriagewaySurface(roadSamples,0.8,8.2);
+
+ // Barrera central metálica + guía AR
  createStrip(roadSamples,0,1.25,0xcbd5e1,.38,"standard");
  createStrip(roadSamples,0,.18,0x00dfff,.76,"basic");
+
+ // Guardarraíles continuos
+ createStrip(roadSamples,-8.68,.22,0x94a3b8,.68,"standard");
+ createStrip(roadSamples,8.68,.22,0x94a3b8,.68,"standard");
+
+ // Líneas viales
  createStrip(roadSamples,-8.2,.24,0xf8fafc,.075);
  createStrip(roadSamples,-0.8,.20,0xffbe0b,.075);
  createStrip(roadSamples,0.8,.20,0xffbe0b,.075);
  createStrip(roadSamples,8.2,.24,0xf8fafc,.075);
  addDashedDivider(curve,length,-4.45);addDashedDivider(curve,length,4.45);
+ addGuardrailPostsAndReflectors(curve,length);
 
  progress=0;playerDistMeters=0;playerLaneOffset=IDA_LANE_RIGHT;playerTargetLaneOffset=IDA_LANE_RIGHT;
  createCar();spawnRoadTraffic(curve);spawnRoadHazards(curve);
- const dir=curve.getTangentAt(0).normalize();
- smoothYaw=Math.atan2(-dir.x,-dir.z);prevYaw=smoothYaw;smoothSteer=0;
+ const dir=curve.getTangentAt(0).normalize();smoothYaw=Math.atan2(-dir.x,-dir.z);prevYaw=smoothYaw;smoothSteer=0;
  updateCar(0,.016,0);updateRoadTraffic(.016);updateRoadHazards();
 }
 
-function updateCar(t,delta=.016,timeMs=0){
+/* =====================================================
+   8. TRÁFICO, RADAR 360°, CÁMARAS Y BUCLE PRINCIPAL
+===================================================== */
+
+function buildActorMesh(kind,colorHex){
+ const g=new THREE.Group();
+ const paint=new THREE.MeshPhysicalMaterial({color:colorHex,metalness:.8,roughness:.2,clearcoat:1});
+ const dark=new THREE.MeshStandardMaterial({color:0x0f1924,metalness:.65,roughness:.22});
+ const tire=new THREE.MeshStandardMaterial({color:0x090c10,roughness:.88});
+ const tail=new THREE.MeshBasicMaterial({color:0xff244f});const head=new THREE.MeshBasicMaterial({color:0xe8fbff});
+ if(kind==="camion"){
+  addBox(g,2.24,1.25,2.3,0,.95,-3.55,paint);
+  addBox(g,2.34,2.38,6.8,0,1.72,1.50,new THREE.MeshStandardMaterial({color:0xdbe4ee,roughness:.45}));
+  addBox(g,2.02,.16,.1,0,.78,-4.72,head);addBox(g,2.02,.18,.1,0,.92,4.95,tail);
+  [[-1.08,.52,-3.55],[1.08,.52,-3.55],[-1.08,.52,1.15],[1.08,.52,1.15],[-1.08,.52,3.45],[1.08,.52,3.45]].forEach(([x,y,z])=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,.36,16),tire);w.rotation.z=Math.PI/2;w.position.set(x,y,z);g.add(w);});
+ }else{
+  addBox(g,1.88,.66,4.48,0,.62,0,paint);addBox(g,1.54,.52,2.26,0,1.16,.08,dark);
+  addBox(g,1.44,.12,.08,0,.72,-2.25,head);addBox(g,1.52,.14,.08,0,.74,2.25,tail);
+  [[-.91,.36,1.36],[.91,.36,1.36],[-.91,.36,-1.36],[.91,.36,-1.36]].forEach(([x,y,z])=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,16),tire);w.rotation.z=Math.PI/2;w.position.set(x,y,z);g.add(w);});
+ }
+ return g;
+}
+function spawnRoadTraffic(curve){
+ trafficActors.length=0;if(!curve)return;
+ const defs=[
+  {dir:1,kind:"auto",label:"auto",dist:38,lane:IDA_LANE_RIGHT,speedMs:12.5,halfLen:2.5,color:0xe2e8f0},
+  {dir:1,kind:"camion",label:"camión",dist:92,lane:IDA_LANE_RIGHT,speedMs:11.0,halfLen:5.2,color:0xcbd5e1},
+  {dir:1,kind:"auto",label:"auto",dist:142,lane:IDA_LANE_LEFT,speedMs:16.5,halfLen:2.5,color:0xf8fafc},
+  {dir:-1,kind:"auto",label:"auto (regreso)",dist:52,lane:REGRESO_LANE_INNER,speedMs:16.0,halfLen:2.5,color:0xf1f5f9},
+  {dir:-1,kind:"camion",label:"camión (regreso)",dist:124,lane:REGRESO_LANE_OUTER,speedMs:13.0,halfLen:5.2,color:0x94a3b8}
+ ];
+ defs.forEach((d,i)=>{const mesh=buildActorMesh(d.kind,d.color);world.add(mesh);trafficActors.push({...d,id:i,distMeters:d.dist,laneOffset:d.lane,targetLaneOffset:d.lane,currentSpeedMs:d.speedMs,baseSpeedMs:d.speedMs,mesh});});
+}
+function spawnRoadHazards(curve){
+ roadHazards.length=0;if(!curve)return;
+ const len=Math.max(120,curve.getLength());
+ [{t:.20,lane:IDA_LANE_RIGHT,label:"bache profundo",short:"BACHE",color:0xff9f1c},{t:.52,lane:IDA_LANE_RIGHT,label:"vehículo detenido",short:"DETENIDO",color:0xff4d6d}].forEach(def=>{
+  const pt=curve.getPointAt(def.t),dir=curve.getTangentAt(def.t).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
+  const g=new THREE.Group();const cone=new THREE.Mesh(new THREE.ConeGeometry(.44,1.1,12),new THREE.MeshStandardMaterial({color:def.color}));cone.position.y=.55;g.add(cone);
+  const pos=pt.clone().addScaledVector(right,def.lane);g.position.set(pos.x,0,pos.z);world.add(g);roadHazards.push({...def,distMeters:def.t*len,mesh:g,announced:false});
+ });
+}
+function reportCustomHazard(){
  if(!routeCurve)return;
- t=Math.max(0,Math.min(1,t));
- const laneDiff=playerTargetLaneOffset-playerLaneOffset;
- playerLaneOffset+=laneDiff*(1-Math.exp(-delta*3.6));
+ const ahead=Math.min(routeCurve.getLength()-15,playerDistMeters+48),t=Math.max(.01,Math.min(.99,ahead/routeCurve.getLength()));
+ const pt=routeCurve.getPointAt(t),dir=routeCurve.getTangentAt(t).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
+ const g=new THREE.Group();const cone=new THREE.Mesh(new THREE.ConeGeometry(.48,1.2,12),new THREE.MeshStandardMaterial({color:0xff4d6d}));cone.position.y=.6;g.add(cone);
+ const pos=pt.clone().addScaledVector(right,playerTargetLaneOffset);g.position.set(pos.x,0,pos.z);world.add(g);
+ roadHazards.push({t,lane:playerTargetLaneOffset,label:"peligro reportado",short:"REPORTE",color:0xff4d6d,distMeters:ahead,mesh:g,announced:true});
+ show("Peligro reportado.");say("Peligro reportado en la vía.",0,true,"critical");
+}
+function isLaneClearForPlayer(targetLane,frontMargin=25,rearMargin=18){
+ for(const a of trafficActors){if(a.dir!==1)continue;if(Math.abs(a.laneOffset-targetLane)<1.5){const s=a.distMeters-playerDistMeters,c=Math.abs(s)-(2.55+a.halfLen);if((s>=0&&c<frontMargin)||(s<0&&c<rearMargin))return false;}}return true;
+}
+function requestLaneChange(targetLane,isManual=false){
+ if(isManual)manualLaneOverrideUntil=performance.now()+4500;
+ if(Math.abs(playerTargetLaneOffset-targetLane)<.2)return true;
+ if(!isLaneClearForPlayer(targetLane,16,13)){if(isManual)show("Carril ocupado.");return false;}
+ playerTargetLaneOffset=targetLane;return true;
+}
+function updatePlayerAutonomousAvoidance(){
+ const now=performance.now();let blocking=false;
+ for(const a of trafficActors){if(a.dir===1&&Math.abs(a.laneOffset-playerTargetLaneOffset)<1.5){const s=a.distMeters-playerDistMeters;if(s>0&&(s-(2.55+a.halfLen))<34){blocking=true;break;}}}
+ if(blocking){const alt=playerTargetLaneOffset===IDA_LANE_RIGHT?IDA_LANE_LEFT:IDA_LANE_RIGHT;if(isLaneClearForPlayer(alt,26,18)){playerTargetLaneOffset=alt;isOvertaking=(alt===IDA_LANE_LEFT);}}
+ else if(now>manualLaneOverrideUntil&&playerTargetLaneOffset===IDA_LANE_LEFT&&isLaneClearForPlayer(IDA_LANE_RIGHT,28,16)){playerTargetLaneOffset=IDA_LANE_RIGHT;isOvertaking=false;}
+ $("laneCue").textContent=playerTargetLaneOffset===IDA_LANE_LEFT?(isOvertaking?"IDA: ADELANTANDO IZQ.":"IDA: CARRIL IZQ."):"IDA: CARRIL DER.";
+ $("laneCue").classList.toggle("overtake",playerTargetLaneOffset===IDA_LANE_LEFT);
+}
+function updateRoadHazards(){
+ let active=null,minD=Infinity;
+ for(const h of roadHazards){const d=h.distMeters-playerDistMeters;if(d>=-8&&d<=95&&d<minD){minD=d;active=h;if(simulation&&!h.announced){h.announced=true;say(`Radar 360 alerta: ${h.label}.`,0,false,"critical");}}}
+ $("hazardCue").textContent=active?`PELIGRO: ${active.short} (${Math.max(5,Math.round(minD))}m)`:"PELIGRO: NINGUNO";$("hazardCue").classList.toggle("alert",!!active);
+}
+function updateRoadTraffic(delta){
+ if(!routeCurve||!trafficActors.length)return;
+ const len=Math.max(120,routeCurve.getLength());let closestFront=null;
+ if(simulation)updatePlayerAutonomousAvoidance();
+ for(const a of trafficActors){
+  if(simulation){
+   a.distMeters+=a.baseSpeedMs*delta*a.dir;
+   if(a.dir===1&&playerDistMeters-a.distMeters>95)a.distMeters=playerDistMeters+195+(a.id*24);
+   if(a.dir===-1&&playerDistMeters-a.distMeters>75)a.distMeters=playerDistMeters+240+(a.id*26);
+  }
+  const t=Math.max(.001,Math.min(.999,a.distMeters/len));
+  const pt=routeCurve.getPointAt(t),dir=routeCurve.getTangentAt(t).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
+  const pos=pt.clone().addScaledVector(right,a.laneOffset);a.mesh.position.set(pos.x,.035,pos.z);
+  const baseYaw=Math.atan2(-dir.x,-dir.z);a.mesh.rotation.y=a.dir===1?baseYaw:(baseYaw+Math.PI);
+  if(a.dir===1&&Math.abs(a.laneOffset-playerLaneOffset)<1.7){
+   const dd=a.distMeters-playerDistMeters,gap=Math.max(1,Math.abs(dd)-(2.55+a.halfLen));
+   if(dd>=0&&(!closestFront||gap<closestFront.gap))closestFront={...a,gap};
+  }
+ }
+ latestFrontActor=closestFront;
+ $("radarCue").textContent=closestFront?`RADAR 360°: ${closestFront.label.toUpperCase()} ${Math.round(closestFront.gap)}m`:"RADAR 360°: DESPEJADO";
+ $("radarCue").classList.toggle("alert",!!(closestFront&&closestFront.gap<12));
+}
+
+const radarCanvas=$("radarCanvas"),radarCtx=radarCanvas.getContext("2d");
+function renderCircularRadar360(time){
+ const w=radarCanvas.width,h=radarCanvas.height,cx=w/2,cy=h/2,maxR=w/2-4;
+ radarCtx.clearRect(0,0,w,h);radarCtx.save();radarCtx.beginPath();radarCtx.arc(cx,cy,maxR,0,Math.PI*2);radarCtx.clip();
+ radarCtx.strokeStyle="rgba(0,223,255,0.24)";[0.33,0.66,1].forEach(r=>{radarCtx.beginPath();radarCtx.arc(cx,cy,maxR*r,0,Math.PI*2);radarCtx.stroke();});
+ const sweep=(time*.0028)%(Math.PI*2);radarCtx.fillStyle="rgba(0,255,195,0.22)";radarCtx.beginPath();radarCtx.moveTo(cx,cy);radarCtx.arc(cx,cy,maxR,sweep-.55,sweep);radarCtx.closePath();radarCtx.fill();
+ const laneToX=o=>cx+(o/8.5)*(maxR*.85);
+ for(const a of trafficActors){const rel=a.distMeters-playerDistMeters;if(Math.abs(rel)>120)continue;radarCtx.fillStyle=a.dir===1?"#00dfff":"#ff4d6d";radarCtx.fillRect(laneToX(a.laneOffset)-3,cy-rel*.55-4,6,8);}
+ radarCtx.fillStyle="#00ffc3";const px=laneToX(playerLaneOffset);radarCtx.beginPath();radarCtx.moveTo(px,cy-6);radarCtx.lineTo(px-4.5,cy+5);radarCtx.lineTo(px+4.5,cy+5);radarCtx.closePath();radarCtx.fill();radarCtx.restore();
+}
+const arCanvas=$("arOverlayCanvas"),arCtx=arCanvas.getContext("2d");
+function renderARBoundingBoxes(){
+ const w=arCanvas.clientWidth,h=arCanvas.clientHeight;if(!w||!h)return;
+ if(arCanvas.width!==w||arCanvas.height!==h){arCanvas.width=w;arCanvas.height=h;}
+ arCtx.clearRect(0,0,w,h);if(!routeCurve||cameraMode==="real")return;
+ for(const a of trafficActors){
+  if(a.dir!==1)continue;const dist=a.distMeters-playerDistMeters;if(dist<4||dist>95)continue;
+  const p=a.mesh.position.clone();p.y+=1.15;p.project(camera);if(p.z>1)continue;
+  const sx=(p.x*.5+.5)*w,sy=(-p.y*.5+.5)*h,box=Math.max(26,Math.min(130,1450/dist));
+  arCtx.strokeStyle=dist<16?"#ff4d6d":"#00ffc3";arCtx.lineWidth=2;arCtx.strokeRect(sx-box*.65,sy-box*.5,box*1.3,box);
+ }
+}
+
+function updateCar(t,delta=.016,timeMs=0){
+ if(!routeCurve)return;t=Math.max(0,Math.min(1,t));
+ const laneDiff=playerTargetLaneOffset-playerLaneOffset;playerLaneOffset+=laneDiff*(1-Math.exp(-delta*3.6));
  const p=routeCurve.getPointAt(t),dir=routeCurve.getTangentAt(t).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
  const lanePos=p.clone().addScaledVector(right,playerLaneOffset);
- const baseYaw=Math.atan2(-dir.x,-dir.z);
- const targetYaw=baseYaw-Math.max(-.18,Math.min(.18,laneDiff*.08));
+ const baseYaw=Math.atan2(-dir.x,-dir.z),targetYaw=baseYaw-Math.max(-.18,Math.min(.18,laneDiff*.08));
  let diff=targetYaw-smoothYaw;while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
- smoothYaw+=diff*(1-Math.exp(-delta*7.2));
- const yawRate=(smoothYaw-prevYaw)/Math.max(delta,.001);prevYaw=smoothYaw;
+ smoothYaw+=diff*(1-Math.exp(-delta*7.2));const yawRate=(smoothYaw-prevYaw)/Math.max(delta,.001);prevYaw=smoothYaw;
  smoothSteer+=(Math.max(-.45,Math.min(.45,yawRate*.28))-smoothSteer)*(1-Math.exp(-delta*9));
-
- car.position.set(lanePos.x,.035,lanePos.z);
- car.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
-
- if(laneCarpetMesh?.material?.map){
-  const sf=simulation?Math.max(.4,currentSpeedKmh/65):.25;
-  laneCarpetMesh.material.map.offset.y=(laneCarpetMesh.material.map.offset.y-delta*1.45*sf)%1;
- }
+ car.position.set(lanePos.x,.035,lanePos.z);car.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
+ if(laneCarpetMesh?.material?.map){const sf=simulation?Math.max(.4,currentSpeedKmh/65):.25;laneCarpetMesh.material.map.offset.y=(laneCarpetMesh.material.map.offset.y-delta*1.45*sf)%1;}
  const blinkOn=Math.sin(timeMs*.015)>0;
- if(blinkerLeftMesh&&blinkerRightMesh){
-  blinkerLeftMesh.material.color.setHex(laneDiff<-.15&&blinkOn?0xffaa00:0x332200);
-  blinkerRightMesh.material.color.setHex(laneDiff>.15&&blinkOn?0xffaa00:0x332200);
- }
+ if(blinkerLeftMesh&&blinkerRightMesh){blinkerLeftMesh.material.color.setHex(laneDiff<-.15&&blinkOn?0xffaa00:0x332200);blinkerRightMesh.material.color.setHex(laneDiff>.15&&blinkOn?0xffaa00:0x332200);}
  frontWheelPivots.forEach(p=>{p.rotation.y=smoothSteer;});
- const wheelDelta=((currentSpeedKmh/3.6)*delta)/Math.max(wheelRadius,.1);
- wheels.forEach(w=>{w.rotation.x-=wheelDelta;});
-
+ const wheelDelta=((currentSpeedKmh/3.6)*delta)/Math.max(wheelRadius,.1);wheels.forEach(w=>{w.rotation.x-=wheelDelta;});
  if(cameraMode==="cockpit"){
-  const eye=new THREE.Vector3(0,1.45,-.35).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
-  camera.position.copy(car.position).add(eye);
+  const eye=new THREE.Vector3(0,1.45,-.35).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);camera.position.copy(car.position).add(eye);
   const look=car.position.clone().addScaledVector(dir,26);look.y=1.22;camera.lookAt(look);
  }else if(cameraMode==="aerial"){
-  const high=new THREE.Vector3(-2.5,24,14).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
-  const desired=car.position.clone().add(high);
+  const high=new THREE.Vector3(-2.5,24,14).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw),desired=car.position.clone().add(high);
   if(!cameraInitialized)camera.position.copy(desired);else camera.position.lerp(desired,1-Math.exp(-delta*6));
   const look=car.position.clone().addScaledVector(dir,14);look.y=.5;cameraLookTarget.lerp(look,1-Math.exp(-delta*8));camera.lookAt(cameraLookTarget);
  }else{
-  const behind=new THREE.Vector3(-0.6,4.2,10.8).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
-  const desired=car.position.clone().add(behind);
+  const behind=new THREE.Vector3(-0.6,4.2,10.8).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw),desired=car.position.clone().add(behind);
   if(!cameraInitialized)camera.position.copy(desired);else camera.position.lerp(desired,1-Math.exp(-delta*7.2));
   const look=car.position.clone().addScaledVector(dir,Math.min(24,14+Math.abs(yawRate)*12));look.y=1.25;
   if(!cameraInitialized){cameraLookTarget.copy(look);cameraInitialized=true;}else cameraLookTarget.lerp(look,1-Math.exp(-delta*8));
@@ -1774,52 +1481,39 @@ function updateCar(t,delta=.016,timeMs=0){
 function createDemoRoad(){
  const demo=[];const [oLon,oLat]=DEFAULT_ORIGIN;
  for(let i=0;i<=180;i++){const t=i/180;demo.push([oLon+Math.sin(t*Math.PI*2)*.0012,oLat+t*.0038,0]);}
- create3DRoad(demo,false);
- $("sceneStatus").textContent="3D DEMO READY";
+ create3DRoad(demo,false);$("sceneStatus").textContent="3D DEMO READY";
 }
-
 function beginDrivingNow(){
  arrivalAnnounced=false;isSpeakingArrival=false;startingSequence=false;simulation=true;
  progress=0;playerDistMeters=0;playerLaneOffset=IDA_LANE_RIGHT;playerTargetLaneOffset=IDA_LANE_RIGHT;
  lastFrame=performance.now();lastMapSync=0;
- const len=routeCurve.getLength();
- simulationDuration=Math.max(45,len/Math.min(26,Math.max(12,len/70)));
+ const len=routeCurve.getLength();simulationDuration=Math.max(45,len/Math.min(26,Math.max(12,len/70)));
  baseTargetSpeedKmh=Math.min(115,(len/simulationDuration)*3.6);currentSpeedKmh=baseTargetSpeedKmh;
- $("speed").textContent=Math.round(currentSpeedKmh);$("cockpitSpeed").textContent=Math.round(currentSpeedKmh);
- $("sceneStatus").textContent="DRIVE ACTIVE";
+ $("speed").textContent=Math.round(currentSpeedKmh);$("cockpitSpeed").textContent=Math.round(currentSpeedKmh);$("sceneStatus").textContent="DRIVE ACTIVE";
 }
-
 function startSimulation(){
  if(!routeCurve||!hasRealRoute){show("Primero busca una ruta real (ej. Lima).");return;}
- if(startDriveTimer)clearTimeout(startDriveTimer);
- startingSequence=true;$("sceneStatus").textContent="BELT CHECK";
- const msg="Antes de conducir, por favor colóquese el cinturón de seguridad.";
- show(msg);say(msg,0,true,"critical");
+ if(startDriveTimer)clearTimeout(startDriveTimer);startingSequence=true;$("sceneStatus").textContent="BELT CHECK";
+ const msg="Antes de conducir, por favor colóquese el cinturón de seguridad.";show(msg);say(msg,0,true,"critical");
  startDriveTimer=setTimeout(()=>{if(startingSequence)beginDrivingNow();},2800);
 }
-
 function stopSimulation(){
- startingSequence=false;if(startDriveTimer)clearTimeout(startDriveTimer);
- simulation=false;currentSpeedKmh=0;$("speed").textContent="0";$("cockpitSpeed").textContent="0";
- $("sceneStatus").textContent=hasRealRoute?"ROUTE READY":"3D DEMO READY";
+ startingSequence=false;if(startDriveTimer)clearTimeout(startDriveTimer);simulation=false;currentSpeedKmh=0;
+ $("speed").textContent="0";$("cockpitSpeed").textContent="0";$("sceneStatus").textContent=hasRealRoute?"ROUTE READY":"3D DEMO READY";
 }
-
 function animate(time){
  requestAnimationFrame(animate);
  if(simulation&&routeCurve){
   const delta=Math.min((time-lastFrame)/1000,.04);lastFrame=time;
   const len=routeCurve.getLength(),prev=progress;
   progress+=(delta/simulationDuration)*(baseTargetSpeedKmh>0?currentSpeedKmh/baseTargetSpeedKmh:1);
-  playerDistMeters=Math.min(len,progress*len);
-  fuelPercent=Math.max(0,fuelPercent-Math.max(0,(progress-prev)*28));updateFuelUI();
+  playerDistMeters=Math.min(len,progress*len);fuelPercent=Math.max(0,fuelPercent-Math.max(0,(progress-prev)*28));updateFuelUI();
   if(progress>=1&&!arrivalAnnounced){
    arrivalAnnounced=true;isSpeakingArrival=true;progress=1;simulation=false;currentSpeedKmh=0;
    $("speed").textContent="0";$("cockpitSpeed").textContent="0";$("sceneStatus").textContent="ARRIVED";
    const msg=destinationName?`Ha llegado a su destino, ${destinationName}.`:"Ha llegado a su destino.";
    show(msg);syncMapVehicle(routeCoordinates,1,smoothYaw);speakUninterrupted(msg);
-  }else{
-   updateTurnGuidance(progress,len);updateEtaAndSafetyAlerts(progress);syncGantrySign();
-  }
+  }else{updateTurnGuidance(progress,len);updateEtaAndSafetyAlerts(progress);syncGantrySign();}
   updateCar(progress,delta,time);updateRoadTraffic(delta);updateRoadHazards();
   if(time-lastMapSync>320){lastMapSync=time;syncMapVehicle(routeCoordinates,progress,smoothYaw);}
  }
@@ -1827,48 +1521,30 @@ function animate(time){
 }
 requestAnimationFrame(animate);
 
-function resize(){
- const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
- renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();map.resize();
-}
-if("ResizeObserver" in window)new ResizeObserver(resize).observe(canvas);
-else window.addEventListener("resize",resize);
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();map.resize();}
+if("ResizeObserver" in window)new ResizeObserver(resize).observe(canvas);else window.addEventListener("resize",resize);
 resize();
 
-$("gpsBtn").addEventListener("click",locateMe);
-$("searchBtn").addEventListener("click",searchDestination);
-$("simulateBtn").addEventListener("click",startSimulation);
-$("stopBtn").addEventListener("click",stopSimulation);
-$("askBtn").addEventListener("click",toggleVoiceQuestion);
-$("stationBtn").addEventListener("click",()=>findNearestGasStation(true));
+$("gpsBtn").addEventListener("click",locateMe);$("searchBtn").addEventListener("click",searchDestination);
+$("simulateBtn").addEventListener("click",startSimulation);$("stopBtn").addEventListener("click",stopSimulation);
+$("askBtn").addEventListener("click",toggleVoiceQuestion);$("stationBtn").addEventListener("click",()=>findNearestGasStation(true));
 $("reportHazardBtn").addEventListener("click",reportCustomHazard);
-$("camChaseBtn").addEventListener("click",()=>setCameraMode("chase"));
-$("camCockpitBtn").addEventListener("click",()=>setCameraMode("cockpit"));
-$("camAerialBtn").addEventListener("click",()=>setCameraMode("aerial"));
-$("camRealBtn").addEventListener("click",()=>setCameraMode("real"));
-$("solarAutoBtn").addEventListener("click",()=>setSolarMode("auto"));
-$("solarDawnBtn").addEventListener("click",()=>setSolarMode("dawn"));
-$("solarDayBtn").addEventListener("click",()=>setSolarMode("day"));
-$("solarDuskBtn").addEventListener("click",()=>setSolarMode("dusk"));
+$("camChaseBtn").addEventListener("click",()=>setCameraMode("chase"));$("camCockpitBtn").addEventListener("click",()=>setCameraMode("cockpit"));
+$("camAerialBtn").addEventListener("click",()=>setCameraMode("aerial"));$("camRealBtn").addEventListener("click",()=>setCameraMode("real"));
+$("solarAutoBtn").addEventListener("click",()=>setSolarMode("auto"));$("solarDawnBtn").addEventListener("click",()=>setSolarMode("dawn"));
+$("solarDayBtn").addEventListener("click",()=>setSolarMode("day"));$("solarDuskBtn").addEventListener("click",()=>setSolarMode("dusk"));
 $("solarNightBtn").addEventListener("click",()=>setSolarMode("night"));
 $("themeBtn").addEventListener("click",()=>{isDayMode=!isDayMode;document.body.classList.toggle("day-mode",isDayMode);});
 $("centerVehicleBtn").addEventListener("click",()=>{cameraInitialized=false;if(routeCoordinates.length)syncMapVehicle(routeCoordinates,progress,smoothYaw);});
-$("laneLeftBtn").addEventListener("click",()=>requestLaneChange(IDA_LANE_LEFT,true));
-$("laneRightBtn").addEventListener("click",()=>requestLaneChange(IDA_LANE_RIGHT,true));
+$("laneLeftBtn").addEventListener("click",()=>requestLaneChange(IDA_LANE_LEFT,true));$("laneRightBtn").addEventListener("click",()=>requestLaneChange(IDA_LANE_RIGHT,true));
 $("fuelLevel").addEventListener("input",e=>{fuelPercent=Number(e.target.value);updateFuelUI();});
 $("refuelBtn").addEventListener("click",()=>{fuelPercent=100;lowFuelAnnounced=false;updateFuelUI();});
 $("destination").addEventListener("keydown",e=>{if(e.key==="Enter")searchDestination();});
-$("voiceBtn").addEventListener("click",()=>{
- voiceEnabled=!voiceEnabled;
- $("voiceBtn").textContent=voiceEnabled?"♫ SILENCIAR VOZ":"♫ ACTIVAR VOZ";
- $("dockMuteBtn").innerHTML=voiceEnabled?"🔊<span>Voz ON</span>":"🔇<span>Silenciar</span>";
-});
+$("voiceBtn").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voiceBtn").textContent=voiceEnabled?"♫ SILENCIAR VOZ":"♫ ACTIVAR VOZ";$("dockMuteBtn").innerHTML=voiceEnabled?"🔊<span>Voz ON</span>":"🔇<span>Silenciar</span>";});
 ["vehicleType","vehicleBrand","vehicleColor"].forEach(id=>$(id).addEventListener("change",()=>{if(routeCurve)createCar();else updateVehicleLabel();}));
 $("vehicleModel").addEventListener("input",updateVehicleLabel);
 
-updateFuelUI();
-createDemoRoad();
-refreshSolarRadar();
+updateFuelUI();createDemoRoad();refreshSolarRadar();
 </script>
 </body>
 </html>
