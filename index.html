@@ -150,7 +150,7 @@ button.stop{background:#852c43}
 
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente</h3>
- <div class="subtitle">DESTINATION CONTROL · GPS · ADAS RADAR · FUEL &amp; VOICE ASSISTANT</div>
+ <div class="subtitle">DESTINATION CONTROL · GPS · ADAS 360° RADAR · FUEL &amp; SMART VOICE</div>
  <div class="controls">
   <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
@@ -169,7 +169,7 @@ button.stop{background:#852c43}
   <button id="stationBtn" class="secondary">⛽ GRIFO MÁS CERCANO</button>
   <button id="refuelBtn" class="secondary">⚡ RECARGAR 100%</button>
  </div>
- <div id="message">DRIVE AI conectado. Control de combustible, grifos, radar ADAS y entorno 3D listos.</div>
+ <div id="message">DRIVE AI conectado. Voz silenciosa activa: solo habla ante peligro o consulta.</div>
 </section>
 
 <section class="vehicle-layout">
@@ -189,16 +189,16 @@ button.stop{background:#852c43}
     <div class="hud-tag" id="etaCue">RESTA: --</div>
     <div class="hud-tag" id="fuelCue">GASOLINA: 65%</div>
     <div class="hud-tag" id="weatherCue">CLIMA: DESPEJADO</div>
-    <div class="hud-tag" id="radarCue">RADAR: DESPEJADO</div>
+    <div class="hud-tag" id="radarCue">RADAR 360°: DESPEJADO</div>
     <div class="hud-tag" id="hazardCue">PELIGRO: NINGUNO</div>
     <div class="hud-tag" id="sceneStatus">3D DEMO READY</div>
    </div>
    <div class="hud-bottom">
-    <span>NEURAL DRIVE · ADAS 360</span>
+    <span>NEURAL DRIVE · ADAS 360°</span>
     <span>FUTURISTIC TRACK ENGINE</span>
    </div>
   </div>
-  <div class="vehicle-info">ENTORNO 3D · RADAR DE PROXIMIDAD · VEHÍCULO FUTURISTA</div>
+  <div class="vehicle-info">ENTORNO 3D · TRÁFICO EN PISTA · RADAR DELANTERO Y TRASERO</div>
  </div>
 
 </section>
@@ -298,11 +298,11 @@ let voiceEnabled=false;
 let watchId=null;
 let hasRealRoute=false;
 let currentSpeedKmh=0;
-let announcedEtaMilestones=new Set();
 let pendingVoiceTimer=null;
 let startDriveTimer=null;
 let recognition=null;
 let isListening=false;
+let lastSpokenAt=0;
 
 /* Combustible */
 let fuelPercent=65;
@@ -327,8 +327,8 @@ let weatherSummary={
 
 const trafficVehicles=[];
 const roadHazards=[];
-let lastProximityAlertTime=0;
-let proximityAlertActive=false;
+let lastFrontAlertTime=0;
+let lastRearAlertTime=0;
 
 /* =====================================================
    2. MAPA
@@ -394,18 +394,24 @@ function syncMapVehicle(coords,t,yawRad){
 }
 
 /* =====================================================
-   3. VOZ, COMBUSTIBLE, GRIFOS Y PREGUNTAS
+   3. VOZ SILENCIOSA (SOLO PELIGROS, GIROS O CONSULTA)
 ===================================================== */
 
-function say(text,delayMs=0,force=false){
+function say(text,delayMs=0,force=false,priority="normal"){
  if((!voiceEnabled&&!force)||!("speechSynthesis" in window))return;
+
+ const now=performance.now();
+ // Evita que hable demasiado seguido si no es una respuesta directa o emergencia
+ if(!force&&priority!=="critical"&&now-lastSpokenAt<6500)return;
+
  if(pendingVoiceTimer)clearTimeout(pendingVoiceTimer);
 
  const speakNow=()=>{
+  lastSpokenAt=performance.now();
   speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(text);
   utterance.lang="es-ES";
-  utterance.rate=1;
+  utterance.rate=1.02;
   speechSynthesis.speak(utterance);
  };
 
@@ -485,12 +491,13 @@ async function findNearestGasStation(speakResult=true){
   .setPopup(new maplibregl.Popup().setText(`${best.name} (${(best.distMeters/1000).toFixed(1)} km)`))
   .addTo(map);
 
- map.easeTo({center:best.coords,zoom:Math.max(map.getZoom(),11),duration:800});
-
- const kmText=(best.distMeters/1000).toFixed(1);
- const msg=`Gasolinera más cercana: ${best.name}, a ${kmText} kilómetros.`;
- show(msg);
- if(speakResult)say(`La gasolinera más cercana es ${best.name}, a ${kmText} kilómetros.`,0,true);
+ if(speakResult){
+  map.easeTo({center:best.coords,zoom:Math.max(map.getZoom(),11),duration:800});
+  const kmText=(best.distMeters/1000).toFixed(1);
+  const msg=`Gasolinera más cercana: ${best.name}, a ${kmText} kilómetros.`;
+  show(msg);
+  say(`La gasolinera más cercana es ${best.name}, a ${kmText} kilómetros.`,0,true);
+ }
  return best;
 }
 
@@ -512,10 +519,10 @@ function updateFuelUI(){
   findNearestGasStation(false).then(st=>{
    const kmText=st?(st.distMeters/1000).toFixed(1):null;
    const alertMsg=st
-    ?`Atención, es necesario recargar combustible. Queda ${rounded}% de gasolina. El punto más cercano es ${st.name}, a ${kmText} kilómetros.`
+    ?`Atención, es necesario recargar combustible. Queda ${rounded}%. Gasolinera más cercana: ${st.name}, a ${kmText} kilómetros.`
     :`Atención, es necesario recargar combustible. Queda ${rounded}% de gasolina.`;
    show(alertMsg);
-   say(alertMsg,0,true);
+   say(alertMsg,0,false,"critical");
   });
  }
 }
@@ -799,7 +806,7 @@ async function answerDriverQuestion(transcript){
 function toggleVoiceQuestion(){
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SpeechRecognition){
-  answerDriverQuestion("cuanta gasolina tengo");
+  answerDriverQuestion("cuanto tiempo falta");
   return;
  }
 
@@ -817,7 +824,7 @@ function toggleVoiceQuestion(){
   isListening=true;
   $("askBtn").classList.add("listening");
   $("askBtn").textContent="🎙 ESCUCHANDO...";
-  show("Escuchando tu pregunta al GPS (gasolina, grifo, hora, tiempo, tráfico, clima o peligros)...");
+  show("Escuchando tu pregunta al GPS (tiempo, gasolina, hora, tráfico, clima o peligros)...");
  };
 
  recognition.onresult=event=>{
@@ -826,8 +833,8 @@ function toggleVoiceQuestion(){
  };
 
  recognition.onerror=()=>{
-  show("No pude escuchar tu pregunta. Consultando combustible y tiempo...");
-  answerDriverQuestion("cuanta gasolina tengo");
+  show("No pude escuchar tu pregunta. Consultando el tiempo restante...");
+  answerDriverQuestion("cuanto tiempo falta");
  };
 
  recognition.onend=()=>{
@@ -839,36 +846,24 @@ function toggleVoiceQuestion(){
  recognition.start();
 }
 
-function updateEtaGuidance(t){
+/* Solo actualiza el HUD visualmente y habla ÚNICAMENTE ante peligro real (tráfico denso o lluvia) */
+function updateEtaAndSafetyAlerts(t){
  if(!routeDurationSeconds)return;
  const remainingSeconds=Math.max(0,(1-t)*routeDurationSeconds);
  $("etaCue").textContent=formatEtaBadge(remainingSeconds);
 
- const remainingMinutes=remainingSeconds/60;
- const milestones=[180,120,60,30,15,5,1];
-
- for(const m of milestones){
-  if(remainingMinutes<=m&&!announcedEtaMilestones.has(m)){
-   announcedEtaMilestones.add(m);
-   const text=`Estamos a ${formatDurationSpanish(remainingSeconds)} de su destino.`;
-   show(text);
-   say(text,1200);
-   break;
-  }
- }
-
- if(t>.12&&!trafficSummary.trafficAnnounced&&trafficSummary.delayMinutes>0){
+ if(t>.14&&!trafficSummary.trafficAnnounced&&trafficSummary.delayMinutes>5){
   trafficSummary.trafficAnnounced=true;
-  const tMsg=`Atención, se detecta ${trafficSummary.level} más adelante.`;
+  const tMsg=`Peligro de retención: ${trafficSummary.level} más adelante.`;
   show(tMsg);
-  say(tMsg,1800);
+  say(tMsg,0,false,"critical");
  }
 
- if(t>.22&&weatherSummary.willRain&&!weatherSummary.rainAnnounced){
+ if(t>.24&&weatherSummary.willRain&&!weatherSummary.rainAnnounced){
   weatherSummary.rainAnnounced=true;
-  const wMsg=`Alerta de clima: ${weatherSummary.statusText}. Conduzca con precaución.`;
+  const wMsg=`Alerta de clima: ${weatherSummary.statusText}. Reduzca la velocidad.`;
   show(wMsg);
-  say(wMsg,2200);
+  say(wMsg,0,false,"critical");
  }
 }
 
@@ -886,11 +881,11 @@ function updateTurnGuidance(t,totalMeters){
 
  $("turnCue").textContent=`${nextManeuver.shortLabel} · ${metersText}`;
 
- if(!nextManeuver.announced&&remaining<=Math.min(350,Math.max(90,currentSpeedKmh*3.2))){
+ if(!nextManeuver.announced&&remaining<=Math.min(320,Math.max(85,currentSpeedKmh*3.0))){
   nextManeuver.announced=true;
   if(nextManeuver.shortLabel==="DERECHA"||nextManeuver.shortLabel==="IZQUIERDA"||nextManeuver.shortLabel==="RETORNO"){
    show(`${nextManeuver.phrase} en ${metersText}.`);
-   say(`${nextManeuver.phrase}.`);
+   say(`${nextManeuver.phrase}.`,0,false,"normal");
   }
  }
 }
@@ -1074,9 +1069,8 @@ async function calculateRoute(start,end){
   $("sceneStatus").textContent="ROUTE READY";
 
   const tollPhrase=traffic.tollCount>0?` · ${traffic.tollCount} peajes est.`:``;
-  const readyText=`Ruta calculada (${formatDurationSpanish(route.duration)}${tollPhrase}). Gasolina: ${Math.round(fuelPercent)}%. ${weatherSummary.statusText}.`;
+  const readyText=`Ruta lista (${formatDurationSpanish(route.duration)}${tollPhrase}). Voz en modo silencioso hasta iniciar o detectar peligro.`;
   show(readyText);
-  say(`Ruta calculada. Tiempo estimado ${formatDurationSpanish(route.duration)}.`);
 
  }catch(error){
   console.error(error);
@@ -1262,7 +1256,7 @@ function disposeGroup(group){
 }
 
 /* =====================================================
-   9. AUTOMÓVIL, TRÁFICO (ADAS) Y PELIGROS EN CARRETERA
+   9. AUTOMÓVIL, TRÁFICO VISIBLE EN PISTA (ADELANTE/ATRÁS) Y PELIGROS
 ===================================================== */
 
 const VEHICLE_SPECS={
@@ -1282,31 +1276,48 @@ function updateVehicleLabel(){
 
 function buildTrafficVehicleMesh(colorHex){
  const group=new THREE.Group();
- const bodyMat=new THREE.MeshStandardMaterial({color:colorHex,metalness:.65,roughness:.3});
- const cabinMat=new THREE.MeshStandardMaterial({color:0x132638,metalness:.4,roughness:.2});
- const wheelMat=new THREE.MeshStandardMaterial({color:0x0b0e12,roughness:.85});
+ const bodyMat=new THREE.MeshPhysicalMaterial({
+  color:colorHex,
+  metalness:.72,
+  roughness:.24,
+  clearcoat:.9
+ });
+ const cabinMat=new THREE.MeshStandardMaterial({color:0x102233,metalness:.45,roughness:.18});
+ const wheelMat=new THREE.MeshStandardMaterial({color:0x090c10,roughness:.85});
 
- const lower=new THREE.Mesh(new THREE.BoxGeometry(1.85,.65,4.4),bodyMat);
- lower.position.y=.62;
+ const lower=new THREE.Mesh(new THREE.BoxGeometry(1.92,.68,4.55),bodyMat);
+ lower.position.y=.64;
  lower.castShadow=true;
+ lower.receiveShadow=true;
  group.add(lower);
 
- const upper=new THREE.Mesh(new THREE.BoxGeometry(1.52,.52,2.25),cabinMat);
- upper.position.set(0,1.15,.1);
+ const upper=new THREE.Mesh(new THREE.BoxGeometry(1.58,.54,2.35),cabinMat);
+ upper.position.set(0,1.18,.08);
+ upper.castShadow=true;
  group.add(upper);
 
- const tailMat=new THREE.MeshBasicMaterial({color:0xff2a55});
- const tail=new THREE.Mesh(new THREE.BoxGeometry(1.4,.12,.06),tailMat);
- tail.position.set(0,.72,2.21);
+ // Luces traseras rojas intensas
+ const tailMat=new THREE.MeshBasicMaterial({color:0xff244f});
+ const tail=new THREE.Mesh(new THREE.BoxGeometry(1.5,.14,.08),tailMat);
+ tail.position.set(0,.74,2.29);
  group.add(tail);
 
- const headMat=new THREE.MeshBasicMaterial({color:0xe0f8ff});
- const head=new THREE.Mesh(new THREE.BoxGeometry(1.4,.10,.06),headMat);
- head.position.set(0,.72,-2.21);
+ // Faros delanteros brillantes
+ const headMat=new THREE.MeshBasicMaterial({color:0xe8fbff});
+ const head=new THREE.Mesh(new THREE.BoxGeometry(1.5,.12,.08),headMat);
+ head.position.set(0,.74,-2.29);
  group.add(head);
 
- [[-0.92,.36,1.35],[0.92,.36,1.35],[-0.92,.36,-1.35],[0.92,.36,-1.35]].forEach(([x,y,z])=>{
-  const w=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,16),wheelMat);
+ // Baliza superior sutil para visibilidad clara en la pista
+ const roofBar=new THREE.Mesh(
+  new THREE.BoxGeometry(.95,.06,.16),
+  new THREE.MeshBasicMaterial({color:0x00dfff})
+ );
+ roofBar.position.set(0,1.48,.05);
+ group.add(roofBar);
+
+ [[-0.95,.38,1.42],[0.95,.38,1.42],[-0.95,.38,-1.42],[0.95,.38,-1.42]].forEach(([x,y,z])=>{
+  const w=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.26,18),wheelMat);
   w.rotation.z=Math.PI/2;
   w.position.set(x,y,z);
   group.add(w);
@@ -1320,24 +1331,38 @@ function spawnRoadTraffic(curve){
  if(!curve)return;
 
  const length=curve.getLength();
- const colors=[0x8fa4b8,0xd94e67,0x3b82f6,0xeab308,0x94a3b8];
- const count=Math.min(10,Math.max(4,Math.floor(length/220)));
+ const colors=[0x94a3b8,0xef4444,0x3b82f6,0xf59e0b,0x10b981,0xe2e8f0];
+ // Asegura autos visibles cerca del inicio (tanto adelante como detrás) y a lo largo de toda la vía
+ const basePlacements=[
+  {distMeters:34,laneOffset:0,speedRatio:0.72,role:"front-close"},
+  {distMeters:18,laneOffset:-2.15,speedRatio:0.95,role:"left-lane"},
+  {distMeters:75,laneOffset:2.15,speedRatio:0.88,role:"right-lane"},
+  {distMeters:140,laneOffset:0,speedRatio:0.76,role:"front-mid"}
+ ];
 
- for(let i=0;i<count;i++){
-  const mesh=buildTrafficVehicleMesh(colors[i%colors.length]);
-  const sameLane=i%2===0;
-  const startT=Math.min(.92,.035+(i+1)*(0.75/(count+1)));
-  const laneOffset=sameLane?0:(i%4===1?-2.1:2.1);
-  const speedRatio=sameLane?0.62:0.85;
+ const extraCount=Math.min(10,Math.max(4,Math.floor(length/240)));
+ for(let i=0;i<extraCount;i++){
+  const dist=220+(i+1)*((Math.max(600,length)-250)/(extraCount+1));
+  basePlacements.push({
+   distMeters:dist,
+   laneOffset:i%3===0?0:(i%3===1?-2.15:2.15),
+   speedRatio:i%2===0?0.74:1.18,
+   role:i%2===0?"front":"rear-fast"
+  });
+ }
 
+ basePlacements.forEach((cfg,idx)=>{
+  const t=Math.min(.95,Math.max(.002,cfg.distMeters/Math.max(100,length)));
+  const mesh=buildTrafficVehicleMesh(colors[idx%colors.length]);
   world.add(mesh);
   trafficVehicles.push({
    mesh,
-   t:startT,
-   laneOffset,
-   speedRatio
+   t,
+   laneOffset:cfg.laneOffset,
+   speedRatio:cfg.speedRatio,
+   role:cfg.role
   });
- }
+ });
 }
 
 function spawnRoadHazards(curve){
@@ -1396,7 +1421,7 @@ function updateRoadHazards(t){
     h.announced=true;
     const msg=`Peligro en carretera: ${h.label}. Reduzca la velocidad.`;
     show(msg);
-    say(msg,0,true);
+    say(msg,0,false,"critical");
    }
   }
  }
@@ -1412,17 +1437,31 @@ function updateRoadHazards(t){
 
 function updateRoadTraffic(delta){
  if(!routeCurve||!trafficVehicles.length){
-  $("radarCue").textContent="RADAR: DESPEJADO";
+  $("radarCue").textContent="RADAR 360°: DESPEJADO";
   $("radarCue").classList.remove("alert");
   return;
  }
 
- let minDistance=Infinity;
+ const forwardDir=new THREE.Vector3(-Math.sin(smoothYaw),0,-Math.cos(smoothYaw)).normalize();
+ const length=Math.max(100,routeCurve.getLength());
+
+ let closestFront=Infinity;
+ let closestRear=Infinity;
 
  for(const tv of trafficVehicles){
   if(simulation){
    tv.t+=(delta/simulationDuration)*tv.speedRatio;
-   if(tv.t>1)tv.t=0.02;
+   // Si un auto quedó muy atrás, reaparece detrás para simular tráfico continuo que se aproxima
+   if(tv.t<progress-(120/length)){
+    tv.t=Math.max(0.001,progress-(36/length));
+    tv.laneOffset=0;
+    tv.speedRatio=1.28;
+   }
+   // Si un auto quedó muy adelante, vuelve a ubicarse delante para mantener tráfico visible
+   if(tv.t>1||tv.t>progress+(240/length)){
+    tv.t=Math.min(0.98,progress+(48/length));
+    tv.speedRatio=0.72;
+   }
   }
 
   const pt=routeCurve.getPointAt(tv.t);
@@ -1433,28 +1472,48 @@ function updateRoadTraffic(delta){
   tv.mesh.position.set(pos.x,.035,pos.z);
   tv.mesh.rotation.y=Math.atan2(-dir.x,-dir.z);
 
-  const distToPlayer=tv.mesh.position.distanceTo(car.position);
-  if(distToPlayer<minDistance)minDistance=distToPlayer;
+  const rel=tv.mesh.position.clone().sub(car.position);
+  const dist=rel.length();
+  const longitudinal=rel.dot(forwardDir);
+
+  if(longitudinal>=0){
+   if(dist<closestFront)closestFront=dist;
+  }else{
+   if(dist<closestRear)closestRear=dist;
+  }
  }
 
- if(Number.isFinite(minDistance)&&minDistance<13.5){
-  const meters=Math.max(2,Math.round(minDistance-4.5));
-  $("radarCue").textContent=`PROXIMIDAD: ! ${meters} m`;
+ const now=performance.now();
+ const rearDanger=Number.isFinite(closestRear)&&closestRear<14.5;
+ const frontDanger=Number.isFinite(closestFront)&&closestFront<14.5;
+
+ if(rearDanger){
+  const meters=Math.max(2,Math.round(closestRear-4.5));
+  $("radarCue").textContent=`ATRÁS: ! AUTO MUY CERCA (${meters} m)`;
   $("radarCue").classList.add("alert");
 
-  const now=performance.now();
-  if(simulation&&(!proximityAlertActive||now-lastProximityAlertTime>9000)){
-   proximityAlertActive=true;
-   lastProximityAlertTime=now;
-   const alertText=`Precaución, vehículo muy cerca a ${meters} metros de su auto.`;
+  if(simulation&&now-lastRearAlertTime>10000){
+   lastRearAlertTime=now;
+   const alertText=`Atención, auto detrás de usted muy cerca, a ${meters} metros.`;
    show(alertText);
-   say(alertText,0,true);
+   say(alertText,0,false,"critical");
+  }
+ }else if(frontDanger){
+  const meters=Math.max(2,Math.round(closestFront-4.5));
+  $("radarCue").textContent=`ADELANTE: ! AUTO CERCA (${meters} m)`;
+  $("radarCue").classList.add("alert");
+
+  if(simulation&&now-lastFrontAlertTime>10000){
+   lastFrontAlertTime=now;
+   const alertText=`Precaución, auto cerca adelante, a ${meters} metros.`;
+   show(alertText);
+   say(alertText,0,false,"critical");
   }
  }else{
-  proximityAlertActive=false;
-  const displayDist=Number.isFinite(minDistance)&&minDistance<120
-   ?`RADAR: ${Math.round(minDistance)} m`
-   :"RADAR: DESPEJADO";
+  const nearest=Math.min(closestFront,closestRear);
+  const displayDist=Number.isFinite(nearest)&&nearest<140
+   ?`RADAR 360°: ${Math.round(nearest)} m`
+   :"RADAR 360°: DESPEJADO";
   $("radarCue").textContent=displayDist;
   $("radarCue").classList.remove("alert");
  }
@@ -1902,7 +1961,7 @@ function updateCar(t,delta=.016){
   wheel.rotation.x-=wheelAngleDelta;
  });
 
- const behind=new THREE.Vector3(0,5.4,12.5).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
+ const behind=new THREE.Vector3(0,5.6,13.2).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
  const desired=car.position.clone().add(behind);
 
  if(!cameraInitialized){
@@ -1946,7 +2005,7 @@ function createDemoRoad(){
  $("sceneStatus").textContent="3D DEMO READY";
  $("turnCue").textContent="MANIOBRA: --";
  $("etaCue").textContent="RESTA: --";
- show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver ruta, gasolina, grifos y radar ADAS.");
+ show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver tráfico en pista y alertas solo de peligro.");
 }
 
 /* =====================================================
@@ -1961,10 +2020,10 @@ function getVisualSimulationDuration(lengthMeters){
 function beginDrivingNow(){
  routeManeuvers.forEach(m=>{m.announced=false;});
  roadHazards.forEach(h=>{h.announced=false;});
- announcedEtaMilestones.clear();
  trafficSummary.trafficAnnounced=false;
  weatherSummary.rainAnnounced=false;
- proximityAlertActive=false;
+ lastFrontAlertTime=0;
+ lastRearAlertTime=0;
  lowFuelAnnounced=false;
 
  startingSequence=false;
@@ -1991,11 +2050,9 @@ function beginDrivingNow(){
  updateRoadHazards(0);
  syncMapVehicle(routeCoordinates,0,smoothYaw);
  updateTurnGuidance(0,lengthMeters);
- updateEtaGuidance(0);
+ updateEtaAndSafetyAlerts(0);
 
- const startMsg=`Conducción iniciada. Estamos a ${formatDurationSpanish(routeDurationSeconds)} de su destino.`;
- show(startMsg);
- say(startMsg);
+ show(`Conducción iniciada hacia ${destinationName||"su destino"}. Modo silencioso activo.`);
 }
 
 function startSimulation(){
@@ -2011,7 +2068,7 @@ function startSimulation(){
 
  const beltMsg="Antes de conducir, por favor colóquese el cinturón de seguridad.";
  show(beltMsg);
- say(beltMsg,0,true);
+ say(beltMsg,0,true,"critical");
 
  startDriveTimer=setTimeout(()=>{
   if(startingSequence)beginDrivingNow();
@@ -2048,7 +2105,6 @@ function animate(time){
 
   const lengthMeters=routeCurve.getLength();
 
-  // Consumo proporcional de gasolina durante la simulación
   const consumedFuel=Math.max(0,(progress-prevProgress)*28);
   fuelPercent=Math.max(0,fuelPercent-consumedFuel);
   updateFuelUI();
@@ -2062,12 +2118,12 @@ function animate(time){
    $("turnCue").textContent="MANIOBRA: DESTINO";
    $("etaCue").textContent="RESTA: 0 min";
    show("Simulación finalizada. Has llegado a tu destino.");
-   say("Has llegado a tu destino.");
+   say("Has llegado a tu destino.",0,false,"critical");
   }else{
    currentSpeedKmh=Math.min(115,(lengthMeters/simulationDuration)*3.6);
    $("speed").textContent=Math.round(currentSpeedKmh);
    updateTurnGuidance(progress,lengthMeters);
-   updateEtaGuidance(progress);
+   updateEtaAndSafetyAlerts(progress);
   }
 
   updateCar(progress,delta);
@@ -2138,8 +2194,7 @@ $("destination").addEventListener("keydown",event=>{
 $("voiceBtn").addEventListener("click",()=>{
  voiceEnabled=!voiceEnabled;
  $("voiceBtn").textContent=voiceEnabled?"♫ SILENCIAR VOZ":"♫ ACTIVAR VOZ";
- show(voiceEnabled?"Voz en español activada.":"Voz desactivada.");
- if(voiceEnabled)say("Asistente de voz activado.");
+ show(voiceEnabled?"Voz activada en modo alerta: solo hablará ante peligro o consulta.":"Voz desactivada.");
 });
 
 ["vehicleType","vehicleBrand","vehicleColor"].forEach(id=>{
