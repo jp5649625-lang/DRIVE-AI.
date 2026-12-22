@@ -162,7 +162,6 @@ body.day-mode #message{color:#123b63}
  background:rgba(4,16,30,0.84);border:1px solid rgba(0,223,255,0.35);
  padding:6px 10px;border-radius:7px;
 }
-/* Radar Circular 360° Futurista */
 .radar-360-wrap{
  width:154px;height:154px;
  border-radius:50%;
@@ -176,7 +175,6 @@ body.day-mode #message{color:#123b63}
  width:146px;height:146px;
  border-radius:50%;display:block;
 }
-/* Cabina Interior Overlay (Modo Primera Persona) */
 .cockpit-overlay{
  position:absolute;inset:0;pointer-events:none;z-index:3;
  display:none;
@@ -214,7 +212,9 @@ body.day-mode #message{color:#123b63}
  display:flex;align-items:center;justify-content:center;
  box-shadow:0 4px 12px rgba(0,0,0,0.5);pointer-events:none;
 }
-/* Barra inferior futurista tipo panel DRIVE AI */
+.lane-controls{
+ display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px;
+}
 .dock-bar{
  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
  gap:8px;margin-top:12px;
@@ -436,7 +436,6 @@ body.day-mode #message{color:#123b63}
 <script type="module">
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import { RoomEnvironment } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js";
 
 /* =====================================================
    1. CONFIGURACIÓN GENERAL (AUTOPISTA DOBLE SENTIDO SEPARADO)
@@ -549,6 +548,7 @@ const map=new maplibregl.Map({
 });
 
 map.addControl(new maplibregl.NavigationControl());
+map.on("load",()=>map.resize());
 
 function drawMapRoute(geometry,lineColor="#00dfff"){
  const draw=()=>{
@@ -1342,7 +1342,7 @@ async function calculateRoute(start,end){
 }
 
 /* =====================================================
-   7. MOTOR THREE.JS CON REFLEJOS REALISTAS (PMREM)
+   7. MOTOR THREE.JS (SIN DEPENDENCIAS EXTERNAS JSM)
 ===================================================== */
 
 const canvas=$("scene");
@@ -1354,19 +1354,15 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.22;
 
-const pmrem=new THREE.PMREMGenerator(renderer);
-const envTex=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
-
 const scene=new THREE.Scene();
-scene.environment=envTex;
 scene.background=new THREE.Color(0x0c1b2e);
 scene.fog=new THREE.FogExp2(0x0c1b2e,.00052);
 
 const camera=new THREE.PerspectiveCamera(56,1,.1,3000);
-const hemiLight=new THREE.HemisphereLight(0xd9f0ff,0x1a2836,2.2);
+const hemiLight=new THREE.HemisphereLight(0xd9f0ff,0x1a2836,2.3);
 scene.add(hemiLight);
 
-const sunlight=new THREE.DirectionalLight(0xf0f8ff,2.7);
+const sunlight=new THREE.DirectionalLight(0xf0f8ff,2.8);
 sunlight.position.set(-32,62,38);
 sunlight.castShadow=true;
 sunlight.shadow.mapSize.set(2048,2048);
@@ -1375,6 +1371,10 @@ sunlight.shadow.camera.right=45;
 sunlight.shadow.camera.top=45;
 sunlight.shadow.camera.bottom=-45;
 scene.add(sunlight);
+
+const rimLight=new THREE.DirectionalLight(0x00dfff,1.25);
+rimLight.position.set(25,18,-35);
+scene.add(rimLight);
 
 const world=new THREE.Group();
 scene.add(world);
@@ -1437,7 +1437,6 @@ function createFutureTrackTexture(){
   ctx.fillStyle=`rgba(${shade},${shade+6},${shade+12},${alpha})`;
   ctx.fillRect(x,y,size,size);
  }
- // Marcas de desgaste de neumáticos
  ctx.fillStyle="rgba(10,14,19,0.28)";
  ctx.fillRect(72,0,34,512);
  ctx.fillRect(156,0,34,512);
@@ -1461,7 +1460,6 @@ function createLaneCarpetTexture(){
  ctx.fillStyle=grad;
  ctx.fillRect(26,0,204,512);
 
- // Chevrons luminosos tipo panel DRIVE AI
  ctx.strokeStyle="rgba(185, 250, 255, 0.92)";
  ctx.lineWidth=14;
  ctx.lineCap="round";
@@ -1540,8 +1538,8 @@ function updateVehicleLabel(){
 
 function buildActorMesh(kind,colorHex){
  const group=new THREE.Group();
- const paint=new THREE.MeshPhysicalMaterial({color:colorHex,metalness:.78,roughness:.2,clearcoat:.95,envMapIntensity:1.4});
- const dark=new THREE.MeshStandardMaterial({color:0x0f1924,metalness:.65,roughness:.18});
+ const paint=new THREE.MeshPhysicalMaterial({color:colorHex,metalness:.72,roughness:.24,clearcoat:.9});
+ const dark=new THREE.MeshStandardMaterial({color:0x0f1924,metalness:.62,roughness:.2});
  const tire=new THREE.MeshStandardMaterial({color:0x090c10,roughness:.88});
  const tailLight=new THREE.MeshBasicMaterial({color:0xff244f});
  const headLight=new THREE.MeshBasicMaterial({color:0xe8fbff});
@@ -2098,10 +2096,10 @@ function createCar(){
  wheelRadius=spec.wheelRadius;
 
  const paint=new THREE.MeshPhysicalMaterial({
-  color,metalness:.86,roughness:.18,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:1.6
+  color,metalness:.82,roughness:.2,clearcoat:1,clearcoatRoughness:.1
  });
  const glass=new THREE.MeshPhysicalMaterial({
-  color:0x0c1d2c,metalness:.75,roughness:.08,clearcoat:1,envMapIntensity:1.8
+  color:0x0c1d2c,metalness:.7,roughness:.1,clearcoat:1
  });
  const black=material(0x0c1117,.45,.55);
  const rubber=material(0x080a0d,.12,.86);
@@ -2143,16 +2141,13 @@ function createCar(){
   addBox(car,spec.width*.54,.065,halfLen*.44,0,cabin.position.y+.03,-halfLen*.06,paint);
  }
 
- // Difusor trasero deportivo y escapes metálicos
  addBox(car,spec.width*.88,.18,.30,0,.38+lift,halfLen*.95,black);
  addBox(car,.34,.11,.12,-halfW*.62,.33+lift,halfLen*1.03,chrome);
  addBox(car,.34,.11,.12,halfW*.62,.33+lift,halfLen*1.03,chrome);
 
- // Faros delanteros y barra trasera LED continua
  addBox(car,spec.width*.68,.09,.06,0,.78+lift,-halfLen*.99,headBar);
  addBox(car,spec.width*.78,.12,.06,0,.75+lift,halfLen*.99,tailBar);
 
- // Placa trasera DRIVE AI
  const plateMesh=new THREE.Mesh(
   new THREE.PlaneGeometry(.66,.17),
   new THREE.MeshBasicMaterial({map:plateTexture})
@@ -2188,7 +2183,6 @@ function createCar(){
  const underglow=new THREE.Mesh(new THREE.BoxGeometry(spec.width*.84,.025,halfLen*1.22),new THREE.MeshBasicMaterial({color:0x00dfff,transparent:true,opacity:.28}));
  underglow.position.y=.17+lift*.5;car.add(underglow);
 
- // Alfombra AR con chevrons animados sobre el carril
  const carpetGeo=new THREE.PlaneGeometry(2.75,30);
  carpetGeo.rotateX(-Math.PI/2);
  const carpetMat=new THREE.MeshBasicMaterial({
@@ -2326,11 +2320,9 @@ function create3DRoad(coords,isRealRoute=false){
  buildCarriagewaySurface(roadSamples,-8.2,-0.8);
  buildCarriagewaySurface(roadSamples,0.8,8.2);
 
- // Barrera central Jersey + franja luminosa
  createStrip(roadSamples,0,1.25,0xcbd5e1,.38,"standard");
  createStrip(roadSamples,0,.18,0x00dfff,.76,"basic");
 
- // Bordes y líneas amarillas de calzada
  createStrip(roadSamples,-8.2,.24,0xf8fafc,.075);
  createStrip(roadSamples,-0.8,.20,0xffbe0b,.075);
  createStrip(roadSamples,0.8,.20,0xffbe0b,.075);
@@ -2339,7 +2331,6 @@ function create3DRoad(coords,isRealRoute=false){
  addDashedDivider(curve,length,-4.45);
  addDashedDivider(curve,length,4.45);
 
- // Pórticos elevados tipo autopista
  const bridgeMat=new THREE.MeshStandardMaterial({color:0x334155,metalness:.65,roughness:.35});
  [0.14,0.42,0.72].forEach(bt=>{
   if(bt>=0.98)return;
@@ -2630,6 +2621,7 @@ function resize(){
  renderer.setSize(width,height,false);
  camera.aspect=width/height;
  camera.updateProjectionMatrix();
+ map.resize();
 }
 
 if("ResizeObserver" in window){
@@ -2665,8 +2657,8 @@ $("themeBtn").addEventListener("click",()=>{
  document.body.classList.toggle("day-mode",isDayMode);
  scene.background=new THREE.Color(isDayMode?0x7fb5e6:0x0c1b2e);
  scene.fog.color.setHex(isDayMode?0x7fb5e6:0x0c1b2e);
- hemiLight.intensity=isDayMode?2.6:2.2;
- sunlight.intensity=isDayMode?3.1:2.7;
+ hemiLight.intensity=isDayMode?2.8:2.3;
+ sunlight.intensity=isDayMode?3.2:2.8;
 });
 
 $("centerVehicleBtn").addEventListener("click",()=>{
