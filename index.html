@@ -47,6 +47,19 @@ h3{
  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
  gap:10px;
 }
+.fuel-row{
+ display:grid;grid-template-columns:2fr 1fr 1fr;
+ gap:10px;align-items:center;margin-top:12px;
+}
+.fuel-wrap{
+ background:#0b1b2e;border:1px solid #294963;
+ border-radius:8px;padding:10px 12px;
+}
+.fuel-label{
+ display:flex;justify-content:space-between;
+ font-size:11px;color:#a8eaff;margin-bottom:6px;
+}
+input[type="range"]{width:100%;accent-color:var(--green);cursor:pointer}
 input,select,button{
  width:100%;min-width:0;padding:13px;
  border-radius:8px;border:1px solid #294963;
@@ -92,7 +105,7 @@ button.stop{background:#852c43}
 .hud-bottom span{
  color:#b4d8e9;font-size:9px;letter-spacing:1.5px;
 }
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
 .metric{
  background:#10243a;border:1px solid #254761;
  padding:15px 8px;border-radius:10px;text-align:center;
@@ -100,11 +113,14 @@ button.stop{background:#852c43}
 .metric strong{
  display:block;font-size:24px;color:var(--cyan);margin-bottom:7px;
 }
+.metric strong.low{color:var(--warn)}
 .metric small{color:#8caec4;font-size:9px;letter-spacing:1px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
 
 @media(max-width:1100px){
  .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metrics{grid-template-columns:repeat(3,1fr)}
+ .fuel-row{grid-template-columns:1fr}
 }
 @media(max-width:850px){
  .vehicle-layout{grid-template-columns:1fr}
@@ -134,7 +150,7 @@ button.stop{background:#852c43}
 
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente</h3>
- <div class="subtitle">DESTINATION CONTROL · GPS · ADAS RADAR · HAZARD &amp; VOICE ASSISTANT</div>
+ <div class="subtitle">DESTINATION CONTROL · GPS · ADAS RADAR · FUEL &amp; VOICE ASSISTANT</div>
  <div class="controls">
   <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
@@ -142,7 +158,18 @@ button.stop{background:#852c43}
   <button id="voiceBtn" class="secondary">♫ ACTIVAR VOZ</button>
   <button id="askBtn" class="secondary">🎙 PREGUNTAR AL GPS</button>
  </div>
- <div id="message">DRIVE AI conectado. Radar ADAS, alertas de peligro, clima y entorno 3D preparados.</div>
+ <div class="fuel-row">
+  <div class="fuel-wrap">
+   <div class="fuel-label">
+    <span>NIVEL DE GASOLINA</span>
+    <strong id="fuelText">65%</strong>
+   </div>
+   <input id="fuelLevel" type="range" min="0" max="100" value="65">
+  </div>
+  <button id="stationBtn" class="secondary">⛽ GRIFO MÁS CERCANO</button>
+  <button id="refuelBtn" class="secondary">⚡ RECARGAR 100%</button>
+ </div>
+ <div id="message">DRIVE AI conectado. Control de combustible, grifos, radar ADAS y entorno 3D listos.</div>
 </section>
 
 <section class="vehicle-layout">
@@ -150,7 +177,7 @@ button.stop{background:#852c43}
  <div class="panel">
   <h3>◈ Mapa inteligente</h3>
   <div id="map"></div>
-  <div class="vehicle-info">MAPA DIGITAL · RUTA GPS · TRÁFICO Y PEAJES</div>
+  <div class="vehicle-info">MAPA DIGITAL · RUTA GPS · TRÁFICO, PEAJES Y GRIFOS</div>
  </div>
 
  <div class="panel">
@@ -160,6 +187,7 @@ button.stop{background:#852c43}
    <div class="hud-top">
     <div class="hud-tag" id="turnCue">MANIOBRA: --</div>
     <div class="hud-tag" id="etaCue">RESTA: --</div>
+    <div class="hud-tag" id="fuelCue">GASOLINA: 65%</div>
     <div class="hud-tag" id="weatherCue">CLIMA: DESPEJADO</div>
     <div class="hud-tag" id="radarCue">RADAR: DESPEJADO</div>
     <div class="hud-tag" id="hazardCue">PELIGRO: NINGUNO</div>
@@ -207,6 +235,7 @@ button.stop{background:#852c43}
   <div class="metric"><strong id="distance">--</strong><small>DISTANCIA</small></div>
   <div class="metric"><strong id="duration">--</strong><small>TIEMPO ESTIMADO</small></div>
   <div class="metric"><strong id="speed">0</strong><small>VELOCIDAD km/h</small></div>
+  <div class="metric"><strong id="fuelMetric">65%</strong><small>GASOLINA</small></div>
   <div class="metric"><strong id="gpsStatus">OFF</strong><small>GPS REAL</small></div>
  </div>
  <div class="actions">
@@ -241,9 +270,18 @@ proj4.defs("ECEF",ECEF_DEF);
 
 const DEFAULT_ORIGIN=[-76.2504,-13.8333]; // Paracas, Ica
 
+const FALLBACK_STATIONS=[
+ {name:"Grifo Primax Paracas",coords:[-76.2462,-13.8385]},
+ {name:"Estación Repsol Pisco",coords:[-76.2035,-13.7104]},
+ {name:"Grifo Pecsa Chincha",coords:[-76.1355,-13.4182]},
+ {name:"Grifo Primax Cañete",coords:[-76.3858,-13.0792]}
+];
+
 let currentPosition=null;
 let marker=null;
 let destinationMarker=null;
+let stationMarker=null;
+let nearestStation=null;
 let destinationName="";
 let routeCoordinates=[];
 let routeManeuvers=[];
@@ -265,6 +303,10 @@ let pendingVoiceTimer=null;
 let startDriveTimer=null;
 let recognition=null;
 let isListening=false;
+
+/* Combustible */
+let fuelPercent=65;
+let lowFuelAnnounced=false;
 
 /* Estado de tráfico, peajes, clima, peligros y radar ADAS */
 let trafficSummary={
@@ -352,7 +394,7 @@ function syncMapVehicle(coords,t,yawRad){
 }
 
 /* =====================================================
-   3. VOZ, HORA EXACTA, PELIGROS Y PREGUNTAS DEL CONDUCTOR
+   3. VOZ, COMBUSTIBLE, GRIFOS Y PREGUNTAS
 ===================================================== */
 
 function say(text,delayMs=0,force=false){
@@ -371,6 +413,110 @@ function say(text,delayMs=0,force=false){
   pendingVoiceTimer=setTimeout(speakNow,delayMs);
  }else{
   speakNow();
+ }
+}
+
+function haversineMeters(a,b){
+ const R=6371000;
+ const toRad=d=>d*Math.PI/180;
+ const dLat=toRad(b[1]-a[1]);
+ const dLon=toRad(b[0]-a[0]);
+ const lat1=toRad(a[1]);
+ const lat2=toRad(b[1]);
+ const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+ return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+
+function getActiveVehicleCoords(){
+ if(routeCoordinates&&routeCoordinates.length>1){
+  const idx=Math.min(routeCoordinates.length-1,Math.max(0,Math.floor(progress*(routeCoordinates.length-1))));
+  return routeCoordinates[idx];
+ }
+ return currentPosition||DEFAULT_ORIGIN;
+}
+
+async function findNearestGasStation(speakResult=true){
+ const origin=getActiveVehicleCoords();
+ show("Buscando la gasolinera más cercana...");
+
+ let best=null;
+
+ try{
+  const query=encodeURIComponent(
+   `[out:json][timeout:8];(node["amenity"="fuel"](around:35000,${origin[1]},${origin[0]});way["amenity"="fuel"](around:35000,${origin[1]},${origin[0]}););out center 12;`
+  );
+  const res=await fetch(`https://overpass-api.de/api/interpreter?data=${query}`);
+  if(res.ok){
+   const data=await res.json();
+   const elements=data.elements||[];
+   for(const el of elements){
+    const lat=el.lat??el.center?.lat;
+    const lon=el.lon??el.center?.lon;
+    if(typeof lat!=="number"||typeof lon!=="number")continue;
+    const distMeters=haversineMeters(origin,[lon,lat]);
+    const name=el.tags?.name||el.tags?.brand||"Estación de servicio";
+    if(!best||distMeters<best.distMeters){
+     best={name,coords:[lon,lat],distMeters};
+    }
+   }
+  }
+ }catch(err){
+  console.warn("Overpass no disponible, usando respaldo:",err);
+ }
+
+ if(!best){
+  for(const st of FALLBACK_STATIONS){
+   const distMeters=haversineMeters(origin,st.coords);
+   if(!best||distMeters<best.distMeters){
+    best={...st,distMeters};
+   }
+  }
+ }
+
+ nearestStation=best;
+
+ if(stationMarker)stationMarker.remove();
+ const el=document.createElement("div");
+ el.style.cssText=
+  "width:22px;height:22px;border:3px solid #050b15;border-radius:50%;background:#00ffc3;box-shadow:0 0 16px #00ffc3;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:#050b15";
+ el.textContent="⛽";
+ stationMarker=new maplibregl.Marker({element:el})
+  .setLngLat(best.coords)
+  .setPopup(new maplibregl.Popup().setText(`${best.name} (${(best.distMeters/1000).toFixed(1)} km)`))
+  .addTo(map);
+
+ map.easeTo({center:best.coords,zoom:Math.max(map.getZoom(),11),duration:800});
+
+ const kmText=(best.distMeters/1000).toFixed(1);
+ const msg=`Gasolinera más cercana: ${best.name}, a ${kmText} kilómetros.`;
+ show(msg);
+ if(speakResult)say(`La gasolinera más cercana es ${best.name}, a ${kmText} kilómetros.`,0,true);
+ return best;
+}
+
+function updateFuelUI(){
+ const rounded=Math.max(0,Math.min(100,Math.round(fuelPercent)));
+ $("fuelLevel").value=String(rounded);
+ $("fuelText").textContent=`${rounded}%`;
+ $("fuelMetric").textContent=`${rounded}%`;
+ $("fuelCue").textContent=`GASOLINA: ${rounded}%`;
+
+ const isLow=rounded<=20;
+ $("fuelMetric").classList.toggle("low",isLow);
+ $("fuelCue").classList.toggle("alert",isLow);
+
+ if(!isLow){
+  lowFuelAnnounced=false;
+ }else if(simulation&&!lowFuelAnnounced){
+  lowFuelAnnounced=true;
+  findNearestGasStation(false).then(st=>{
+   const kmText=st?(st.distMeters/1000).toFixed(1):null;
+   const alertMsg=st
+    ?`Atención, es necesario recargar combustible. Queda ${rounded}% de gasolina. El punto más cercano es ${st.name}, a ${kmText} kilómetros.`
+    :`Atención, es necesario recargar combustible. Queda ${rounded}% de gasolina.`;
+   show(alertMsg);
+   say(alertMsg,0,true);
+  });
  }
 }
 
@@ -504,17 +650,6 @@ async function fetchRouteWeather(start,end){
  }
 }
 
-function haversineMeters(a,b){
- const R=6371000;
- const toRad=d=>d*Math.PI/180;
- const dLat=toRad(b[1]-a[1]);
- const dLon=toRad(b[0]-a[0]);
- const lat1=toRad(a[1]);
- const lat2=toRad(b[1]);
- const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
- return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
-}
-
 function mapModifierToInstruction(modifier,type){
  if(type==="arrive")return{phrase:"Ha llegado a su destino",shortLabel:"DESTINO"};
  if(!modifier)return{phrase:"Continúe recto",shortLabel:"RECTO"};
@@ -591,8 +726,19 @@ function getNextManeuver(t,totalMeters){
  return nextManeuver?{maneuver:nextManeuver,remainingMeters:Math.max(0,remaining)}:null;
 }
 
-function answerDriverQuestion(transcript){
+async function answerDriverQuestion(transcript){
  const q=(transcript||"").toLowerCase().trim();
+
+ if(q.includes("gasolina")||q.includes("combustible")||q.includes("grifo")||q.includes("gasolinera")||q.includes("tanque")){
+  const rounded=Math.round(fuelPercent);
+  const st=nearestStation||await findNearestGasStation(false);
+  const needRefuel=rounded<=20?" Es necesario recargar combustible.":"";
+  const stText=st?` El punto más cercano es ${st.name}, a ${(st.distMeters/1000).toFixed(1)} kilómetros.`:"";
+  const reply=`Tiene ${rounded}% de gasolina.${needRefuel}${stText}`;
+  show(`Conductor: "${transcript}" → GPS: ${reply}`);
+  say(reply,0,true);
+  return;
+ }
 
  if(q.includes("hora")||q.includes("reloj")||q.includes("qué hora")||q.includes("que hora")){
   const exact=formatExactTimeSpanish();
@@ -653,7 +799,7 @@ function answerDriverQuestion(transcript){
 function toggleVoiceQuestion(){
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SpeechRecognition){
-  answerDriverQuestion("cuanto tiempo falta");
+  answerDriverQuestion("cuanta gasolina tengo");
   return;
  }
 
@@ -671,7 +817,7 @@ function toggleVoiceQuestion(){
   isListening=true;
   $("askBtn").classList.add("listening");
   $("askBtn").textContent="🎙 ESCUCHANDO...";
-  show("Escuchando tu pregunta al GPS (hora, tiempo, tráfico, clima, peligros o giro)...");
+  show("Escuchando tu pregunta al GPS (gasolina, grifo, hora, tiempo, tráfico, clima o peligros)...");
  };
 
  recognition.onresult=event=>{
@@ -680,8 +826,8 @@ function toggleVoiceQuestion(){
  };
 
  recognition.onerror=()=>{
-  show("No pude escuchar tu pregunta. Consultando el tiempo restante...");
-  answerDriverQuestion("cuanto tiempo falta");
+  show("No pude escuchar tu pregunta. Consultando combustible y tiempo...");
+  answerDriverQuestion("cuanta gasolina tengo");
  };
 
  recognition.onend=()=>{
@@ -870,7 +1016,7 @@ async function calculateRoute(start,end){
   currentSpeedKmh=0;
   $("speed").textContent="0";
 
-  show("Calculando ruta, tráfico y clima...");
+  show("Calculando ruta, tráfico, clima y grifos...");
 
   const url=
    `https://router.project-osrm.org/route/v1/driving/`+
@@ -916,7 +1062,10 @@ async function calculateRoute(start,end){
   $("duration").textContent=formatDurationSpanish(route.duration);
   $("etaCue").textContent=formatEtaBadge(route.duration);
 
-  await fetchRouteWeather(start,end);
+  await Promise.all([
+   fetchRouteWeather(start,end),
+   findNearestGasStation(false)
+  ]);
 
   create3DRoad(routeCoordinates,true);
 
@@ -925,7 +1074,7 @@ async function calculateRoute(start,end){
   $("sceneStatus").textContent="ROUTE READY";
 
   const tollPhrase=traffic.tollCount>0?` · ${traffic.tollCount} peajes est.`:``;
-  const readyText=`Ruta calculada (${formatDurationSpanish(route.duration)}${tollPhrase}). ${weatherSummary.statusText}.`;
+  const readyText=`Ruta calculada (${formatDurationSpanish(route.duration)}${tollPhrase}). Gasolina: ${Math.round(fuelPercent)}%. ${weatherSummary.statusText}.`;
   show(readyText);
   say(`Ruta calculada. Tiempo estimado ${formatDurationSpanish(route.duration)}.`);
 
@@ -1797,7 +1946,7 @@ function createDemoRoad(){
  $("sceneStatus").textContent="3D DEMO READY";
  $("turnCue").textContent="MANIOBRA: --";
  $("etaCue").textContent="RESTA: --";
- show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver ruta, clima, peligros y radar ADAS.");
+ show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver ruta, gasolina, grifos y radar ADAS.");
 }
 
 /* =====================================================
@@ -1816,6 +1965,7 @@ function beginDrivingNow(){
  trafficSummary.trafficAnnounced=false;
  weatherSummary.rainAnnounced=false;
  proximityAlertActive=false;
+ lowFuelAnnounced=false;
 
  startingSequence=false;
  simulation=true;
@@ -1893,9 +2043,15 @@ function animate(time){
   const delta=Math.min((time-lastFrame)/1000,.04);
   lastFrame=time;
 
+  const prevProgress=progress;
   progress+=delta/simulationDuration;
 
   const lengthMeters=routeCurve.getLength();
+
+  // Consumo proporcional de gasolina durante la simulación
+  const consumedFuel=Math.max(0,(progress-prevProgress)*28);
+  fuelPercent=Math.max(0,fuelPercent-consumedFuel);
+  updateFuelUI();
 
   if(progress>=1){
    progress=1;
@@ -1959,6 +2115,21 @@ $("searchBtn").addEventListener("click",searchDestination);
 $("simulateBtn").addEventListener("click",startSimulation);
 $("stopBtn").addEventListener("click",stopSimulation);
 $("askBtn").addEventListener("click",toggleVoiceQuestion);
+$("stationBtn").addEventListener("click",()=>findNearestGasStation(true));
+
+$("fuelLevel").addEventListener("input",e=>{
+ fuelPercent=Number(e.target.value);
+ updateFuelUI();
+});
+
+$("refuelBtn").addEventListener("click",()=>{
+ fuelPercent=100;
+ lowFuelAnnounced=false;
+ updateFuelUI();
+ const msg="Combustible recargado al 100%.";
+ show(msg);
+ say(msg,0,true);
+});
 
 $("destination").addEventListener("keydown",event=>{
  if(event.key==="Enter")searchDestination();
@@ -1980,6 +2151,7 @@ $("voiceBtn").addEventListener("click",()=>{
 
 $("vehicleModel").addEventListener("input",updateVehicleLabel);
 
+updateFuelUI();
 createDemoRoad();
 </script>
 </body>
