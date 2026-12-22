@@ -150,7 +150,7 @@ button.stop{background:#852c43}
 
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente</h3>
- <div class="subtitle">DESTINATION CONTROL · GPS · ADAS 360° RADAR · FUEL &amp; SMART VOICE</div>
+ <div class="subtitle">DESTINATION CONTROL · GPS · ADAS 360° CLASSIFIER · FUEL &amp; SMART VOICE</div>
  <div class="controls">
   <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
@@ -169,7 +169,7 @@ button.stop{background:#852c43}
   <button id="stationBtn" class="secondary">⛽ GRIFO MÁS CERCANO</button>
   <button id="refuelBtn" class="secondary">⚡ RECARGAR 100%</button>
  </div>
- <div id="message">DRIVE AI conectado. Voz silenciosa activa: solo habla ante peligro o consulta.</div>
+ <div id="message">DRIVE AI conectado. Detección sin colisiones activa para camiones, autos, motos, mototaxis, bicicletas y peatones.</div>
 </section>
 
 <section class="vehicle-layout">
@@ -189,16 +189,16 @@ button.stop{background:#852c43}
     <div class="hud-tag" id="etaCue">RESTA: --</div>
     <div class="hud-tag" id="fuelCue">GASOLINA: 65%</div>
     <div class="hud-tag" id="weatherCue">CLIMA: DESPEJADO</div>
-    <div class="hud-tag" id="radarCue">RADAR 360°: DESPEJADO</div>
+    <div class="hud-tag" id="radarCue">ADAS 360°: DESPEJADO</div>
     <div class="hud-tag" id="hazardCue">PELIGRO: NINGUNO</div>
     <div class="hud-tag" id="sceneStatus">3D DEMO READY</div>
    </div>
    <div class="hud-bottom">
     <span>NEURAL DRIVE · ADAS 360°</span>
-    <span>FUTURISTIC TRACK ENGINE</span>
+    <span>COLLISION-FREE TRACK ENGINE</span>
    </div>
   </div>
-  <div class="vehicle-info">ENTORNO 3D · TRÁFICO EN PISTA · RADAR DELANTERO Y TRASERO</div>
+  <div class="vehicle-info">ENTORNO 3D · CLASIFICACIÓN DE OBJETOS · SIN SUPERPOSICIÓN</div>
  </div>
 
 </section>
@@ -260,7 +260,6 @@ const $=id=>document.getElementById(id);
 const show=text=>$("message").textContent=text;
 
 const proj4=window.proj4;
-
 if(!proj4)throw new Error("No se pudo cargar PROJ4js.");
 
 const ECEF_DEF="+proj=geocent +datum=WGS84 +units=m +no_defs +type=crs";
@@ -291,6 +290,7 @@ let routeDurationSeconds=0;
 let simulation=false;
 let startingSequence=false;
 let progress=0;
+let playerDistMeters=0;
 let lastFrame=0;
 let lastMapSync=0;
 let simulationDuration=45;
@@ -325,10 +325,12 @@ let weatherSummary={
  rainAnnounced:false
 };
 
-const trafficVehicles=[];
+const trafficActors=[];
 const roadHazards=[];
 let lastFrontAlertTime=0;
 let lastRearAlertTime=0;
+let latestFrontActor=null;
+let latestRearActor=null;
 
 /* =====================================================
    2. MAPA
@@ -401,7 +403,6 @@ function say(text,delayMs=0,force=false,priority="normal"){
  if((!voiceEnabled&&!force)||!("speechSynthesis" in window))return;
 
  const now=performance.now();
- // Evita que hable demasiado seguido si no es una respuesta directa o emergencia
  if(!force&&priority!=="critical"&&now-lastSpokenAt<6500)return;
 
  if(pendingVoiceTimer)clearTimeout(pendingVoiceTimer);
@@ -736,6 +737,22 @@ function getNextManeuver(t,totalMeters){
 async function answerDriverQuestion(transcript){
  const q=(transcript||"").toLowerCase().trim();
 
+ if(q.includes("delante")||q.includes("frente")||q.includes("qué hay")||q.includes("que hay")){
+  const front=latestFrontActor;
+  const rear=latestRearActor;
+  let reply="No se detectan vehículos ni personas cerca en este momento.";
+  if(q.includes("detrás")||q.includes("detras")||q.includes("atrás")||q.includes("atras")){
+   reply=rear
+    ?`Detrás de usted hay un ${rear.label} a ${Math.max(2,Math.round(rear.gapMeters))} metros.`
+    :"No hay vehículos detrás cerca.";
+  }else if(front){
+   reply=`Al frente hay un ${front.label} a ${Math.max(2,Math.round(front.gapMeters))} metros.`;
+  }
+  show(`Conductor: "${transcript}" → GPS: ${reply}`);
+  say(reply,0,true);
+  return;
+ }
+
  if(q.includes("gasolina")||q.includes("combustible")||q.includes("grifo")||q.includes("gasolinera")||q.includes("tanque")){
   const rounded=Math.round(fuelPercent);
   const st=nearestStation||await findNearestGasStation(false);
@@ -806,7 +823,7 @@ async function answerDriverQuestion(transcript){
 function toggleVoiceQuestion(){
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SpeechRecognition){
-  answerDriverQuestion("cuanto tiempo falta");
+  answerDriverQuestion("que hay delante");
   return;
  }
 
@@ -824,7 +841,7 @@ function toggleVoiceQuestion(){
   isListening=true;
   $("askBtn").classList.add("listening");
   $("askBtn").textContent="🎙 ESCUCHANDO...";
-  show("Escuchando tu pregunta al GPS (tiempo, gasolina, hora, tráfico, clima o peligros)...");
+  show("Escuchando tu pregunta al GPS (qué hay delante/detrás, gasolina, hora, clima o peligros)...");
  };
 
  recognition.onresult=event=>{
@@ -833,8 +850,8 @@ function toggleVoiceQuestion(){
  };
 
  recognition.onerror=()=>{
-  show("No pude escuchar tu pregunta. Consultando el tiempo restante...");
-  answerDriverQuestion("cuanto tiempo falta");
+  show("No pude escuchar tu pregunta. Consultando radar frontal...");
+  answerDriverQuestion("que hay delante");
  };
 
  recognition.onend=()=>{
@@ -846,7 +863,6 @@ function toggleVoiceQuestion(){
  recognition.start();
 }
 
-/* Solo actualiza el HUD visualmente y habla ÚNICAMENTE ante peligro real (tráfico denso o lluvia) */
 function updateEtaAndSafetyAlerts(t){
  if(!routeDurationSeconds)return;
  const remainingSeconds=Math.max(0,(1-t)*routeDurationSeconds);
@@ -1069,7 +1085,7 @@ async function calculateRoute(start,end){
   $("sceneStatus").textContent="ROUTE READY";
 
   const tollPhrase=traffic.tollCount>0?` · ${traffic.tollCount} peajes est.`:``;
-  const readyText=`Ruta lista (${formatDurationSpanish(route.duration)}${tollPhrase}). Voz en modo silencioso hasta iniciar o detectar peligro.`;
+  const readyText=`Ruta lista (${formatDurationSpanish(route.duration)}${tollPhrase}). Detección sin colisiones activa.`;
   show(readyText);
 
  }catch(error){
@@ -1099,7 +1115,6 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.18;
 
 const scene=new THREE.Scene();
-
 scene.background=new THREE.Color(0x0b1522);
 scene.fog=new THREE.FogExp2(0x0b1522,.00065);
 
@@ -1147,7 +1162,6 @@ function createENUConverter(origin){
  const lon=origin[0]*Math.PI/180;
  const lat=origin[1]*Math.PI/180;
  const altitude=origin[2]||0;
-
  const ecefOrigin=geographicToECEF(origin[0],origin[1],altitude);
 
  const sinLon=Math.sin(lon);
@@ -1156,9 +1170,7 @@ function createENUConverter(origin){
  const cosLat=Math.cos(lat);
 
  return function(point){
-
   const ecef=geographicToECEF(point[0],point[1],point[2]||0);
-
   const dx=ecef.x-ecefOrigin.x;
   const dy=ecef.y-ecefOrigin.y;
   const dz=ecef.z-ecefOrigin.z;
@@ -1176,13 +1188,10 @@ function createENUConverter(origin){
 ===================================================== */
 
 function createFutureTrackTexture(){
-
  const c=document.createElement("canvas");
  c.width=512;
  c.height=512;
-
  const ctx=c.getContext("2d");
-
  ctx.fillStyle="#1c242e";
  ctx.fillRect(0,0,512,512);
 
@@ -1192,7 +1201,6 @@ function createFutureTrackTexture(){
   const shade=32+Math.random()*38;
   const alpha=.06+Math.random()*.14;
   const size=.6+Math.random()*1.5;
-
   ctx.fillStyle=`rgba(${shade},${shade+10},${shade+18},${alpha})`;
   ctx.fillRect(x,y,size,size);
  }
@@ -1211,7 +1219,6 @@ function createFutureTrackTexture(){
  texture.wrapT=THREE.RepeatWrapping;
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.anisotropy=8;
-
  return texture;
 }
 
@@ -1256,7 +1263,7 @@ function disposeGroup(group){
 }
 
 /* =====================================================
-   9. AUTOMÓVIL, TRÁFICO VISIBLE EN PISTA (ADELANTE/ATRÁS) Y PELIGROS
+   9. ACTORES 3D CLASIFICADOS (CAMIÓN, AUTO, MOTO, MOTOTAXI, BICI, PERSONA)
 ===================================================== */
 
 const VEHICLE_SPECS={
@@ -1274,93 +1281,107 @@ function updateVehicleLabel(){
  $("vehicleLabel").textContent=model?`${brand} ${model} · ${typeText}`:`${brand} · ${typeText}`;
 }
 
-function buildTrafficVehicleMesh(colorHex){
+function buildActorMesh(kind,colorHex){
  const group=new THREE.Group();
- const bodyMat=new THREE.MeshPhysicalMaterial({
-  color:colorHex,
-  metalness:.72,
-  roughness:.24,
-  clearcoat:.9
- });
- const cabinMat=new THREE.MeshStandardMaterial({color:0x102233,metalness:.45,roughness:.18});
- const wheelMat=new THREE.MeshStandardMaterial({color:0x090c10,roughness:.85});
+ const paint=new THREE.MeshPhysicalMaterial({color:colorHex,metalness:.68,roughness:.26,clearcoat:.8});
+ const dark=new THREE.MeshStandardMaterial({color:0x101c28,metalness:.4,roughness:.3});
+ const tire=new THREE.MeshStandardMaterial({color:0x090c10,roughness:.9});
+ const tailLight=new THREE.MeshBasicMaterial({color:0xff244f});
+ const headLight=new THREE.MeshBasicMaterial({color:0xe8fbff});
 
- const lower=new THREE.Mesh(new THREE.BoxGeometry(1.92,.68,4.55),bodyMat);
- lower.position.y=.64;
- lower.castShadow=true;
- lower.receiveShadow=true;
- group.add(lower);
-
- const upper=new THREE.Mesh(new THREE.BoxGeometry(1.58,.54,2.35),cabinMat);
- upper.position.set(0,1.18,.08);
- upper.castShadow=true;
- group.add(upper);
-
- // Luces traseras rojas intensas
- const tailMat=new THREE.MeshBasicMaterial({color:0xff244f});
- const tail=new THREE.Mesh(new THREE.BoxGeometry(1.5,.14,.08),tailMat);
- tail.position.set(0,.74,2.29);
- group.add(tail);
-
- // Faros delanteros brillantes
- const headMat=new THREE.MeshBasicMaterial({color:0xe8fbff});
- const head=new THREE.Mesh(new THREE.BoxGeometry(1.5,.12,.08),headMat);
- head.position.set(0,.74,-2.29);
- group.add(head);
-
- // Baliza superior sutil para visibilidad clara en la pista
- const roofBar=new THREE.Mesh(
-  new THREE.BoxGeometry(.95,.06,.16),
-  new THREE.MeshBasicMaterial({color:0x00dfff})
- );
- roofBar.position.set(0,1.48,.05);
- group.add(roofBar);
-
- [[-0.95,.38,1.42],[0.95,.38,1.42],[-0.95,.38,-1.42],[0.95,.38,-1.42]].forEach(([x,y,z])=>{
-  const w=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.26,18),wheelMat);
-  w.rotation.z=Math.PI/2;
-  w.position.set(x,y,z);
-  group.add(w);
- });
+ if(kind==="camion"){
+  addBox(group,2.35,1.25,2.4,0,.95,-3.6,paint); // Cabina
+  addBox(group,2.45,2.45,7.2,0,1.75,1.6,new THREE.MeshStandardMaterial({color:0xcbd5e1,roughness:.55})); // Semirremolque
+  addBox(group,2.1,.16,.1,0,.78,-4.82,headLight);
+  addBox(group,2.1,.16,.1,0,.92,5.22,tailLight);
+  [[-1.12,.52,-3.6],[1.12,.52,-3.6],[-1.12,.52,1.2],[1.12,.52,1.2],[-1.12,.52,3.6],[1.12,.52,3.6]].forEach(([x,y,z])=>{
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,.38,16),tire);
+   w.rotation.z=Math.PI/2; w.position.set(x,y,z); group.add(w);
+  });
+ }else if(kind==="mototaxi"){
+  addBox(group,1.38,.78,2.2,0,.55,0,paint); // Cuerpo
+  addBox(group,1.32,.85,1.35,0,1.25,.25,dark); // Cabina trasera
+  addBox(group,1.36,.08,1.5,0,1.72,.15,paint); // Techo
+  addBox(group,.95,.14,.08,0,.62,-1.12,headLight);
+  addBox(group,.95,.14,.08,0,.62,1.12,tailLight);
+  [[-0.65,.28,-.72],[0.65,.28,-.72],[0,.28,.78]].forEach(([x,y,z])=>{
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.18,14),tire);
+   w.rotation.z=Math.PI/2; w.position.set(x,y,z); group.add(w);
+  });
+ }else if(kind==="moto"){
+  addBox(group,.52,.42,1.75,0,.58,0,paint);
+  addBox(group,.76,.08,.16,0,1.02,-.42,dark); // Manillar
+  addBox(group,.22,.14,.08,0,.78,-.88,headLight);
+  addBox(group,.28,.10,.08,0,.74,.88,tailLight);
+  [[0,.32,-.68],[0,.32,.68]].forEach(([x,y,z])=>{
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.14,14),tire);
+   w.rotation.z=Math.PI/2; w.position.set(x,y,z); group.add(w);
+  });
+ }else if(kind==="bicicleta"){
+  addBox(group,.14,.08,1.45,0,.62,0,new THREE.MeshStandardMaterial({color:0x38bdf8,roughness:.4}));
+  addBox(group,.36,.52,.32,0,1.18,.05,new THREE.MeshStandardMaterial({color:0xf97316,roughness:.6})); // Ciclista
+  [[0,.34,-.62],[0,.34,.62]].forEach(([x,y,z])=>{
+   const w=new THREE.Mesh(new THREE.TorusGeometry(.32,.04,8,16),tire);
+   w.rotation.y=Math.PI/2; w.position.set(x,y,z); group.add(w);
+  });
+ }else if(kind==="persona"){
+  addBox(group,.44,.75,.28,0,1.05,0,new THREE.MeshStandardMaterial({color:0xfbbf24,roughness:.6}));
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.17,12,12),new THREE.MeshStandardMaterial({color:0xfde68a,roughness:.5}));
+  head.position.set(0,1.62,0); group.add(head);
+ }else{
+  addBox(group,1.9,.66,4.5,0,.62,0,paint);
+  addBox(group,1.56,.52,2.3,0,1.16,.08,dark);
+  addBox(group,1.48,.12,.08,0,.72,-2.26,headLight);
+  addBox(group,1.48,.14,.08,0,.72,2.26,tailLight);
+  [[-0.94,.36,1.38],[0.94,.36,1.38],[-0.94,.36,-1.38],[0.94,.36,-1.38]].forEach(([x,y,z])=>{
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,16),tire);
+   w.rotation.z=Math.PI/2; w.position.set(x,y,z); group.add(w);
+  });
+ }
 
  return group;
 }
 
 function spawnRoadTraffic(curve){
- trafficVehicles.length=0;
+ trafficActors.length=0;
  if(!curve)return;
 
- const length=curve.getLength();
- const colors=[0x94a3b8,0xef4444,0x3b82f6,0xf59e0b,0x10b981,0xe2e8f0];
- // Asegura autos visibles cerca del inicio (tanto adelante como detrás) y a lo largo de toda la vía
- const basePlacements=[
-  {distMeters:34,laneOffset:0,speedRatio:0.72,role:"front-close"},
-  {distMeters:18,laneOffset:-2.15,speedRatio:0.95,role:"left-lane"},
-  {distMeters:75,laneOffset:2.15,speedRatio:0.88,role:"right-lane"},
-  {distMeters:140,laneOffset:0,speedRatio:0.76,role:"front-mid"}
+ const length=Math.max(120,curve.getLength());
+ const defs=[
+  {kind:"camion",label:"camión",dist:68,lane:0,speedMs:13.5,halfLen:5.6},
+  {kind:"auto",label:"auto",dist:36,lane:-2.25,speedMs:16.5,halfLen:2.6},
+  {kind:"mototaxi",label:"mototaxi",dist:95,lane:2.25,speedMs:12.0,halfLen:1.6},
+  {kind:"moto",label:"moto",dist:52,lane:2.35,speedMs:19.0,halfLen:1.2},
+  {kind:"bicicleta",label:"bicicleta",dist:125,lane:3.55,speedMs:6.5,halfLen:1.1},
+  {kind:"persona",label:"persona",dist:155,lane:4.35,speedMs:1.4,halfLen:0.8},
+  // Vehículo detrás que se aproxima sin atravesar
+  {kind:"auto",label:"auto",dist:-26,lane:0,speedMs:18.5,halfLen:2.6,color:0xef4444},
+  {kind:"camion",label:"camión",dist:-62,lane:-2.25,speedMs:16.0,halfLen:5.6,color:0x94a3b8}
  ];
 
- const extraCount=Math.min(10,Math.max(4,Math.floor(length/240)));
- for(let i=0;i<extraCount;i++){
-  const dist=220+(i+1)*((Math.max(600,length)-250)/(extraCount+1));
-  basePlacements.push({
-   distMeters:dist,
-   laneOffset:i%3===0?0:(i%3===1?-2.15:2.15),
-   speedRatio:i%2===0?0.74:1.18,
-   role:i%2===0?"front":"rear-fast"
-  });
- }
+ const palette={
+  camion:0xe2e8f0,
+  auto:0x3b82f6,
+  mototaxi:0xfacc15,
+  moto:0x10b981,
+  bicicleta:0x38bdf8,
+  persona:0xf59e0b
+ };
 
- basePlacements.forEach((cfg,idx)=>{
-  const t=Math.min(.95,Math.max(.002,cfg.distMeters/Math.max(100,length)));
-  const mesh=buildTrafficVehicleMesh(colors[idx%colors.length]);
+ defs.forEach((d,i)=>{
+  const color=d.color??palette[d.kind]??0x94a3b8;
+  const mesh=buildActorMesh(d.kind,color);
   world.add(mesh);
-  trafficVehicles.push({
-   mesh,
-   t,
-   laneOffset:cfg.laneOffset,
-   speedRatio:cfg.speedRatio,
-   role:cfg.role
+  trafficActors.push({
+   id:i,
+   kind:d.kind,
+   label:d.label,
+   distMeters:d.dist,
+   laneOffset:d.lane,
+   baseSpeedMs:d.speedMs,
+   currentSpeedMs:d.speedMs,
+   halfLen:d.halfLen,
+   mesh
   });
  });
 }
@@ -1397,11 +1418,7 @@ function spawnRoadHazards(curve){
   group.position.set(pos.x,0,pos.z);
   world.add(group);
 
-  roadHazards.push({
-   ...def,
-   mesh:group,
-   announced:false
-  });
+  roadHazards.push({...def,mesh:group,announced:false});
  });
 }
 
@@ -1436,85 +1453,102 @@ function updateRoadHazards(t){
 }
 
 function updateRoadTraffic(delta){
- if(!routeCurve||!trafficVehicles.length){
-  $("radarCue").textContent="RADAR 360°: DESPEJADO";
+ if(!routeCurve||!trafficActors.length){
+  $("radarCue").textContent="ADAS 360°: DESPEJADO";
   $("radarCue").classList.remove("alert");
   return;
  }
 
- const forwardDir=new THREE.Vector3(-Math.sin(smoothYaw),0,-Math.cos(smoothYaw)).normalize();
- const length=Math.max(100,routeCurve.getLength());
+ const length=Math.max(120,routeCurve.getLength());
+ const playerHalfLen=2.55;
+ const playerSpeedMs=simulation?(currentSpeedKmh/3.6):0;
 
- let closestFront=Infinity;
- let closestRear=Infinity;
+ let closestFront=null;
+ let closestRear=null;
 
- for(const tv of trafficVehicles){
+ for(const actor of trafficActors){
   if(simulation){
-   tv.t+=(delta/simulationDuration)*tv.speedRatio;
-   // Si un auto quedó muy atrás, reaparece detrás para simular tráfico continuo que se aproxima
-   if(tv.t<progress-(120/length)){
-    tv.t=Math.max(0.001,progress-(36/length));
-    tv.laneOffset=0;
-    tv.speedRatio=1.28;
+   let targetSpeed=actor.baseSpeedMs;
+
+   // Regla anti-colisión en el mismo carril para que NUNCA atraviese a tu auto
+   const sameLane=Math.abs(actor.laneOffset-0)<1.1;
+   if(sameLane){
+    const signedGap=actor.distMeters-playerDistMeters;
+    if(signedGap>0&&signedGap<playerHalfLen+actor.halfLen+12){
+     targetSpeed=Math.min(targetSpeed,playerSpeedMs*0.88);
+    }else if(signedGap<0&&Math.abs(signedGap)<playerHalfLen+actor.halfLen+13){
+     // Si viene detrás muy cerca, frena para no pasar encima de tu auto
+     targetSpeed=Math.min(targetSpeed,playerSpeedMs*0.96);
+    }
    }
-   // Si un auto quedó muy adelante, vuelve a ubicarse delante para mantener tráfico visible
-   if(tv.t>1||tv.t>progress+(240/length)){
-    tv.t=Math.min(0.98,progress+(48/length));
-    tv.speedRatio=0.72;
+
+   actor.currentSpeedMs+=(targetSpeed-actor.currentSpeedMs)*Math.min(1,delta*4);
+   actor.distMeters+=actor.currentSpeedMs*delta;
+
+   // Reciclaje ordenado manteniendo distancia mínima respecto a tu auto
+   if(actor.distMeters-playerDistMeters>210){
+    actor.distMeters=playerDistMeters-48;
+    actor.laneOffset=actor.kind==="persona"?4.35:(actor.kind==="bicicleta"?3.55:0);
+   }else if(playerDistMeters-actor.distMeters>115){
+    actor.distMeters=playerDistMeters+68;
    }
   }
 
-  const pt=routeCurve.getPointAt(tv.t);
-  const dir=routeCurve.getTangentAt(tv.t).normalize();
+  const clampedT=Math.max(0.001,Math.min(0.999,actor.distMeters/length));
+  const pt=routeCurve.getPointAt(clampedT);
+  const dir=routeCurve.getTangentAt(clampedT).normalize();
   const right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
 
-  const pos=pt.clone().addScaledVector(right,tv.laneOffset);
-  tv.mesh.position.set(pos.x,.035,pos.z);
-  tv.mesh.rotation.y=Math.atan2(-dir.x,-dir.z);
+  const pos=pt.clone().addScaledVector(right,actor.laneOffset);
+  actor.mesh.position.set(pos.x,.035,pos.z);
+  actor.mesh.rotation.y=Math.atan2(-dir.x,-dir.z);
 
-  const rel=tv.mesh.position.clone().sub(car.position);
-  const dist=rel.length();
-  const longitudinal=rel.dot(forwardDir);
+  const deltaDist=actor.distMeters-playerDistMeters;
+  const gapMeters=Math.max(1,Math.abs(deltaDist)-(playerHalfLen+actor.halfLen));
 
-  if(longitudinal>=0){
-   if(dist<closestFront)closestFront=dist;
+  if(deltaDist>=0){
+   if(!closestFront||gapMeters<closestFront.gapMeters){
+    closestFront={...actor,gapMeters};
+   }
   }else{
-   if(dist<closestRear)closestRear=dist;
+   if(!closestRear||gapMeters<closestRear.gapMeters){
+    closestRear={...actor,gapMeters};
+   }
   }
  }
 
+ latestFrontActor=closestFront;
+ latestRearActor=closestRear;
+
  const now=performance.now();
- const rearDanger=Number.isFinite(closestRear)&&closestRear<14.5;
- const frontDanger=Number.isFinite(closestFront)&&closestFront<14.5;
+ const rearAlert=closestRear&&closestRear.gapMeters<13;
+ const frontAlert=closestFront&&closestFront.gapMeters<13;
 
- if(rearDanger){
-  const meters=Math.max(2,Math.round(closestRear-4.5));
-  $("radarCue").textContent=`ATRÁS: ! AUTO MUY CERCA (${meters} m)`;
+ if(rearAlert){
+  const m=Math.max(2,Math.round(closestRear.gapMeters));
+  $("radarCue").textContent=`ATRÁS: ${closestRear.label.toUpperCase()} ${m}m`;
   $("radarCue").classList.add("alert");
-
-  if(simulation&&now-lastRearAlertTime>10000){
+  if(simulation&&now-lastRearAlertTime>10500){
    lastRearAlertTime=now;
-   const alertText=`Atención, auto detrás de usted muy cerca, a ${meters} metros.`;
-   show(alertText);
-   say(alertText,0,false,"critical");
+   const text=`Atención, ${closestRear.label} detrás de usted muy cerca, a ${m} metros.`;
+   show(text);
+   say(text,0,false,"critical");
   }
- }else if(frontDanger){
-  const meters=Math.max(2,Math.round(closestFront-4.5));
-  $("radarCue").textContent=`ADELANTE: ! AUTO CERCA (${meters} m)`;
+ }else if(frontAlert){
+  const m=Math.max(2,Math.round(closestFront.gapMeters));
+  $("radarCue").textContent=`FRENTE: ${closestFront.label.toUpperCase()} ${m}m`;
   $("radarCue").classList.add("alert");
-
-  if(simulation&&now-lastFrontAlertTime>10000){
+  if(simulation&&now-lastFrontAlertTime>10500){
    lastFrontAlertTime=now;
-   const alertText=`Precaución, auto cerca adelante, a ${meters} metros.`;
-   show(alertText);
-   say(alertText,0,false,"critical");
+   const text=`Precaución, ${closestFront.label} cerca adelante, a ${m} metros.`;
+   show(text);
+   say(text,0,false,"critical");
   }
  }else{
-  const nearest=Math.min(closestFront,closestRear);
-  const displayDist=Number.isFinite(nearest)&&nearest<140
-   ?`RADAR 360°: ${Math.round(nearest)} m`
-   :"RADAR 360°: DESPEJADO";
-  $("radarCue").textContent=displayDist;
+  const tag=closestFront
+   ?`ADAS 360°: ${closestFront.label.toUpperCase()} ${Math.round(closestFront.gapMeters)}m`
+   :"ADAS 360°: DESPEJADO";
+  $("radarCue").textContent=tag;
   $("radarCue").classList.remove("alert");
  }
 }
@@ -1532,21 +1566,8 @@ function createCar(){
  const color=$("vehicleColor").value;
  wheelRadius=spec.wheelRadius;
 
- const paint=new THREE.MeshPhysicalMaterial({
-  color,
-  metalness:.78,
-  roughness:.2,
-  clearcoat:1,
-  clearcoatRoughness:.12
- });
-
- const glass=new THREE.MeshPhysicalMaterial({
-  color:0x142c40,
-  metalness:.45,
-  roughness:.12,
-  clearcoat:1
- });
-
+ const paint=new THREE.MeshPhysicalMaterial({color,metalness:.78,roughness:.2,clearcoat:1,clearcoatRoughness:.12});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x142c40,metalness:.45,roughness:.12,clearcoat:1});
  const black=material(0x10151b,.25,.7);
  const rubber=material(0x080a0d,.05,.9);
  const chrome=material(0xaebbc5,.85,.2);
@@ -1568,14 +1589,7 @@ function createCar(){
  bodyShape.lineTo(-halfLen*.46,-halfLen*.74);
  bodyShape.closePath();
 
- const bodyGeometry=new THREE.ExtrudeGeometry(bodyShape,{
-  depth:spec.bodyDepth,
-  bevelEnabled:true,
-  bevelSegments:3,
-  steps:1,
-  bevelSize:.055,
-  bevelThickness:.045
- });
+ const bodyGeometry=new THREE.ExtrudeGeometry(bodyShape,{depth:spec.bodyDepth,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.055,bevelThickness:.045});
  bodyGeometry.rotateX(Math.PI/2);
 
  const body=new THREE.Mesh(bodyGeometry,paint);
@@ -1596,13 +1610,7 @@ function createCar(){
  cabinShape.lineTo(-halfLen*.39*cScale,-halfLen*.36);
  cabinShape.closePath();
 
- const cabinGeometry=new THREE.ExtrudeGeometry(cabinShape,{
-  depth:spec.cabinHeight,
-  bevelEnabled:true,
-  bevelSegments:3,
-  bevelSize:.035,
-  bevelThickness:.035
- });
+ const cabinGeometry=new THREE.ExtrudeGeometry(cabinShape,{depth:spec.cabinHeight,bevelEnabled:true,bevelSegments:3,bevelSize:.035,bevelThickness:.035});
  cabinGeometry.rotateX(Math.PI/2);
 
  const cabin=new THREE.Mesh(cabinGeometry,glass);
@@ -1617,83 +1625,42 @@ function createCar(){
  }
 
  addBox(car,spec.width*.84,.15,.26,0,.39+lift,halfLen*.93,black);
-
- const headlight=new THREE.MeshBasicMaterial({color:0xd9f8ff});
- addBox(car,spec.width*.65,.085,.05,0,.78+lift,-halfLen*.99,headlight);
-
- const taillight=new THREE.MeshBasicMaterial({color:0xff244f});
- addBox(car,spec.width*.72,.10,.05,0,.72+lift,halfLen*.99,taillight);
+ addBox(car,spec.width*.65,.085,.05,0,.78+lift,-halfLen*.99,new THREE.MeshBasicMaterial({color:0xd9f8ff}));
+ addBox(car,spec.width*.72,.10,.05,0,.72+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0xff244f}));
 
  const wb=spec.wheelbase;
- const wheelConfigs=[
-  [-halfW-.02,wheelRadius,wb,true],
-  [halfW+.02,wheelRadius,wb,true],
-  [-halfW-.02,wheelRadius,-wb,false],
-  [halfW+.02,wheelRadius,-wb,false]
- ];
+ [[-halfW-.02,wheelRadius,wb,true],[halfW+.02,wheelRadius,wb,true],[-halfW-.02,wheelRadius,-wb,false],[halfW+.02,wheelRadius,-wb,false]].forEach(([x,y,z,isFront])=>{
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(wheelRadius+.09,.07,8,20,Math.PI),black);
+  arch.position.set(x*.94,y,z); arch.rotation.y=Math.PI/2; car.add(arch);
 
- wheelConfigs.forEach(([x,y,z,isFront])=>{
-
-  const arch=new THREE.Mesh(
-   new THREE.TorusGeometry(wheelRadius+.09,.07,8,20,Math.PI),
-   black
-  );
-  arch.position.set(x*.94,y,z);
-  arch.rotation.y=Math.PI/2;
-  car.add(arch);
-
-  const steerPivot=new THREE.Group();
-  steerPivot.position.set(x,y,z);
-
+  const steerPivot=new THREE.Group(); steerPivot.position.set(x,y,z);
   const wheelGroup=new THREE.Group();
 
-  const tire=new THREE.Mesh(
-   new THREE.CylinderGeometry(wheelRadius,wheelRadius,wheelRadius*.66,28),
-   rubber
-  );
-  tire.rotation.z=Math.PI/2;
-  tire.castShadow=true;
-  wheelGroup.add(tire);
+  const tire=new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius,wheelRadius,wheelRadius*.66,28),rubber);
+  tire.rotation.z=Math.PI/2; tire.castShadow=true; wheelGroup.add(tire);
 
-  const rim=new THREE.Mesh(
-   new THREE.CylinderGeometry(wheelRadius*.66,wheelRadius*.66,wheelRadius*.70,20),
-   chrome
-  );
-  rim.rotation.z=Math.PI/2;
-  wheelGroup.add(rim);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius*.66,wheelRadius*.66,wheelRadius*.70,20),chrome);
+  rim.rotation.z=Math.PI/2; wheelGroup.add(rim);
 
-  const center=new THREE.Mesh(
-   new THREE.CylinderGeometry(wheelRadius*.24,wheelRadius*.24,wheelRadius*.74,16),
-   black
-  );
-  center.rotation.z=Math.PI/2;
-  wheelGroup.add(center);
+  const center=new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius*.24,wheelRadius*.24,wheelRadius*.74,16),black);
+  center.rotation.z=Math.PI/2; wheelGroup.add(center);
 
-  steerPivot.add(wheelGroup);
-  car.add(steerPivot);
-
+  steerPivot.add(wheelGroup); car.add(steerPivot);
   wheels.push(wheelGroup);
   if(isFront)frontWheelPivots.push(steerPivot);
  });
 
- const underglow=new THREE.Mesh(
-  new THREE.BoxGeometry(spec.width*.82,.025,halfLen*1.2),
-  new THREE.MeshBasicMaterial({color:0x00dfff,transparent:true,opacity:.26})
- );
- underglow.position.y=.17+lift*.5;
- car.add(underglow);
+ const underglow=new THREE.Mesh(new THREE.BoxGeometry(spec.width*.82,.025,halfLen*1.2),new THREE.MeshBasicMaterial({color:0x00dfff,transparent:true,opacity:.26}));
+ underglow.position.y=.17+lift*.5; car.add(underglow);
 
  const light1=new THREE.SpotLight(0xe6f6ff,35,65,.30,.55,1);
  light1.position.set(-halfW*.52,.65+lift,-halfLen*.85);
  light1.target.position.set(-halfW*.52,.2,-35);
- car.add(light1);
- car.add(light1.target);
+ car.add(light1); car.add(light1.target);
 
  const light2=light1.clone();
- light2.position.x=halfW*.52;
- light2.target.position.x=halfW*.52;
- car.add(light2);
- car.add(light2.target);
+ light2.position.x=halfW*.52; light2.target.position.x=halfW*.52;
+ car.add(light2); car.add(light2.target);
 
  scene.add(car);
  updateVehicleLabel();
@@ -1706,213 +1673,87 @@ function createCar(){
 let roadSamples=[];
 
 function createStrip(points,offset,width,color,y=.065,materialType="basic"){
-
- const vertices=[];
- const indices=[];
-
+ const vertices=[]; const indices=[];
  for(let i=0;i<points.length-1;i++){
-
-  const a=points[i];
-  const b=points[i+1];
-
+  const a=points[i],b=points[i+1];
   const pa=a.p.clone().addScaledVector(a.right,offset);
   const pb=b.p.clone().addScaledVector(b.right,offset);
-
   const direction=pb.clone().sub(pa);
   if(direction.lengthSq()<1e-6)continue;
   direction.normalize();
-
   const side=new THREE.Vector3(-direction.z,0,direction.x).multiplyScalar(width/2);
-
   const base=vertices.length/3;
-
-  vertices.push(
-   pa.x+side.x,y,pa.z+side.z,
-   pa.x-side.x,y,pa.z-side.z,
-   pb.x+side.x,y,pb.z+side.z,
-   pb.x-side.x,y,pb.z-side.z
-  );
-
+  vertices.push(pa.x+side.x,y,pa.z+side.z,pa.x-side.x,y,pa.z-side.z,pb.x+side.x,y,pb.z+side.z,pb.x-side.x,y,pb.z-side.z);
   indices.push(base,base+1,base+2,base+1,base+3,base+2);
  }
-
  if(!vertices.length)return;
-
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
- geometry.setIndex(indices);
- geometry.computeVertexNormals();
-
- const mat=materialType==="basic"
-  ?new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide})
-  :new THREE.MeshStandardMaterial({color,roughness:.85,metalness:.2,side:THREE.DoubleSide});
-
- const mesh=new THREE.Mesh(geometry,mat);
- world.add(mesh);
+ geometry.setIndex(indices); geometry.computeVertexNormals();
+ const mat=materialType==="basic"?new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color,roughness:.85,metalness:.2,side:THREE.DoubleSide});
+ world.add(new THREE.Mesh(geometry,mat));
 }
 
 function create3DRoad(coords,isRealRoute=false){
-
- disposeGroup(world);
- world.clear();
- routeCurve=null;
- cameraInitialized=false;
- hasRealRoute=!!isRealRoute;
-
- if(!coords||coords.length<2){
-  throw new Error("La ruta necesita al menos dos coordenadas.");
- }
+ disposeGroup(world); world.clear(); routeCurve=null; cameraInitialized=false; hasRealRoute=!!isRealRoute;
+ if(!coords||coords.length<2)throw new Error("La ruta necesita al menos dos coordenadas.");
 
  const origin=coords[0];
  const toENU=createENUConverter(origin);
  const points=coords.map(point=>toENU(point));
-
  const curve=new THREE.CatmullRomCurve3(points,false,"centripetal",.22);
  const length=curve.getLength();
-
- if(!Number.isFinite(length)||length<1){
-  throw new Error("La geometría de carretera no es válida.");
- }
-
+ if(!Number.isFinite(length)||length<1)throw new Error("La geometría de carretera no es válida.");
  routeCurve=curve;
 
  const segments=Math.max(240,Math.min(5000,Math.ceil(length/4)));
  const sampled=curve.getSpacedPoints(segments);
-
  roadSamples=[];
  let cumulative=0;
-
  for(let i=0;i<sampled.length;i++){
   const p=sampled[i];
   const tangent=curve.getTangentAt(i/segments).normalize();
   const right=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
-
   if(i>0)cumulative+=p.distanceTo(sampled[i-1]);
-
   roadSamples.push({p,tangent,right,distance:cumulative});
  }
 
- let minX=Infinity,maxX=-Infinity;
- let minZ=Infinity,maxZ=-Infinity;
+ let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+ roadSamples.forEach(s=>{minX=Math.min(minX,s.p.x);maxX=Math.max(maxX,s.p.x);minZ=Math.min(minZ,s.p.z);maxZ=Math.max(maxZ,s.p.z);});
 
- roadSamples.forEach(s=>{
-  minX=Math.min(minX,s.p.x);
-  maxX=Math.max(maxX,s.p.x);
-  minZ=Math.min(minZ,s.p.z);
-  maxZ=Math.max(maxZ,s.p.z);
- });
-
- const terrainWidth=Math.max(2500,maxX-minX+1400);
- const terrainDepth=Math.max(2500,maxZ-minZ+1400);
-
- const terrain=new THREE.Mesh(
-  new THREE.PlaneGeometry(terrainWidth,terrainDepth),
-  groundMaterial
- );
- terrain.rotation.x=-Math.PI/2;
- terrain.position.set((minX+maxX)/2,-.18,(minZ+maxZ)/2);
- terrain.receiveShadow=true;
+ const terrain=new THREE.Mesh(new THREE.PlaneGeometry(Math.max(2500,maxX-minX+1400),Math.max(2500,maxZ-minZ+1400)),groundMaterial);
+ terrain.rotation.x=-Math.PI/2; terrain.position.set((minX+maxX)/2,-.18,(minZ+maxZ)/2); terrain.receiveShadow=true;
  world.add(terrain);
 
- const roadWidth=8.8;
- const halfWidth=roadWidth/2;
-
- const vertices=[];
- const indices=[];
- const uvs=[];
-
+ const roadWidth=10.4, halfWidth=roadWidth/2;
+ const vertices=[],indices=[],uvs=[];
  roadSamples.forEach(s=>{
   const left=s.p.clone().addScaledVector(s.right,-halfWidth);
   const right=s.p.clone().addScaledVector(s.right,halfWidth);
-
   vertices.push(left.x,.025,left.z,right.x,.025,right.z);
   uvs.push(0,s.distance/14,1,s.distance/14);
  });
-
- for(let i=0;i<roadSamples.length-1;i++){
-  const a=i*2;
-  indices.push(a,a+1,a+2,a+1,a+3,a+2);
- }
-
+ for(let i=0;i<roadSamples.length-1;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
  const roadGeometry=new THREE.BufferGeometry();
  roadGeometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
  roadGeometry.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
- roadGeometry.setIndex(indices);
- roadGeometry.computeVertexNormals();
-
- const road=new THREE.Mesh(roadGeometry,asphaltMaterial);
- road.receiveShadow=true;
- world.add(road);
+ roadGeometry.setIndex(indices); roadGeometry.computeVertexNormals();
+ const road=new THREE.Mesh(roadGeometry,asphaltMaterial); road.receiveShadow=true; world.add(road);
 
  createStrip(roadSamples,-halfWidth-.08,.22,0x00dfff,.075);
  createStrip(roadSamples,halfWidth+.08,.22,0x00dfff,.075);
- createStrip(roadSamples,-3.15,.12,0xd8eef8,.065);
- createStrip(roadSamples,3.15,.12,0xd8eef8,.065);
+ createStrip(roadSamples,-3.35,.12,0xd8eef8,.065);
+ createStrip(roadSamples,3.35,.12,0xd8eef8,.065);
 
- const dashTransforms=[];
- const dummy=new THREE.Object3D();
- const dashStep=Math.max(10,length/1200);
-
- for(let start=0;start<length;start+=dashStep){
-  const end=Math.min(start+Math.min(3.5,dashStep*.35),length);
-  const a=curve.getPointAt(start/length);
-  const b=curve.getPointAt(end/length);
-  const d=b.clone().sub(a);
-  const segLen=d.length();
-  if(segLen<0.25)continue;
-
-  dummy.position.set((a.x+b.x)*.5,.075,(a.z+b.z)*.5);
-  dummy.rotation.set(0,Math.atan2(-d.x,-d.z),0);
-  dummy.scale.set(1,1,segLen);
-  dummy.updateMatrix();
-  dashTransforms.push(dummy.matrix.clone());
- }
-
- if(dashTransforms.length){
-  const dashGeo=new THREE.BoxGeometry(.16,.04,1);
-  const dashMat=new THREE.MeshBasicMaterial({color:0x66ecff});
-  const dashMesh=new THREE.InstancedMesh(dashGeo,dashMat,dashTransforms.length);
-  dashTransforms.forEach((mat,i)=>dashMesh.setMatrixAt(i,mat));
-  dashMesh.instanceMatrix.needsUpdate=true;
-  world.add(dashMesh);
- }
-
- const pylonSpacing=Math.max(35,length/240);
- const pylonTransforms=[];
- for(let dist=20;dist<length;dist+=pylonSpacing){
-  const t=dist/length;
-  const p=curve.getPointAt(t);
-  const tangent=curve.getTangentAt(t).normalize();
-  const right=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
-
-  for(const side of [-1,1]){
-   const pos=p.clone().addScaledVector(right,side*(halfWidth+.95));
-   dummy.position.set(pos.x,.65,pos.z);
-   dummy.rotation.set(0,Math.atan2(-tangent.x,-tangent.z),0);
-   dummy.scale.set(1,1,1);
-   dummy.updateMatrix();
-   pylonTransforms.push(dummy.matrix.clone());
-  }
- }
-
- if(pylonTransforms.length){
-  const pylonGeo=new THREE.BoxGeometry(.16,1.25,.16);
-  const pylonMat=new THREE.MeshBasicMaterial({color:0x00b7e6});
-  const pylonMesh=new THREE.InstancedMesh(pylonGeo,pylonMat,pylonTransforms.length);
-  pylonTransforms.forEach((mat,i)=>pylonMesh.setMatrixAt(i,mat));
-  pylonMesh.instanceMatrix.needsUpdate=true;
-  world.add(pylonMesh);
- }
-
+ progress=0;
+ playerDistMeters=0;
  createCar();
  spawnRoadTraffic(curve);
  spawnRoadHazards(curve);
 
- progress=0;
  const direction=curve.getTangentAt(0).normalize();
  smoothYaw=Math.atan2(-direction.x,-direction.z);
- prevYaw=smoothYaw;
- smoothSteer=0;
+ prevYaw=smoothYaw; smoothSteer=0;
 
  updateCar(0,.016);
  updateRoadTraffic(.016);
@@ -1924,11 +1765,8 @@ function create3DRoad(coords,isRealRoute=false){
 ===================================================== */
 
 function updateCar(t,delta=.016){
-
  if(!routeCurve)return;
-
  t=Math.max(0,Math.min(1,t));
-
  const p=routeCurve.getPointAt(t);
  const direction=routeCurve.getTangentAt(t).normalize();
  const targetYaw=Math.atan2(-direction.x,-direction.z);
@@ -1939,7 +1777,6 @@ function updateCar(t,delta=.016){
 
  const smoothing=1-Math.exp(-delta*7.2);
  smoothYaw+=difference*smoothing;
-
  const yawRate=(smoothYaw-prevYaw)/Math.max(delta,.001);
  prevYaw=smoothYaw;
 
@@ -1947,39 +1784,23 @@ function updateCar(t,delta=.016){
  smoothSteer+=(targetSteer-smoothSteer)*(1-Math.exp(-delta*9));
 
  car.position.set(p.x,.035,p.z);
+ car.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
 
- const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
- car.quaternion.copy(rotation);
-
- frontWheelPivots.forEach(pivot=>{
-  pivot.rotation.y=smoothSteer;
- });
-
+ frontWheelPivots.forEach(pivot=>{pivot.rotation.y=smoothSteer;});
  const speedMs=currentSpeedKmh/3.6;
  const wheelAngleDelta=(speedMs*delta)/Math.max(wheelRadius,.1);
- wheels.forEach(wheel=>{
-  wheel.rotation.x-=wheelAngleDelta;
- });
+ wheels.forEach(wheel=>{wheel.rotation.x-=wheelAngleDelta;});
 
  const behind=new THREE.Vector3(0,5.6,13.2).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
  const desired=car.position.clone().add(behind);
-
- if(!cameraInitialized){
-  camera.position.copy(desired);
- }else{
-  camera.position.lerp(desired,1-Math.exp(-delta*7.2));
- }
+ if(!cameraInitialized)camera.position.copy(desired);
+ else camera.position.lerp(desired,1-Math.exp(-delta*7.2));
 
  const lookAhead=Math.min(18,9+Math.abs(yawRate)*12);
  const look=car.position.clone().addScaledVector(direction,lookAhead);
  look.y=1.15;
-
- if(!cameraInitialized){
-  cameraLookTarget.copy(look);
-  cameraInitialized=true;
- }else{
-  cameraLookTarget.lerp(look,1-Math.exp(-delta*8));
- }
+ if(!cameraInitialized){cameraLookTarget.copy(look);cameraInitialized=true;}
+ else cameraLookTarget.lerp(look,1-Math.exp(-delta*8));
 
  camera.lookAt(cameraLookTarget);
 }
@@ -1989,23 +1810,19 @@ function updateCar(t,delta=.016){
 ===================================================== */
 
 function createDemoRoad(){
-
  const demo=[];
  const [originLon,originLat]=DEFAULT_ORIGIN;
-
  for(let i=0;i<=180;i++){
   const t=i/180;
   const lon=originLon+Math.sin(t*Math.PI*2)*.0012+Math.sin(t*Math.PI*4)*.0002;
   const lat=originLat+t*.0038;
   demo.push([lon,lat,0]);
  }
-
  create3DRoad(demo,false);
-
  $("sceneStatus").textContent="3D DEMO READY";
  $("turnCue").textContent="MANIOBRA: --";
  $("etaCue").textContent="RESTA: --";
- show("DRIVE AI listo. Escribe un destino (ej. Lima) para ver tráfico en pista y alertas solo de peligro.");
+ show("DRIVE AI listo. Busca un destino (ej. Lima) para iniciar la conducción 3D.");
 }
 
 /* =====================================================
@@ -2029,6 +1846,7 @@ function beginDrivingNow(){
  startingSequence=false;
  simulation=true;
  progress=0;
+ playerDistMeters=0;
  lastFrame=performance.now();
  lastMapSync=0;
 
@@ -2037,9 +1855,7 @@ function beginDrivingNow(){
 
  const direction=routeCurve.getTangentAt(0).normalize();
  smoothYaw=Math.atan2(-direction.x,-direction.z);
- prevYaw=smoothYaw;
- smoothSteer=0;
- cameraInitialized=false;
+ prevYaw=smoothYaw; smoothSteer=0; cameraInitialized=false;
 
  currentSpeedKmh=Math.min(115,(lengthMeters/simulationDuration)*3.6);
  $("speed").textContent=Math.round(currentSpeedKmh);
@@ -2052,31 +1868,24 @@ function beginDrivingNow(){
  updateTurnGuidance(0,lengthMeters);
  updateEtaAndSafetyAlerts(0);
 
- show(`Conducción iniciada hacia ${destinationName||"su destino"}. Modo silencioso activo.`);
+ show(`Conducción iniciada hacia ${destinationName||"su destino"}.`);
 }
 
 function startSimulation(){
-
  if(!routeCurve||!hasRealRoute){
   show("Primero busca una ruta real (ej. Lima) para iniciar la conducción 3D.");
   return;
  }
-
  if(startDriveTimer)clearTimeout(startDriveTimer);
  startingSequence=true;
  $("sceneStatus").textContent="BELT CHECK";
-
  const beltMsg="Antes de conducir, por favor colóquese el cinturón de seguridad.";
  show(beltMsg);
  say(beltMsg,0,true,"critical");
-
- startDriveTimer=setTimeout(()=>{
-  if(startingSequence)beginDrivingNow();
- },2800);
+ startDriveTimer=setTimeout(()=>{if(startingSequence)beginDrivingNow();},2800);
 }
 
 function stopSimulation(){
-
  startingSequence=false;
  if(startDriveTimer)clearTimeout(startDriveTimer);
  simulation=false;
@@ -2092,18 +1901,16 @@ function stopSimulation(){
 ===================================================== */
 
 function animate(time){
-
  requestAnimationFrame(animate);
 
  if(simulation&&routeCurve){
-
   const delta=Math.min((time-lastFrame)/1000,.04);
   lastFrame=time;
 
   const prevProgress=progress;
   progress+=delta/simulationDuration;
-
   const lengthMeters=routeCurve.getLength();
+  playerDistMeters=Math.min(lengthMeters,progress*lengthMeters);
 
   const consumedFuel=Math.max(0,(progress-prevProgress)*28);
   fuelPercent=Math.max(0,fuelPercent-consumedFuel);
@@ -2111,6 +1918,7 @@ function animate(time){
 
   if(progress>=1){
    progress=1;
+   playerDistMeters=lengthMeters;
    simulation=false;
    currentSpeedKmh=0;
    $("speed").textContent="0";
@@ -2159,7 +1967,6 @@ if("ResizeObserver" in window){
 }else{
  window.addEventListener("resize",resize);
 }
-
 resize();
 
 /* =====================================================
@@ -2173,23 +1980,15 @@ $("stopBtn").addEventListener("click",stopSimulation);
 $("askBtn").addEventListener("click",toggleVoiceQuestion);
 $("stationBtn").addEventListener("click",()=>findNearestGasStation(true));
 
-$("fuelLevel").addEventListener("input",e=>{
- fuelPercent=Number(e.target.value);
- updateFuelUI();
-});
+$("fuelLevel").addEventListener("input",e=>{fuelPercent=Number(e.target.value);updateFuelUI();});
 
 $("refuelBtn").addEventListener("click",()=>{
- fuelPercent=100;
- lowFuelAnnounced=false;
- updateFuelUI();
+ fuelPercent=100; lowFuelAnnounced=false; updateFuelUI();
  const msg="Combustible recargado al 100%.";
- show(msg);
- say(msg,0,true);
+ show(msg); say(msg,0,true);
 });
 
-$("destination").addEventListener("keydown",event=>{
- if(event.key==="Enter")searchDestination();
-});
+$("destination").addEventListener("keydown",event=>{if(event.key==="Enter")searchDestination();});
 
 $("voiceBtn").addEventListener("click",()=>{
  voiceEnabled=!voiceEnabled;
@@ -2198,12 +1997,8 @@ $("voiceBtn").addEventListener("click",()=>{
 });
 
 ["vehicleType","vehicleBrand","vehicleColor"].forEach(id=>{
- $(id).addEventListener("change",()=>{
-  if(routeCurve)createCar();
-  else updateVehicleLabel();
- });
+ $(id).addEventListener("change",()=>{if(routeCurve)createCar();else updateVehicleLabel();});
 });
-
 $("vehicleModel").addEventListener("input",updateVehicleLabel);
 
 updateFuelUI();
