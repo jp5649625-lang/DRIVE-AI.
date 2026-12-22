@@ -16,11 +16,11 @@
  --warn:#ff4d6d;
  --amber:#ffbe0b;
  --bg:#050b15;
- --panel-a:#102039;
- --panel-b:#07111e;
+ --panel-a:#0e213a;
+ --panel-b:#06101d;
  --text:#eaf7ff;
  --muted:#83a6c1;
- --border:#1d4865;
+ --border:#1e587d;
 }
 body.day-mode{
  --bg:#dce8f5;
@@ -32,16 +32,18 @@ body.day-mode{
 }
 body{
  margin:0;color:var(--text);
- background:radial-gradient(ellipse at 50% -20%,#12345a,transparent 55%),var(--bg);
+ background:radial-gradient(ellipse at 50% -20%,#143c69,transparent 55%),var(--bg);
  font-family:Arial,sans-serif;
  transition:background .3s,color .3s;
 }
 header{
  height:76px;padding:0 25px;display:flex;
  align-items:center;justify-content:space-between;
- background:#030a17;border-bottom:1px solid #164766;
+ background:linear-gradient(90deg,#030b18,#08203a,#030b18);
+ border-bottom:1px solid #1e628c;
+ box-shadow:0 4px 24px rgba(0,223,255,0.14);
 }
-.logo{font-size:25px;font-weight:1000;letter-spacing:4px;color:var(--cyan)}
+.logo{font-size:25px;font-weight:1000;letter-spacing:4px;color:var(--cyan);text-shadow:0 0 14px rgba(0,223,255,0.45)}
 .logo span{color:white}
 .header-right{display:flex;align-items:center;gap:12px}
 .status{font-size:10px;letter-spacing:2px;color:var(--green)}
@@ -50,7 +52,7 @@ main{max-width:1750px;margin:auto;padding:18px}
  background:linear-gradient(145deg,var(--panel-a),var(--panel-b));
  border:1px solid var(--border);border-radius:15px;
  padding:17px;margin-bottom:15px;
- box-shadow:0 8px 30px #0005;
+ box-shadow:0 8px 30px #0006,inset 0 0 0 1px rgba(0,223,255,0.08);
 }
 h3{
  color:var(--cyan);font-size:11px;
@@ -84,7 +86,7 @@ body.day-mode h3{color:#00689e}
 input[type="range"]{width:100%;accent-color:var(--green);cursor:pointer}
 input,select,button{
  width:100%;min-width:0;padding:12px;
- border-radius:8px;border:1px solid #294963;
+ border-radius:8px;border:1px solid #295676;
  background:#0b1b2e;color:#eaf7ff;font-size:12px;
 }
 button{
@@ -92,8 +94,8 @@ button{
  background:linear-gradient(100deg,#006b9e,#087ee7);
 }
 button:hover{filter:brightness(1.18)}
-button.secondary{background:#172d47}
-button.active-cam{background:#0b6e5b;border-color:#00ffc3;color:#e6fff9}
+button.secondary{background:#152c46}
+button.active-cam{background:linear-gradient(100deg,#066b64,#00b894);border-color:#00ffc3;color:#e6fff9}
 button.listening{background:#0b6e5b;border-color:#00ffc3}
 button.stop{background:#852c43}
 button.warn-btn{background:#6b2c12;border-color:#ff9f1c}
@@ -101,13 +103,15 @@ button.warn-btn{background:#6b2c12;border-color:#ff9f1c}
 body.day-mode #message{color:#123b63}
 .vehicle-layout{display:grid;grid-template-columns:1fr 1.25fr;gap:15px}
 #map{
- width:100%;height:490px;border-radius:10px;
- overflow:hidden;border:1px solid #28516a;
+ width:100%;height:500px;border-radius:10px;
+ overflow:hidden;border:1px solid #2b6488;
 }
 .scene-wrap{
- position:relative;width:100%;height:490px;
- border-radius:10px;overflow:hidden;
- border:1px solid #28516a;background:#08111b;
+ position:relative;width:100%;height:500px;
+ border-radius:12px;overflow:hidden;
+ border:1.5px solid #2682b5;
+ box-shadow:0 0 28px rgba(0,223,255,0.18);
+ background:#08111b;
 }
 #scene{width:100%;height:100%;display:block}
 #physicalCamVideo{
@@ -118,6 +122,17 @@ body.day-mode #message{color:#123b63}
  position:absolute;inset:0;width:100%;height:100%;
  pointer-events:none;z-index:4;
 }
+.gantry-sign{
+ position:absolute;top:52px;left:50%;transform:translateX(-50%);
+ z-index:5;pointer-events:none;
+ display:flex;gap:10px;padding:5px 12px;
+ background:rgba(7,68,54,0.92);
+ border:2px solid #d7e5df;border-radius:6px;
+ box-shadow:0 6px 20px rgba(0,0,0,0.45);
+ font-size:11px;font-weight:bold;color:#fff;letter-spacing:.6px;
+}
+.gantry-sign span{padding:0 8px;border-right:1px solid rgba(255,255,255,0.3)}
+.gantry-sign span:last-child{border-right:none}
 .hud-top,.hud-bottom{
  position:absolute;left:13px;right:13px;
  display:flex;justify-content:space-between;
@@ -126,32 +141,34 @@ body.day-mode #message{color:#123b63}
 .hud-top{top:12px}
 .hud-bottom{bottom:12px;align-items:flex-end}
 .hud-tag{
- padding:7px 9px;background:#071725e8;
- border:1px solid #42647b;border-radius:6px;
+ padding:6px 9px;background:rgba(5,20,36,0.88);
+ border:1px solid rgba(0,223,255,0.45);border-radius:6px;
  color:#a8eaff;font-size:9px;letter-spacing:1px;
+ box-shadow:0 0 12px rgba(0,223,255,0.12);
  transition:border-color .2s,color .2s,background .2s;
 }
 .hud-tag.alert{
  border-color:var(--warn);
  color:#ffdbe3;
- background:#3c0d1be8;
+ background:rgba(68,12,28,0.92);
 }
 .hud-tag.overtake{
  border-color:var(--green);
  color:#d6fff4;
- background:#09362fe8;
+ background:rgba(9,54,47,0.92);
 }
 .hud-bottom span{
- color:#b4d8e9;font-size:9px;letter-spacing:1.5px;
- background:rgba(4,14,25,0.75);padding:5px 8px;border-radius:6px;
+ color:#c9ecff;font-size:9px;letter-spacing:1.4px;
+ background:rgba(4,16,30,0.84);border:1px solid rgba(0,223,255,0.35);
+ padding:6px 10px;border-radius:7px;
 }
 /* Radar Circular 360° Futurista */
 .radar-360-wrap{
  width:154px;height:154px;
  border-radius:50%;
- background:radial-gradient(circle,rgba(0,42,68,0.92),rgba(3,12,22,0.96));
+ background:radial-gradient(circle,rgba(0,48,78,0.94),rgba(3,12,22,0.97));
  border:2px solid #00dfff;
- box-shadow:0 0 24px rgba(0,223,255,0.35),inset 0 0 18px rgba(0,223,255,0.2);
+ box-shadow:0 0 24px rgba(0,223,255,0.38),inset 0 0 18px rgba(0,223,255,0.22);
  display:flex;align-items:center;justify-content:center;
  position:relative;
 }
@@ -197,8 +214,23 @@ body.day-mode #message{color:#123b63}
  display:flex;align-items:center;justify-content:center;
  box-shadow:0 4px 12px rgba(0,0,0,0.5);pointer-events:none;
 }
-.lane-controls{
- display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:10px;
+/* Barra inferior futurista tipo panel DRIVE AI */
+.dock-bar{
+ display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+ gap:8px;margin-top:12px;
+}
+.dock-btn{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+ padding:9px 6px;border-radius:10px;
+ background:linear-gradient(180deg,#0e2c4a,#061527);
+ border:1px solid #1f74a3;color:#d6f4ff;font-size:10px;letter-spacing:.7px;
+ box-shadow:inset 0 0 12px rgba(0,223,255,0.12);
+}
+.dock-btn.brand{
+ background:linear-gradient(180deg,#0b4978,#061d36);
+ border:2px solid var(--cyan);
+ color:#fff;font-size:12px;letter-spacing:2px;
+ box-shadow:0 0 18px rgba(0,223,255,0.35);
 }
 .metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
 .metric{
@@ -215,20 +247,23 @@ body.day-mode #message{color:#123b63}
 @media(max-width:1150px){
  .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
  .camera-bar{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .dock-bar{grid-template-columns:repeat(4,minmax(0,1fr))}
  .metrics{grid-template-columns:repeat(3,1fr)}
  .fuel-row{grid-template-columns:1fr 1fr}
 }
 @media(max-width:850px){
  .vehicle-layout{grid-template-columns:1fr}
- #map,.scene-wrap{height:380px}
+ #map,.scene-wrap{height:390px}
+ .gantry-sign{display:none}
 }
 @media(max-width:480px){
  main{padding:9px}
  header{padding:0 12px;height:65px}
  .logo{font-size:19px}
  .controls,.camera-bar,.lane-controls{grid-template-columns:1fr}
+ .dock-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
  .metrics{grid-template-columns:1fr 1fr}
- #map,.scene-wrap{height:320px}
+ #map,.scene-wrap{height:330px}
  .radar-360-wrap{width:124px;height:124px}
  #radarCanvas{width:116px;height:116px}
 }
@@ -296,6 +331,11 @@ body.day-mode #message{color:#123b63}
    <video id="physicalCamVideo" autoplay playsinline muted></video>
    <canvas id="arOverlayCanvas"></canvas>
 
+   <div class="gantry-sign" id="gantrySign">
+    <span id="gantryMain">↑ DESTINO</span>
+    <span id="gantrySecondary">↑ AUTOPISTA</span>
+   </div>
+
    <div class="cockpit-overlay" id="cockpitOverlay">
     <div class="cockpit-dash"></div>
     <div class="cockpit-wheel"></div>
@@ -331,6 +371,17 @@ body.day-mode #message{color:#123b63}
    <button id="laneRightBtn" class="secondary">➡ VOLVER (CARRIL DER. IDA)</button>
    <button id="centerVehicleBtn" class="secondary">⌖ CENTRAR VEHÍCULO</button>
   </div>
+
+  <div class="dock-bar">
+   <button class="dock-btn" id="dockHomeBtn">🏠<span>Inicio</span></button>
+   <button class="dock-btn" id="dockSearchBtn">🔍<span>Buscar</span></button>
+   <button class="dock-btn" id="dockRouteBtn">🧭<span>Rutas</span></button>
+   <button class="dock-btn brand" id="dockDriveBtn">DRIVE AI</button>
+   <button class="dock-btn" id="dockMuteBtn">🔇<span>Silenciar</span></button>
+   <button class="dock-btn" id="dockReportBtn">⚠<span>Reportar</span></button>
+   <button class="dock-btn" id="dockCenterBtn">🚗<span>Centrar</span></button>
+  </div>
+
   <div class="vehicle-info">CALZADA DERECHA: IDA (2 CARRILES) · BARRERA CENTRAL · CALZADA IZQUIERDA: REGRESO (←)</div>
  </div>
 
@@ -357,7 +408,7 @@ body.day-mode #message{color:#123b63}
   </select>
 
   <input id="vehicleModel" placeholder="Modelo de vehículo">
-  <input id="vehicleColor" type="color" value="#16bde8">
+  <input id="vehicleColor" type="color" value="#1e242d">
  </div>
  <div class="vehicle-info" id="vehicleLabel">Chevrolet · Deportivo eléctrico</div>
 </section>
@@ -385,6 +436,7 @@ body.day-mode #message{color:#123b63}
 <script type="module">
 
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import { RoomEnvironment } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js";
 
 /* =====================================================
    1. CONFIGURACIÓN GENERAL (AUTOPISTA DOBLE SENTIDO SEPARADO)
@@ -401,7 +453,7 @@ proj4.defs("WGS84","+proj=longlat +datum=WGS84 +no_defs");
 proj4.defs("EPSG:4978",ECEF_DEF);
 proj4.defs("ECEF",ECEF_DEF);
 
-const DEFAULT_ORIGIN=[-76.2504,-13.8333]; // Paracas, Ica
+const DEFAULT_ORIGIN=[-76.2504,-13.8333];
 
 const IDA_LANE_LEFT=2.65;
 const IDA_LANE_RIGHT=6.25;
@@ -1104,6 +1156,13 @@ function updateTurnGuidance(t,totalMeters){
  }
 }
 
+function syncGantrySign(){
+ const mainDest=destinationName?destinationName.toUpperCase():"LIMA";
+ const kmText=routeMeters>0?`${Math.max(1,Math.round((1-progress)*(routeMeters/1000)))} km`:"62 km";
+ $("gantryMain").textContent=`↑ ${mainDest} · ${kmText}`;
+ $("gantrySecondary").textContent="↑ AUTOPISTA PRINCIPAL";
+}
+
 /* =====================================================
    4. CÁMARAS (EXTERIOR 3D / INTERIOR AR / AÉREA / REAL FÍSICA)
 ===================================================== */
@@ -1133,7 +1192,7 @@ async function setCameraMode(mode){
    cameraMode="real";
   }catch(err){
    console.warn("Sin acceso a cámara física:",err);
-   show("No se autorizó o no se detectó cámara física conectada. No se simulará cámara real.");
+   show("No se autorizó o no se detectó cámara física conectada.");
    return;
   }
  }else{
@@ -1203,6 +1262,7 @@ async function searchDestination(){
  const destination=$("destination").value.trim();
  if(!destination){show("Escribe un destino.");return;}
  destinationName=destination;
+ syncGantrySign();
  const startCoords=currentPosition||DEFAULT_ORIGIN;
  try{
   show("Buscando destino...");
@@ -1262,6 +1322,7 @@ async function calculateRoute(start,end){
   $("distance").textContent=(route.distance/1000).toFixed(1)+" km";
   $("duration").textContent=formatDurationSpanish(route.duration);
   $("etaCue").textContent=formatEtaBadge(route.duration);
+  syncGantrySign();
 
   await Promise.all([
    fetchRouteWeather(start,end),
@@ -1281,28 +1342,32 @@ async function calculateRoute(start,end){
 }
 
 /* =====================================================
-   7. MOTOR THREE.JS
+   7. MOTOR THREE.JS CON REFLEJOS REALISTAS (PMREM)
 ===================================================== */
 
 const canvas=$("scene");
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.18;
+renderer.toneMappingExposure=1.22;
+
+const pmrem=new THREE.PMREMGenerator(renderer);
+const envTex=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x0b1522);
-scene.fog=new THREE.FogExp2(0x0b1522,.00055);
+scene.environment=envTex;
+scene.background=new THREE.Color(0x0c1b2e);
+scene.fog=new THREE.FogExp2(0x0c1b2e,.00052);
 
-const camera=new THREE.PerspectiveCamera(58,1,.1,3000);
-const hemiLight=new THREE.HemisphereLight(0xcfe9ff,0x1d2b38,2.1);
+const camera=new THREE.PerspectiveCamera(56,1,.1,3000);
+const hemiLight=new THREE.HemisphereLight(0xd9f0ff,0x1a2836,2.2);
 scene.add(hemiLight);
 
-const sunlight=new THREE.DirectionalLight(0xe6f4ff,2.4);
-sunlight.position.set(-30,60,35);
+const sunlight=new THREE.DirectionalLight(0xf0f8ff,2.7);
+sunlight.position.set(-32,62,38);
 sunlight.castShadow=true;
 sunlight.shadow.mapSize.set(2048,2048);
 sunlight.shadow.camera.left=-45;
@@ -1358,20 +1423,27 @@ function createENUConverter(origin){
 }
 
 /* =====================================================
-   9. MATERIALES Y ALFOMBRA AR DE CARRIL
+   9. MATERIALES, ASFALTO REALISTA Y CHEVRONS AR
 ===================================================== */
 
 function createFutureTrackTexture(){
  const c=document.createElement("canvas");
  c.width=512;c.height=512;
  const ctx=c.getContext("2d");
- ctx.fillStyle="#18222e";ctx.fillRect(0,0,512,512);
- for(let i=0;i<18000;i++){
+ ctx.fillStyle="#222a34";ctx.fillRect(0,0,512,512);
+ for(let i=0;i<24000;i++){
   const x=Math.random()*512,y=Math.random()*512;
-  const shade=28+Math.random()*34,alpha=.06+Math.random()*.14,size=.6+Math.random()*1.5;
-  ctx.fillStyle=`rgba(${shade},${shade+10},${shade+18},${alpha})`;
+  const shade=36+Math.random()*44,alpha=.08+Math.random()*.18,size=.6+Math.random()*1.6;
+  ctx.fillStyle=`rgba(${shade},${shade+6},${shade+12},${alpha})`;
   ctx.fillRect(x,y,size,size);
  }
+ // Marcas de desgaste de neumáticos
+ ctx.fillStyle="rgba(10,14,19,0.28)";
+ ctx.fillRect(72,0,34,512);
+ ctx.fillRect(156,0,34,512);
+ ctx.fillRect(322,0,34,512);
+ ctx.fillRect(406,0,34,512);
+
  const texture=new THREE.CanvasTexture(c);
  texture.wrapS=THREE.RepeatWrapping;texture.wrapT=THREE.RepeatWrapping;
  texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
@@ -1383,25 +1455,52 @@ function createLaneCarpetTexture(){
  c.width=256;c.height=512;
  const ctx=c.getContext("2d");
  const grad=ctx.createLinearGradient(0,512,0,0);
- grad.addColorStop(0,"rgba(0, 140, 255, 0.72)");
- grad.addColorStop(0.5,"rgba(0, 235, 195, 0.65)");
- grad.addColorStop(1,"rgba(0, 255, 150, 0.0)");
+ grad.addColorStop(0,"rgba(0, 175, 255, 0.68)");
+ grad.addColorStop(0.55,"rgba(0, 235, 255, 0.35)");
+ grad.addColorStop(1,"rgba(0, 255, 220, 0.0)");
  ctx.fillStyle=grad;
- ctx.fillRect(16,0,224,512);
+ ctx.fillRect(26,0,204,512);
 
- ctx.fillStyle="rgba(160, 255, 240, 0.85)";
- ctx.fillRect(16,0,8,512);
- ctx.fillRect(232,0,8,512);
+ // Chevrons luminosos tipo panel DRIVE AI
+ ctx.strokeStyle="rgba(185, 250, 255, 0.92)";
+ ctx.lineWidth=14;
+ ctx.lineCap="round";
+ ctx.lineJoin="round";
+ for(let y=460;y>=60;y-=82){
+  ctx.beginPath();
+  ctx.moveTo(64,y);
+  ctx.lineTo(128,y-44);
+  ctx.lineTo(192,y);
+  ctx.stroke();
+ }
 
+ const tex=new THREE.CanvasTexture(c);
+ tex.wrapS=THREE.ClampToEdgeWrapping;
+ tex.wrapT=THREE.RepeatWrapping;
+ tex.colorSpace=THREE.SRGBColorSpace;
+ return tex;
+}
+
+function createPlateTexture(text="DRIVE AI"){
+ const c=document.createElement("canvas");
+ c.width=256;c.height=64;
+ const ctx=c.getContext("2d");
+ ctx.fillStyle="#f8fafc";ctx.fillRect(0,0,256,64);
+ ctx.strokeStyle="#0f172a";ctx.lineWidth=6;ctx.strokeRect(3,3,250,58);
+ ctx.fillStyle="#0284c7";ctx.fillRect(6,6,34,52);
+ ctx.fillStyle="#ffffff";ctx.font="bold 14px Arial";ctx.fillText("PE",13,38);
+ ctx.fillStyle="#0f172a";ctx.font="900 30px Arial";ctx.textAlign="center";
+ ctx.fillText(text,142,43);
  const tex=new THREE.CanvasTexture(c);
  tex.colorSpace=THREE.SRGBColorSpace;
  return tex;
 }
 
+const plateTexture=createPlateTexture("DRIVE AI");
 const trackTexture=createFutureTrackTexture();
 const laneCarpetTexture=createLaneCarpetTexture();
-const asphaltMaterial=new THREE.MeshStandardMaterial({map:trackTexture,roughness:.72,metalness:.24,color:0xd5e6f2,side:THREE.DoubleSide});
-const groundMaterial=new THREE.MeshStandardMaterial({color:0x101c28,roughness:.95,metalness:.1});
+const asphaltMaterial=new THREE.MeshStandardMaterial({map:trackTexture,roughness:.76,metalness:.16,color:0xc9d6e2,side:THREE.DoubleSide});
+const groundMaterial=new THREE.MeshStandardMaterial({color:0x142636,roughness:.94,metalness:.08});
 
 function material(color,metalness=.2,roughness=.7){return new THREE.MeshStandardMaterial({color,metalness,roughness});}
 function addBox(parent,w,h,d,x,y,z,mat){
@@ -1425,11 +1524,11 @@ function disposeGroup(group){
 ===================================================== */
 
 const VEHICLE_SPECS={
- sport:{width:1.92,length:4.72,bodyDepth:.54,cabinScale:.90,cabinHeight:.44,lift:0,wheelRadius:.37,wheelbase:1.48},
- sedan:{width:1.88,length:4.85,bodyDepth:.60,cabinScale:.94,cabinHeight:.50,lift:.03,wheelRadius:.38,wheelbase:1.52},
- suv:{width:1.98,length:4.96,bodyDepth:.72,cabinScale:.98,cabinHeight:.58,lift:.14,wheelRadius:.42,wheelbase:1.54},
- pickup:{width:2.02,length:5.32,bodyDepth:.70,cabinScale:.96,cabinHeight:.56,lift:.16,wheelRadius:.44,wheelbase:1.68},
- offroad:{width:2.06,length:4.86,bodyDepth:.74,cabinScale:.97,cabinHeight:.60,lift:.22,wheelRadius:.46,wheelbase:1.50}
+ sport:{width:1.96,length:4.78,bodyDepth:.54,cabinScale:.90,cabinHeight:.44,lift:0,wheelRadius:.37,wheelbase:1.48},
+ sedan:{width:1.90,length:4.88,bodyDepth:.60,cabinScale:.94,cabinHeight:.50,lift:.03,wheelRadius:.38,wheelbase:1.52},
+ suv:{width:2.02,length:5.00,bodyDepth:.72,cabinScale:.98,cabinHeight:.58,lift:.14,wheelRadius:.42,wheelbase:1.54},
+ pickup:{width:2.06,length:5.36,bodyDepth:.70,cabinScale:.96,cabinHeight:.56,lift:.16,wheelRadius:.44,wheelbase:1.68},
+ offroad:{width:2.08,length:4.90,bodyDepth:.74,cabinScale:.97,cabinHeight:.60,lift:.22,wheelRadius:.46,wheelbase:1.50}
 };
 
 function updateVehicleLabel(){
@@ -1441,17 +1540,17 @@ function updateVehicleLabel(){
 
 function buildActorMesh(kind,colorHex){
  const group=new THREE.Group();
- const paint=new THREE.MeshPhysicalMaterial({color:colorHex,metalness:.72,roughness:.24,clearcoat:.85});
- const dark=new THREE.MeshStandardMaterial({color:0x101c28,metalness:.45,roughness:.25});
- const tire=new THREE.MeshStandardMaterial({color:0x090c10,roughness:.9});
+ const paint=new THREE.MeshPhysicalMaterial({color:colorHex,metalness:.78,roughness:.2,clearcoat:.95,envMapIntensity:1.4});
+ const dark=new THREE.MeshStandardMaterial({color:0x0f1924,metalness:.65,roughness:.18});
+ const tire=new THREE.MeshStandardMaterial({color:0x090c10,roughness:.88});
  const tailLight=new THREE.MeshBasicMaterial({color:0xff244f});
  const headLight=new THREE.MeshBasicMaterial({color:0xe8fbff});
 
  if(kind==="camion"){
   addBox(group,2.24,1.25,2.3,0,.95,-3.55,paint);
-  addBox(group,2.34,2.38,6.8,0,1.72,1.50,new THREE.MeshStandardMaterial({color:0xd8e2ec,roughness:.52}));
+  addBox(group,2.34,2.38,6.8,0,1.72,1.50,new THREE.MeshStandardMaterial({color:0xdbe4ee,roughness:.45}));
   addBox(group,2.02,.16,.1,0,.78,-4.72,headLight);
-  addBox(group,2.02,.16,.1,0,.92,4.95,tailLight);
+  addBox(group,2.02,.18,.1,0,.92,4.95,tailLight);
   [[-1.08,.52,-3.55],[1.08,.52,-3.55],[-1.08,.52,1.15],[1.08,.52,1.15],[-1.08,.52,3.45],[1.08,.52,3.45]].forEach(([x,y,z])=>{
    const w=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,.36,16),tire);
    w.rotation.z=Math.PI/2;w.position.set(x,y,z);group.add(w);
@@ -1476,10 +1575,10 @@ function buildActorMesh(kind,colorHex){
    w.rotation.z=Math.PI/2;w.position.set(x,y,z);group.add(w);
   });
  }else{
-  addBox(group,1.86,.66,4.45,0,.62,0,paint);
-  addBox(group,1.52,.52,2.26,0,1.16,.08,dark);
-  addBox(group,1.44,.12,.08,0,.72,-2.24,headLight);
-  addBox(group,1.44,.14,.08,0,.72,2.24,tailLight);
+  addBox(group,1.88,.66,4.48,0,.62,0,paint);
+  addBox(group,1.54,.52,2.26,0,1.16,.08,dark);
+  addBox(group,1.44,.12,.08,0,.72,-2.25,headLight);
+  addBox(group,1.52,.14,.08,0,.74,2.25,tailLight);
   [[-0.91,.36,1.36],[0.91,.36,1.36],[-0.91,.36,-1.36],[0.91,.36,-1.36]].forEach(([x,y,z])=>{
    const w=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,16),tire);
    w.rotation.z=Math.PI/2;w.position.set(x,y,z);group.add(w);
@@ -1494,16 +1593,16 @@ function spawnRoadTraffic(curve){
  if(!curve)return;
 
  const defs=[
-  {dir:1,kind:"auto",label:"auto",dist:34,lane:IDA_LANE_RIGHT,speedMs:12.5,halfLen:2.5,color:0xe2e8f0},
-  {dir:1,kind:"camion",label:"camión",dist:82,lane:IDA_LANE_RIGHT,speedMs:11.0,halfLen:5.2,color:0xcbd5e1},
-  {dir:1,kind:"auto",label:"auto",dist:125,lane:IDA_LANE_LEFT,speedMs:16.5,halfLen:2.5,color:0xf8fafc},
-  {dir:1,kind:"mototaxi",label:"mototaxi",dist:168,lane:IDA_LANE_RIGHT,speedMs:10.5,halfLen:1.5,color:0xfacc15},
-  {dir:1,kind:"moto",label:"moto",dist:210,lane:IDA_LANE_LEFT,speedMs:17.5,halfLen:1.1,color:0x10b981},
-  {dir:1,kind:"auto",label:"auto",dist:-34,lane:IDA_LANE_LEFT,speedMs:18.0,halfLen:2.5,color:0x38bdf8},
+  {dir:1,kind:"auto",label:"auto",dist:36,lane:IDA_LANE_RIGHT,speedMs:12.5,halfLen:2.5,color:0xe2e8f0},
+  {dir:1,kind:"camion",label:"camión",dist:86,lane:IDA_LANE_RIGHT,speedMs:11.0,halfLen:5.2,color:0xcbd5e1},
+  {dir:1,kind:"auto",label:"auto",dist:128,lane:IDA_LANE_LEFT,speedMs:16.5,halfLen:2.5,color:0xf8fafc},
+  {dir:1,kind:"mototaxi",label:"mototaxi",dist:172,lane:IDA_LANE_RIGHT,speedMs:10.5,halfLen:1.5,color:0xfacc15},
+  {dir:1,kind:"moto",label:"moto",dist:214,lane:IDA_LANE_LEFT,speedMs:17.5,halfLen:1.1,color:0x10b981},
+  {dir:1,kind:"auto",label:"auto",dist:-36,lane:IDA_LANE_LEFT,speedMs:18.0,halfLen:2.5,color:0x38bdf8},
 
   {dir:-1,kind:"auto",label:"auto (regreso)",dist:48,lane:REGRESO_LANE_INNER,speedMs:16.0,halfLen:2.5,color:0xf1f5f9},
   {dir:-1,kind:"camion",label:"camión (regreso)",dist:115,lane:REGRESO_LANE_OUTER,speedMs:13.0,halfLen:5.2,color:0x94a3b8},
-  {dir:-1,kind:"auto",label:"auto (regreso)",dist:185,lane:REGRESO_LANE_INNER,speedMs:17.5,halfLen:2.5,color:0x60a5fa},
+  {dir:-1,kind:"auto",label:"auto (regreso)",dist:185,lane:REGRESO_LANE_INNER,speedMs:17.5,halfLen:2.5,color:0xef4444},
   {dir:-1,kind:"auto",label:"auto (regreso)",dist:255,lane:REGRESO_LANE_OUTER,speedMs:15.5,halfLen:2.5,color:0xe2e8f0}
  ];
 
@@ -1925,7 +2024,7 @@ function renderCircularRadar360(time){
   if(Math.abs(relMeters)>120)continue;
   const x=laneToX(actor.laneOffset);
   const y=cy-relMeters*scaleY;
-  radarCtx.fillStyle=actor.dir===1?"#00dfff":"#ff9f1c";
+  radarCtx.fillStyle=actor.dir===1?"#00dfff":"#ff4d6d";
   radarCtx.fillRect(x-3,y-4,6,8);
  }
 
@@ -1984,6 +2083,10 @@ function renderARBoundingBoxes(){
  }
 }
 
+/* =====================================================
+   10C. VEHÍCULO PRINCIPAL DETALLADO (ESTILO PANEL DRIVE AI)
+===================================================== */
+
 function createCar(){
  disposeGroup(car);scene.remove(car);car=new THREE.Group();
  wheels.length=0;frontWheelPivots.length=0;
@@ -1994,11 +2097,17 @@ function createCar(){
  const color=$("vehicleColor").value;
  wheelRadius=spec.wheelRadius;
 
- const paint=new THREE.MeshPhysicalMaterial({color,metalness:.78,roughness:.2,clearcoat:1,clearcoatRoughness:.12});
- const glass=new THREE.MeshPhysicalMaterial({color:0x142c40,metalness:.45,roughness:.12,clearcoat:1});
- const black=material(0x10151b,.25,.7);
- const rubber=material(0x080a0d,.05,.9);
- const chrome=material(0xaebbc5,.85,.2);
+ const paint=new THREE.MeshPhysicalMaterial({
+  color,metalness:.86,roughness:.18,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:1.6
+ });
+ const glass=new THREE.MeshPhysicalMaterial({
+  color:0x0c1d2c,metalness:.75,roughness:.08,clearcoat:1,envMapIntensity:1.8
+ });
+ const black=material(0x0c1117,.45,.55);
+ const rubber=material(0x080a0d,.12,.86);
+ const chrome=material(0xc7d4de,.92,.16);
+ const tailBar=new THREE.MeshBasicMaterial({color:0xff1e4d});
+ const headBar=new THREE.MeshBasicMaterial({color:0xe8fbff});
 
  const halfLen=spec.length/2,halfW=spec.width/2,lift=spec.lift;
 
@@ -2010,7 +2119,7 @@ function createCar(){
  bodyShape.lineTo(-halfLen*.51,-halfLen*.36);bodyShape.lineTo(-halfLen*.46,-halfLen*.74);
  bodyShape.closePath();
 
- const bodyGeometry=new THREE.ExtrudeGeometry(bodyShape,{depth:spec.bodyDepth,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.055,bevelThickness:.045});
+ const bodyGeometry=new THREE.ExtrudeGeometry(bodyShape,{depth:spec.bodyDepth,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.065,bevelThickness:.05});
  bodyGeometry.rotateX(Math.PI/2);
  const body=new THREE.Mesh(bodyGeometry,paint);
  body.position.y=.86+spec.bodyDepth*.48+lift;body.castShadow=true;body.receiveShadow=true;car.add(body);
@@ -2023,7 +2132,7 @@ function createCar(){
  cabinShape.lineTo(-halfLen*.35*cScale,halfLen*.30);cabinShape.lineTo(-halfLen*.39*cScale,-halfLen*.36);
  cabinShape.closePath();
 
- const cabinGeometry=new THREE.ExtrudeGeometry(cabinShape,{depth:spec.cabinHeight,bevelEnabled:true,bevelSegments:3,bevelSize:.035,bevelThickness:.035});
+ const cabinGeometry=new THREE.ExtrudeGeometry(cabinShape,{depth:spec.cabinHeight,bevelEnabled:true,bevelSegments:4,bevelSize:.04,bevelThickness:.04});
  cabinGeometry.rotateX(Math.PI/2);
  const cabin=new THREE.Mesh(cabinGeometry,glass);
  cabin.position.y=body.position.y+spec.cabinHeight*.92;cabin.castShadow=true;car.add(cabin);
@@ -2031,15 +2140,28 @@ function createCar(){
  if(type==="pickup"){
   addBox(car,spec.width*.76,.32,halfLen*.56,0,body.position.y+.18,halfLen*.66,black);
  }else{
-  addBox(car,spec.width*.54,.065,halfLen*.44,0,cabin.position.y+.03,-halfLen*.06,black);
+  addBox(car,spec.width*.54,.065,halfLen*.44,0,cabin.position.y+.03,-halfLen*.06,paint);
  }
 
- addBox(car,spec.width*.84,.15,.26,0,.39+lift,halfLen*.93,black);
- addBox(car,spec.width*.65,.085,.05,0,.78+lift,-halfLen*.99,new THREE.MeshBasicMaterial({color:0xd9f8ff}));
- addBox(car,spec.width*.72,.10,.05,0,.72+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0xff244f}));
+ // Difusor trasero deportivo y escapes metálicos
+ addBox(car,spec.width*.88,.18,.30,0,.38+lift,halfLen*.95,black);
+ addBox(car,.34,.11,.12,-halfW*.62,.33+lift,halfLen*1.03,chrome);
+ addBox(car,.34,.11,.12,halfW*.62,.33+lift,halfLen*1.03,chrome);
 
- blinkerLeftMesh=addBox(car,.22,.08,.06,-halfW*.78,.72+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0x332200}));
- blinkerRightMesh=addBox(car,.22,.08,.06,halfW*.78,.72+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0x332200}));
+ // Faros delanteros y barra trasera LED continua
+ addBox(car,spec.width*.68,.09,.06,0,.78+lift,-halfLen*.99,headBar);
+ addBox(car,spec.width*.78,.12,.06,0,.75+lift,halfLen*.99,tailBar);
+
+ // Placa trasera DRIVE AI
+ const plateMesh=new THREE.Mesh(
+  new THREE.PlaneGeometry(.66,.17),
+  new THREE.MeshBasicMaterial({map:plateTexture})
+ );
+ plateMesh.position.set(0,.54+lift,halfLen*1.015);
+ car.add(plateMesh);
+
+ blinkerLeftMesh=addBox(car,.22,.08,.06,-halfW*.78,.75+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0x332200}));
+ blinkerRightMesh=addBox(car,.22,.08,.06,halfW*.78,.75+lift,halfLen*.99,new THREE.MeshBasicMaterial({color:0x332200}));
 
  const wb=spec.wheelbase;
  [[-halfW-.02,wheelRadius,wb,true],[halfW+.02,wheelRadius,wb,true],[-halfW-.02,wheelRadius,-wb,false],[halfW+.02,wheelRadius,-wb,false]].forEach(([x,y,z,isFront])=>{
@@ -2063,23 +2185,24 @@ function createCar(){
   if(isFront)frontWheelPivots.push(steerPivot);
  });
 
- const underglow=new THREE.Mesh(new THREE.BoxGeometry(spec.width*.82,.025,halfLen*1.2),new THREE.MeshBasicMaterial({color:0x00dfff,transparent:true,opacity:.26}));
+ const underglow=new THREE.Mesh(new THREE.BoxGeometry(spec.width*.84,.025,halfLen*1.22),new THREE.MeshBasicMaterial({color:0x00dfff,transparent:true,opacity:.28}));
  underglow.position.y=.17+lift*.5;car.add(underglow);
 
- const carpetGeo=new THREE.PlaneGeometry(2.6,28);
+ // Alfombra AR con chevrons animados sobre el carril
+ const carpetGeo=new THREE.PlaneGeometry(2.75,30);
  carpetGeo.rotateX(-Math.PI/2);
  const carpetMat=new THREE.MeshBasicMaterial({
   map:laneCarpetTexture,
   transparent:true,
-  opacity:0.88,
+  opacity:0.9,
   depthWrite:false,
   side:THREE.DoubleSide
  });
  laneCarpetMesh=new THREE.Mesh(carpetGeo,carpetMat);
- laneCarpetMesh.position.set(0,.08,-16.5);
+ laneCarpetMesh.position.set(0,.085,-17.5);
  car.add(laneCarpetMesh);
 
- const light1=new THREE.SpotLight(0xe6f6ff,35,65,.30,.55,1);
+ const light1=new THREE.SpotLight(0xe6f6ff,38,68,.30,.55,1);
  light1.position.set(-halfW*.52,.65+lift,-halfLen*.85);
  light1.target.position.set(-halfW*.52,.2,-35);
  car.add(light1);car.add(light1.target);
@@ -2117,7 +2240,7 @@ function createStrip(points,offset,width,color,y=.065,materialType="basic"){
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
  geometry.setIndex(indices);geometry.computeVertexNormals();
- const mat=materialType==="basic"?new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color,roughness:.85,metalness:.2,side:THREE.DoubleSide});
+ const mat=materialType==="basic"?new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color,roughness:.78,metalness:.26,side:THREE.DoubleSide});
  world.add(new THREE.Mesh(geometry,mat));
 }
 
@@ -2160,8 +2283,8 @@ function addDashedDivider(curve,length,laneCenterOffset){
   dashTransforms.push(dummy.matrix.clone());
  }
  if(dashTransforms.length){
-  const dashGeo=new THREE.BoxGeometry(.16,.04,1);
-  const dashMat=new THREE.MeshBasicMaterial({color:0xeaf7ff});
+  const dashGeo=new THREE.BoxGeometry(.18,.04,1);
+  const dashMat=new THREE.MeshBasicMaterial({color:0xf8fafc});
   const dashMesh=new THREE.InstancedMesh(dashGeo,dashMat,dashTransforms.length);
   dashTransforms.forEach((mat,i)=>dashMesh.setMatrixAt(i,mat));
   dashMesh.instanceMatrix.needsUpdate=true;
@@ -2203,29 +2326,32 @@ function create3DRoad(coords,isRealRoute=false){
  buildCarriagewaySurface(roadSamples,-8.2,-0.8);
  buildCarriagewaySurface(roadSamples,0.8,8.2);
 
- createStrip(roadSamples,0,1.2,0x334155,.35,"standard");
- createStrip(roadSamples,0,.18,0x00dfff,.72,"basic");
+ // Barrera central Jersey + franja luminosa
+ createStrip(roadSamples,0,1.25,0xcbd5e1,.38,"standard");
+ createStrip(roadSamples,0,.18,0x00dfff,.76,"basic");
 
- createStrip(roadSamples,-8.2,.20,0x00dfff,.075);
- createStrip(roadSamples,-0.8,.16,0xffbe0b,.075);
- createStrip(roadSamples,0.8,.16,0xffbe0b,.075);
- createStrip(roadSamples,8.2,.20,0x00dfff,.075);
+ // Bordes y líneas amarillas de calzada
+ createStrip(roadSamples,-8.2,.24,0xf8fafc,.075);
+ createStrip(roadSamples,-0.8,.20,0xffbe0b,.075);
+ createStrip(roadSamples,0.8,.20,0xffbe0b,.075);
+ createStrip(roadSamples,8.2,.24,0xf8fafc,.075);
 
  addDashedDivider(curve,length,-4.45);
  addDashedDivider(curve,length,4.45);
 
- const bridgeMat=new THREE.MeshStandardMaterial({color:0x1e354d,metalness:.5,roughness:.4});
- [0.25,0.55,0.82].forEach(bt=>{
+ // Pórticos elevados tipo autopista
+ const bridgeMat=new THREE.MeshStandardMaterial({color:0x334155,metalness:.65,roughness:.35});
+ [0.14,0.42,0.72].forEach(bt=>{
   if(bt>=0.98)return;
   const pt=curve.getPointAt(bt);
   const dir=curve.getTangentAt(bt).normalize();
   const bridge=new THREE.Group();
-  const deck=new THREE.Mesh(new THREE.BoxGeometry(22,1.1,2.6),bridgeMat);
-  deck.position.y=7.2;bridge.add(deck);
-  const pLeft=new THREE.Mesh(new THREE.BoxGeometry(1.1,7.2,1.8),bridgeMat);
-  pLeft.position.set(-10.2,3.6,0);bridge.add(pLeft);
-  const pRight=new THREE.Mesh(new THREE.BoxGeometry(1.1,7.2,1.8),bridgeMat);
-  pRight.position.set(10.2,3.6,0);bridge.add(pRight);
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(22.5,1.0,2.2),bridgeMat);
+  deck.position.y=7.4;bridge.add(deck);
+  const pLeft=new THREE.Mesh(new THREE.BoxGeometry(1.0,7.4,1.6),bridgeMat);
+  pLeft.position.set(-10.5,3.7,0);bridge.add(pLeft);
+  const pRight=new THREE.Mesh(new THREE.BoxGeometry(1.0,7.4,1.6),bridgeMat);
+  pRight.position.set(10.5,3.7,0);bridge.add(pRight);
   bridge.position.set(pt.x,0,pt.z);
   bridge.rotation.y=Math.atan2(-dir.x,-dir.z);
   world.add(bridge);
@@ -2243,7 +2369,7 @@ function create3DRoad(coords,isRealRoute=false){
  smoothYaw=Math.atan2(-direction.x,-direction.z);
  prevYaw=smoothYaw;smoothSteer=0;
 
- updateCar(0,.016);
+ updateCar(0,.016,0);
  updateRoadTraffic(.016);
  updateRoadHazards();
 }
@@ -2283,6 +2409,11 @@ function updateCar(t,delta=.016,timeMs=0){
  car.position.set(lanePos.x,.035,lanePos.z);
  car.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
 
+ if(laneCarpetMesh?.material?.map){
+  const speedFactor=simulation?Math.max(0.4,currentSpeedKmh/65):0.25;
+  laneCarpetMesh.material.map.offset.y=(laneCarpetMesh.material.map.offset.y-delta*1.45*speedFactor)%1;
+ }
+
  const blinkOn=Math.sin(timeMs*0.015)>0;
  if(blinkerLeftMesh&&blinkerRightMesh){
   blinkerLeftMesh.material.color.setHex(laneDiff<-0.15&&blinkOn?0xffaa00:0x332200);
@@ -2311,14 +2442,14 @@ function updateCar(t,delta=.016,timeMs=0){
   cameraLookTarget.lerp(look,1-Math.exp(-delta*8));
   camera.lookAt(cameraLookTarget);
  }else{
-  const behind=new THREE.Vector3(-1.4,6.4,13.6).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
+  const behind=new THREE.Vector3(-0.6,4.2,10.8).applyAxisAngle(new THREE.Vector3(0,1,0),smoothYaw);
   const desired=car.position.clone().add(behind);
   if(!cameraInitialized)camera.position.copy(desired);
   else camera.position.lerp(desired,1-Math.exp(-delta*7.2));
 
-  const lookAhead=Math.min(20,11+Math.abs(yawRate)*12);
+  const lookAhead=Math.min(24,14+Math.abs(yawRate)*12);
   const look=car.position.clone().addScaledVector(direction,lookAhead);
-  look.y=1.05;
+  look.y=1.25;
   if(!cameraInitialized){cameraLookTarget.copy(look);cameraInitialized=true;}
   else cameraLookTarget.lerp(look,1-Math.exp(-delta*8));
   camera.lookAt(cameraLookTarget);
@@ -2394,6 +2525,7 @@ function beginDrivingNow(){
  syncMapVehicle(routeCoordinates,0,smoothYaw);
  updateTurnGuidance(0,lengthMeters);
  updateEtaAndSafetyAlerts(0);
+ syncGantrySign();
 
  show(`Conducción iniciada hacia ${destinationName||"su destino"}.`);
 }
@@ -2467,6 +2599,7 @@ function animate(time){
   }else if(progress<1){
    updateTurnGuidance(progress,lengthMeters);
    updateEtaAndSafetyAlerts(progress);
+   syncGantrySign();
   }
 
   updateCar(progress,delta,time);
@@ -2514,6 +2647,14 @@ $("askBtn").addEventListener("click",toggleVoiceQuestion);
 $("stationBtn").addEventListener("click",()=>findNearestGasStation(true));
 $("reportHazardBtn").addEventListener("click",reportCustomHazard);
 
+$("dockHomeBtn").addEventListener("click",()=>window.scrollTo({top:0,behavior:"smooth"}));
+$("dockSearchBtn").addEventListener("click",()=>{$("destination").focus();$("destination").scrollIntoView({behavior:"smooth",block:"center"});});
+$("dockRouteBtn").addEventListener("click",()=>startSimulation());
+$("dockDriveBtn").addEventListener("click",()=>setCameraMode("chase"));
+$("dockMuteBtn").addEventListener("click",()=>$("voiceBtn").click());
+$("dockReportBtn").addEventListener("click",()=>reportCustomHazard());
+$("dockCenterBtn").addEventListener("click",()=>$("centerVehicleBtn").click());
+
 $("camChaseBtn").addEventListener("click",()=>setCameraMode("chase"));
 $("camCockpitBtn").addEventListener("click",()=>setCameraMode("cockpit"));
 $("camAerialBtn").addEventListener("click",()=>setCameraMode("aerial"));
@@ -2522,10 +2663,10 @@ $("camRealBtn").addEventListener("click",()=>setCameraMode("real"));
 $("themeBtn").addEventListener("click",()=>{
  isDayMode=!isDayMode;
  document.body.classList.toggle("day-mode",isDayMode);
- scene.background=new THREE.Color(isDayMode?0x7fb5e6:0x0b1522);
- scene.fog.color.setHex(isDayMode?0x7fb5e6:0x0b1522);
- hemiLight.intensity=isDayMode?2.6:2.1;
- sunlight.intensity=isDayMode?3.1:2.4;
+ scene.background=new THREE.Color(isDayMode?0x7fb5e6:0x0c1b2e);
+ scene.fog.color.setHex(isDayMode?0x7fb5e6:0x0c1b2e);
+ hemiLight.intensity=isDayMode?2.6:2.2;
+ sunlight.intensity=isDayMode?3.1:2.7;
 });
 
 $("centerVehicleBtn").addEventListener("click",()=>{
@@ -2556,6 +2697,7 @@ $("destination").addEventListener("keydown",event=>{if(event.key==="Enter")searc
 $("voiceBtn").addEventListener("click",()=>{
  voiceEnabled=!voiceEnabled;
  $("voiceBtn").textContent=voiceEnabled?"♫ SILENCIAR VOZ":"♫ ACTIVAR VOZ";
+ $("dockMuteBtn").innerHTML=voiceEnabled?"🔊<span>Voz ON</span>":"🔇<span>Silenciar</span>";
  show(voiceEnabled?"Voz activada: alertará de peligros reales del radar y maniobras.":"Voz desactivada.");
 });
 
