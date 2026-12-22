@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — Futuristic 3D GPS with Satellite, Traffic, Radar &amp; Biomes</title>
+<title>DRIVE AI — GPS Satelital Perú, Radares &amp; 3D ADAS</title>
 
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 
@@ -60,6 +60,7 @@ body.day-mode h3{color:#00689e}
 .controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .camera-bar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:12px}
 .solar-bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+.radar-bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:10px}
 .fuel-row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;align-items:center;margin-top:12px}
 .fuel-wrap{background:#0b1b2e;border:1px solid #294963;border-radius:8px;padding:10px 12px;color:#eaf7ff}
 .fuel-label{display:flex;justify-content:space-between;font-size:11px;color:#a8eaff;margin-bottom:6px}
@@ -76,6 +77,7 @@ button.active-cam{background:linear-gradient(100deg,#066b64,#00b894);border-colo
 button.listening{background:#0b6e5b;border-color:#00ffc3}
 button.stop{background:#852c43}
 button.warn-btn{background:#6b2c12;border-color:#ff9f1c}
+button.radar-btn{background:linear-gradient(100deg,#4a1d6e,#7b2cbf);border-color:#d8b4fe}
 #message{font-size:11px;color:#9bc7df;margin-top:13px;min-height:17px}
 body.day-mode #message{color:#123b63}
 .vehicle-layout{display:grid;grid-template-columns:1fr 1.25fr;gap:15px}
@@ -142,11 +144,16 @@ body.day-mode #message{color:#123b63}
 .metric strong.low{color:var(--warn)}
 .metric small{color:#8caec4;font-size:9px;letter-spacing:1px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+.radar-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:10px}
+.radar-card{background:#0b1b2e;border:1px solid #275373;border-radius:9px;padding:10px 12px;font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.radar-card small{color:#8caec4;display:block;font-size:10px}
+.radar-card button{width:auto;padding:6px 10px;font-size:10px}
 
 @media(max-width:1150px){
  .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
  .camera-bar{grid-template-columns:repeat(3,minmax(0,1fr))}
  .solar-bar{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .radar-bar{grid-template-columns:repeat(3,minmax(0,1fr))}
  .dock-bar{grid-template-columns:repeat(4,minmax(0,1fr))}
  .metrics{grid-template-columns:repeat(3,1fr)}
  .fuel-row{grid-template-columns:1fr 1fr}
@@ -158,7 +165,7 @@ body.day-mode #message{color:#123b63}
 }
 @media(max-width:480px){
  main{padding:9px}header{padding:0 12px;height:65px}.logo{font-size:19px}
- .controls,.camera-bar,.solar-bar,.lane-controls{grid-template-columns:1fr}
+ .controls,.camera-bar,.solar-bar,.radar-bar,.lane-controls{grid-template-columns:1fr}
  .dock-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
  .metrics{grid-template-columns:1fr 1fr}
  #map,.scene-wrap{height:330px}
@@ -172,6 +179,7 @@ body.day-mode #message{color:#123b63}
 <header>
  <div class="logo">DRIVE <span>AI</span></div>
  <div class="header-right">
+  <div class="status" id="peruRegionHud">🇵🇪 REGIÓN: COSTA / DESIERTO</div>
   <div class="status" id="compassHud">🧭 RUMBO: N 0°</div>
   <div class="status">● DUAL-HIGHWAY 360° ADAS</div>
  </div>
@@ -180,8 +188,8 @@ body.day-mode #message{color:#123b63}
 <main>
 
 <section class="panel">
- <h3>◈ Sistema de navegación inteligente</h3>
- <div class="subtitle">PISTA PBR + ÁRBOLES ORGÁNICOS 3D · TRÁFICO ADELANTE/ATRÁS · ADELANTAMIENTO · RADAR SOLAR AGI · RADAR 360°</div>
+ <h3>◈ Sistema de navegación inteligente — Perú</h3>
+ <div class="subtitle">ARCGIS SATÉLITE · OPEN-METEO ELEVATION (COSTA/SIERRA/SELVA) · RADARES PERÚ · WAZE / RADARBOT BRIDGE</div>
  <div class="controls">
   <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
@@ -200,6 +208,15 @@ body.day-mode #message{color:#123b63}
   <button id="reportHazardBtn" class="warn-btn">⚠ PELIGRO</button>
  </div>
 
+ <div class="radar-bar">
+  <button id="openWazeBtn" class="radar-btn">🚗 ABRIR WAZE (VIVO)</button>
+  <button id="openGoogleBtn" class="secondary">🗺 GOOGLE MAPS</button>
+  <button id="openRadarbotBtn" class="radar-btn">📡 RADARBOT / ALERTAS</button>
+  <button id="addRadarHereBtn" class="warn-btn">➕ AÑADIR RADAR AQUÍ</button>
+  <button id="checkElevationBtn" class="secondary">⛰ DETECTAR REGIÓN PE</button>
+  <button id="clearCustomRadarsBtn" class="secondary">🗑 LIMPIAR MIS RADARES</button>
+ </div>
+
  <div class="solar-bar">
   <button id="solarAutoBtn" class="active-cam">🛰 RADAR SOLAR AUTO</button>
   <button id="solarDawnBtn" class="secondary">🌅 AMANECER</button>
@@ -216,15 +233,15 @@ body.day-mode #message{color:#123b63}
   <button id="stationBtn" class="secondary">⛽ GRIFO MÁS CERCANO</button>
   <button id="refuelBtn" class="secondary">⚡ RECARGAR 100%</button>
  </div>
- <div id="message">DRIVE AI listo. Pistas PBR, vegetación 3D detallada y aviso de tiempo restante activos.</div>
+ <div id="message">DRIVE AI Perú listo. Recuerda contrastar radares móviles con Waze/Radarbot y respetar señalización física.</div>
 </section>
 
 <section class="vehicle-layout">
 
  <div class="panel">
-  <h3>◈ Mapa satelital inteligente</h3>
+  <h3>◈ Mapa satelital inteligente (Perú)</h3>
   <div id="map"></div>
-  <div class="vehicle-info">SATÉLITE REAL · RUTA GPS · TRÁFICO, PEAJES Y GRIFOS</div>
+  <div class="vehicle-info">ARCGIS WORLD IMAGERY · RUTA GPS · RADARES DE REFERENCIA &amp; REPORTES</div>
  </div>
 
  <div class="panel">
@@ -236,7 +253,7 @@ body.day-mode #message{color:#123b63}
 
    <div class="gantry-sign" id="gantrySign">
     <span id="gantryMain">↑ DESTINO</span>
-    <span id="gantrySecondary">↑ AUTOPISTA</span>
+    <span id="gantrySecondary">↑ PANAMERICANA</span>
    </div>
 
    <div class="cockpit-overlay" id="cockpitOverlay">
@@ -251,10 +268,10 @@ body.day-mode #message{color:#123b63}
     <div class="hud-tag" id="turnCue">MANIOBRA: --</div>
     <div class="hud-tag" id="etaCue">RESTA: --</div>
     <div class="hud-tag" id="laneCue">IDA: CARRIL DER.</div>
-    <div class="hud-tag" id="biomeCue">ENTORNO: --</div>
+    <div class="hud-tag" id="biomeCue">ENTORNO: COSTA / DESIERTO</div>
+    <div class="hud-tag" id="radarAlertCue">RADAR PE: --</div>
     <div class="hud-tag" id="solarCue">LUZ AGI: ATARDECER</div>
     <div class="hud-tag" id="fuelCue">GASOLINA: 65%</div>
-    <div class="hud-tag" id="weatherCue">CLIMA: DESPEJADO</div>
     <div class="hud-tag" id="radarCue">RADAR 360°: DESPEJADO</div>
     <div class="hud-tag" id="hazardCue">PELIGRO: NINGUNO</div>
     <div class="hud-tag" id="sceneStatus">3D DEMO READY</div>
@@ -285,6 +302,26 @@ body.day-mode #message{color:#123b63}
   <div class="vehicle-info">CALZADA DERECHA: IDA (2 CARRILES) · BARRERA CENTRAL · CALZADA IZQUIERDA: REGRESO (←)</div>
  </div>
 
+</section>
+
+<section class="panel">
+ <h3>◈ Radares y controles de referencia (Perú) — guarda tus propios puntos</h3>
+ <div class="controls" style="grid-template-columns:2fr 1fr 1fr 1fr">
+  <input id="customRadarName" placeholder="Nombre del radar o control (ej. Km 245 Pan. Sur)">
+  <select id="customRadarLimit">
+   <option value="60">60 km/h</option>
+   <option value="80">80 km/h</option>
+   <option value="90" selected>90 km/h</option>
+   <option value="100">100 km/h</option>
+  </select>
+  <select id="customRadarType">
+   <option value="fijo">Radar fijo</option>
+   <option value="movil">Control móvil (reporte)</option>
+   <option value="peaje">Peaje / cámara</option>
+  </select>
+  <button id="saveCustomRadarBtn">💾 GUARDAR EN RUTA</button>
+ </div>
+ <div class="radar-list" id="radarList"></div>
 </section>
 
 <section class="panel">
@@ -350,23 +387,31 @@ const FALLBACK_STATIONS=[
  {name:"Grifo Pecsa Chincha",coords:[-76.1355,-13.4182]},
  {name:"Grifo Primax Cañete",coords:[-76.3858,-13.0792]}
 ];
+const BASE_PERU_RADARS=[
+ {id:"pe-pisco",name:"Peaje Villacurí / Pisco (ref.)",coords:[-76.036,-13.685],limit:90,type:"peaje",custom:false},
+ {id:"pe-chincha",name:"Control Pan. Sur Chincha (ref.)",coords:[-76.135,-13.445],limit:90,type:"movil",custom:false},
+ {id:"pe-canete",name:"Zona urbana Cañete (ref.)",coords:[-76.386,-13.082],limit:60,type:"fijo",custom:false},
+ {id:"pe-lurin",name:"Peaje Villa / Lurín (ref.)",coords:[-76.879,-12.275],limit:80,type:"peaje",custom:false}
+];
 
-let currentPosition=null,marker=null,destinationMarker=null,stationMarker=null,nearestStation=null,destinationName="";
+let customRadars=JSON.parse(localStorage.getItem("driveai_pe_radars")||"[]");
+let radarMarkers=[];
+let currentPosition=null,marker=null,destinationMarker=null,stationMarker=null,destinationName="";
 let routeCoordinates=[],routeCurve=null,routeMeters=0,routeDurationSeconds=0;
-let biomeSamples=[],lastAnnouncedBiome="",currentActiveBiome="forest";
+let biomeSamples=[],lastAnnouncedBiome="",currentActiveBiome="arid",currentElevationM=15;
 let simulation=false,startingSequence=false,progress=0,playerDistMeters=0;
 let playerLaneOffset=IDA_LANE_RIGHT,playerTargetLaneOffset=IDA_LANE_RIGHT,manualLaneOverrideUntil=0,isOvertaking=false;
 let lastFrame=0,lastMapSync=0,simulationDuration=45,voiceEnabled=false,hasRealRoute=false;
 let currentSpeedKmh=0,baseTargetSpeedKmh=0,pendingVoiceTimer=null,startDriveTimer=null;
 let recognition=null,isListening=false,lastSpokenAt=0,arrivalAnnounced=false,isSpeakingArrival=false;
 let cameraMode="chase",physicalStream=null,isDayMode=false,satelliteEnabled=true;
-let fuelPercent=65,lowFuelAnnounced=false,lastEtaVoiceAt=0,manualHazardAlertUntil=0;
+let fuelPercent=65,lowFuelAnnounced=false,lastEtaVoiceAt=0,manualHazardAlertUntil=0,lastRadarVoiceAt=0;
 let solarMode="auto",detectedSolarPhase="dusk",lastAnnouncedSolarPhase="dusk",solarTimes={sunriseMs:null,sunsetMs:null};
 let trafficSummary={delayMinutes:0};
 const trafficActors=[],roadHazards=[],activeUtterances=new Set();
 let latestFrontActor=null,latestRearActor=null;
 
-/* MAPA MAPLIBRE + SATÉLITE */
+/* MAPA MAPLIBRE + ARCGIS SATÉLITE */
 const map=new maplibregl.Map({
  container:"map",
  style:"https://tiles.openfreemap.org/styles/liberty",
@@ -387,8 +432,8 @@ function setupSatelliteLayer(){
   map.addLayer({id:"sat-layer",type:"raster",source:"sat-tiles"},firstSymbol);
  }
  setSatelliteMode(satelliteEnabled);
+ renderRadarMarkersOnMap();
 }
-
 function setSatelliteMode(enabled){
  satelliteEnabled=enabled;
  if(map.getLayer("sat-layer"))map.setLayoutProperty("sat-layer","visibility",enabled?"visible":"none");
@@ -409,6 +454,86 @@ function drawMapRoute(geometry,lineColor="#00dfff"){
  if(map.isStyleLoaded())draw();else map.once("load",draw);
 }
 map.on("load",()=>{setupSatelliteLayer();map.resize();});
+
+function getAllRadars(){return [...BASE_PERU_RADARS,...customRadars];}
+function renderRadarMarkersOnMap(){
+ radarMarkers.forEach(m=>m.remove());radarMarkers=[];
+ getAllRadars().forEach(r=>{
+  const el=document.createElement("div");
+  const color=r.type==="movil"?"#ffbe0b":(r.type==="peaje"?"#00ffc3":"#ff4d6d");
+  el.style.cssText=`width:14px;height:14px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 0 10px ${color}`;
+  const m=new maplibregl.Marker({element:el}).setLngLat(r.coords).setPopup(new maplibregl.Popup({offset:12}).setHTML(`<b>${r.name}</b><br>Límite: ${r.limit} km/h`)).addTo(map);
+  radarMarkers.push(m);
+ });
+ renderRadarListUI();
+}
+function renderRadarListUI(){
+ const origin=getActiveVehicleCoords();
+ const items=getAllRadars().map(r=>({...r,distKm:haversineMeters(origin,r.coords)/1000})).sort((a,b)=>a.distKm-b.distKm);
+ $("radarList").innerHTML=items.slice(0,8).map(r=>`
+  <div class="radar-card">
+   <div>
+    <strong>${r.name}</strong>
+    <small>${r.type.toUpperCase()} · Máx ${r.limit} km/h · ${r.distKm.toFixed(1)} km</small>
+   </div>
+   ${r.custom?`<button class="stop" data-del="${r.id}">✕</button>`:`<button class="secondary" data-focus="${r.coords[0]},${r.coords[1]}">Ver</button>`}
+  </div>`).join("");
+ $("radarList").querySelectorAll("[data-focus]").forEach(btn=>{
+  btn.addEventListener("click",()=>{const [lo,la]=btn.dataset.focus.split(",").map(Number);map.easeTo({center:[lo,la],zoom:14});});
+ });
+ $("radarList").querySelectorAll("[data-del]").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+   customRadars=customRadars.filter(x=>x.id!==btn.dataset.del);
+   localStorage.setItem("driveai_pe_radars",JSON.stringify(customRadars));
+   renderRadarMarkersOnMap();
+  });
+ });
+}
+function saveCustomRadar(name,limit,type,coords){
+ const item={id:"usr-"+Date.now(),name:name||"Radar reportado (PE)",limit:Number(limit)||90,type:type||"movil",coords,custom:true};
+ customRadars.push(item);
+ localStorage.setItem("driveai_pe_radars",JSON.stringify(customRadars));
+ renderRadarMarkersOnMap();
+ show(`Radar guardado: ${item.name} (${item.limit} km/h).`);
+ say(`Radar guardado: ${item.name}.`,0,true);
+}
+
+function updateNearbyRadarAlert(){
+ const origin=getActiveVehicleCoords();
+ let closest=null,minKm=Infinity;
+ getAllRadars().forEach(r=>{const d=haversineMeters(origin,r.coords)/1000;if(d<minKm){minKm=d;closest=r;}});
+ if(closest&&minKm<=8){
+  $("radarAlertCue").textContent=`RADAR PE: ${minKm.toFixed(1)}km · ${closest.limit}km/h`;
+  $("radarAlertCue").classList.add("alert");
+  $("speedLimitHud").textContent=String(closest.limit);
+  $("limitMetric").textContent=String(closest.limit);
+  const now=performance.now();
+  if(simulation&&minKm<=2.2&&now-lastRadarVoiceAt>25000){
+   lastRadarVoiceAt=now;
+   say(`Atención, ${closest.name} a ${minKm.toFixed(1)} kilómetros. Límite ${closest.limit} kilómetros por hora.`,0,false,"critical");
+  }
+ }else{
+  $("radarAlertCue").textContent="RADAR PE: --";
+  $("radarAlertCue").classList.remove("alert");
+  $("speedLimitHud").textContent="90";
+  $("limitMetric").textContent="90";
+ }
+}
+
+function openExternalNav(provider){
+ const coords=getActiveVehicleCoords();
+ const dest=$("destination").value.trim();
+ if(provider==="waze"){
+  const url=dest?`https://waze.com/ul?q=${encodeURIComponent(dest)}&navigate=yes`:`https://waze.com/ul?ll=${coords[1]},${coords[0]}&navigate=yes`;
+  window.open(url,"_blank","noopener");
+ }else if(provider==="google"){
+  const url=dest?`https://www.google.com/maps/dir/?api=1&origin=${coords[1]},${coords[0]}&destination=${encodeURIComponent(dest)}&travelmode=driving`:`https://www.google.com/maps/search/?api=1&query=${coords[1]},${coords[0]}`;
+  window.open(url,"_blank","noopener");
+ }else{
+  window.open("https://www.radarbot.com/","_blank","noopener");
+  show("Radarbot abierto. Contrasta alertas móviles con Waze y la vía.");
+ }
+}
 
 function syncMapVehicle(coords,t,yawRad){
  if(!coords||coords.length<2)return;
@@ -455,7 +580,7 @@ function getActiveVehicleCoords(){
  return currentPosition||DEFAULT_ORIGIN;
 }
 
-/* THREE.JS + SKY DOME + IBL + VEGETACIÓN ORGÁNICA */
+/* THREE.JS + SKY DOME + IBL + BIOMAS PERÚ */
 const canvas=$("scene");
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
@@ -559,84 +684,36 @@ function setSolarMode(mode){
 }
 setInterval(()=>{if(solarMode==="auto")refreshSolarRadar();},60000);
 
-/* TEXTURAS ORGÁNICAS PARA ÁRBOLES Y FRONDAS REALISTAS */
-function createFoliageTexture(){
- const c=document.createElement("canvas");c.width=c.height=256;const ctx=c.getContext("2d");
- ctx.clearRect(0,0,256,256);
- for(let i=0;i<160;i++){
-  const ang=Math.random()*Math.PI*2,dist=Math.pow(Math.random(),.65)*112;
-  const x=128+Math.cos(ang)*dist,y=128+Math.sin(ang)*dist;
-  const rx=12+Math.random()*22,ry=5+Math.random()*10;
-  const g=Math.floor(72+Math.random()*58),r=Math.floor(g*.58),b=Math.floor(g*.34);
-  ctx.save();ctx.translate(x,y);ctx.rotate(ang+Math.random()*.5);
-  ctx.fillStyle=`rgba(${r},${g},${b},0.92)`;
-  ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.restore();
- }
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+/* OPEN-METEO ELEVATION PARA PERÚ (COSTA / SIERRA / SELVA) */
+async function fetchElevationPoint(coords){
+ try{
+  const r=await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${coords[1].toFixed(5)}&longitude=${coords[0].toFixed(5)}`);
+  if(!r.ok)throw new Error("elev");
+  const d=await r.json();
+  return Number(d?.elevation?.[0]??15);
+ }catch(_){return 15;}
 }
-function createPalmFrondTexture(){
- const c=document.createElement("canvas");c.width=256;c.height=256;const ctx=c.getContext("2d");
- ctx.clearRect(0,0,256,256);
- ctx.strokeStyle="#4b6b2c";ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(128,248);ctx.quadraticCurveTo(132,120,128,14);ctx.stroke();
- for(let i=0;i<26;i++){
-  const t=i/25,y=220-t*195,len=(1-Math.abs(t-.45)*1.1)*95;
-  [-1,1].forEach(s=>{
-   ctx.strokeStyle=i%2===0?"#3c6628":"#558238";ctx.lineWidth=4;
-   ctx.beginPath();ctx.moveTo(128,y);ctx.quadraticCurveTo(128+s*len*.55,y-14,128+s*len,y+24);ctx.stroke();
-  });
- }
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+function classifyPeruRegion(elevM,lon){
+ if(elevM>=1200)return{id:"sierra",label:"SIERRA / ANDES",biome:"mountain"};
+ if(elevM<650&&lon>-75.2)return{id:"selva",label:"SELVA / AMAZONÍA",biome:"forest"};
+ return{id:"costa",label:"COSTA / DESIERTO",biome:"arid"};
 }
-const foliageTex=createFoliageTexture();
-const palmFrondTex=createPalmFrondTexture();
-
-function createOrganicTree(kind="forest",seed=1){
- const g=new THREE.Group();
- const barkMat=new THREE.MeshStandardMaterial({color:0x4a3525,roughness:.95,metalness:.02});
- const hScale=.88+((seed*37)%10)*.04;
-
- if(kind==="palm"){
-  const segs=6;
-  for(let i=0;i<segs;i++){
-   const seg=new THREE.Mesh(new THREE.CylinderGeometry(.24*(1-i*.08),.31*(1-i*.08),1.45,7),barkMat);
-   seg.position.set(Math.sin(i*.25)*.18,i*1.32+.7,0);
-   seg.rotation.z=-.06;seg.castShadow=true;g.add(seg);
-  }
-  const frondMat=new THREE.MeshStandardMaterial({map:palmFrondTex,alphaTest:.45,side:THREE.DoubleSide,roughness:.75});
-  const topY=segs*1.32;
-  for(let k=0;k<7;k++){
-   const frond=new THREE.Mesh(new THREE.PlaneGeometry(3.2,4.2),frondMat);
-   frond.position.set(0,topY,0);
-   frond.rotation.order="YXZ";
-   frond.rotation.y=(k/7)*Math.PI*2;
-   frond.rotation.x=Math.PI*.42+((k%2)*.12);
-   frond.castShadow=true;g.add(frond);
-  }
- }else{
-  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28,.48,4.2*hScale,8),barkMat);
-  trunk.position.y=2.1*hScale;trunk.castShadow=true;g.add(trunk);
-  const leafMat=new THREE.MeshStandardMaterial({map:foliageTex,alphaTest:.4,side:THREE.DoubleSide,roughness:.82});
-  const layers=[
-   {y:4.4*hScale,s:4.6,r:.2},
-   {y:5.5*hScale,s:3.8,r:1.1},
-   {y:6.5*hScale,s:2.7,r:2.0}
-  ];
-  layers.forEach(l=>{
-   for(let p=0;p<2;p++){
-    const card=new THREE.Mesh(new THREE.PlaneGeometry(l.s,l.s),leafMat);
-    card.position.set(Math.cos(l.r+p)*.45,l.y,Math.sin(l.r+p)*.45);
-    card.rotation.set(p===0?-Math.PI*.35:.25,l.r+p*1.5,0);
-    card.castShadow=true;g.add(card);
-   }
-  });
+async function detectCurrentPeruRegion(announce=false){
+ const coords=getActiveVehicleCoords();
+ const elev=await fetchElevationPoint(coords);
+ currentElevationM=elev;
+ const reg=classifyPeruRegion(elev,coords[0]);
+ $("peruRegionHud").textContent=`🇵🇪 REGIÓN: ${reg.label} (${Math.round(elev)}m)`;
+ $("biomeCue").textContent=`ENTORNO: ${reg.label}`;
+ if(announce){
+  const msg=`Región detectada en Perú: ${reg.label}, a ${Math.round(elev)} metros sobre el nivel del mar.`;
+  show(msg);say(msg,0,true);
  }
- g.scale.setScalar(hScale);
- return g;
+ return reg;
 }
 
-/* BIOMAS + RELIEVE + VEGETACIÓN ORGÁNICA */
 async function fetchRouteElevations(coords){
- const step=Math.max(1,Math.floor(coords.length/48));
+ const step=Math.max(1,Math.floor(coords.length/36));
  const sampled=[];for(let i=0;i<coords.length;i+=step)sampled.push(coords[i]);sampled.push(coords[coords.length-1]);
  try{
   const lats=sampled.map(c=>c[1].toFixed(5)).join(","),lons=sampled.map(c=>c[0].toFixed(5)).join(",");
@@ -644,34 +721,27 @@ async function fetchRouteElevations(coords){
   if(!r.ok)throw new Error("DEM");
   const d=await r.json(),elevs=d.elevation||[];
   return sampled.map((c,i)=>({lon:c[0],lat:c[1],elev:Number(elevs[i]??20)}));
- }catch(_){return sampled.map((c,i)=>({lon:c[0],lat:c[1],elev:c[0]<-76.1?12:(i%3===0?780:220)}));}
-}
-function classifyBiome(pt){
- if(pt.elev<=65&&pt.lon<-75.85)return"beach";
- if(pt.elev>=500)return"mountain";
- if(pt.elev>=110&&Math.abs(pt.lat)<25)return"forest";
- return"arid";
+ }catch(_){return sampled.map(c=>({lon:c[0],lat:c[1],elev:25}));}
 }
 function clearBiomeGroup(){
  biomeGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else if(o.material)o.material.dispose();});
  biomeGroup.clear();
 }
 function buildTerrainRibbon(curve,samples,sideSign){
- const segs=150,cols=9,positions=[],colors=[],indices=[],color=new THREE.Color();
+ const segs=140,cols=9,positions=[],colors=[],indices=[],color=new THREE.Color();
  for(let i=0;i<=segs;i++){
   const t=i/segs,p=curve.getPointAt(t),dir=curve.getTangentAt(t).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize();
-  const b=samples[Math.min(samples.length-1,Math.floor(t*samples.length))]?.biome||"forest";
+  const s=samples[Math.min(samples.length-1,Math.floor(t*samples.length))]||{elev:25,lon:-76.2};
+  const reg=classifyPeruRegion(s.elev,s.lon);
   for(let j=0;j<=cols;j++){
    const u=j/cols,distOut=11+u*280;
    const wave=Math.sin(t*Math.PI*22+j*.85)*.5+.5;
-   const height=b==="mountain"?(12+u*85)*(.45+wave*.85):b==="beach"?(sideSign<0?-1.15:(1.2+u*16)*wave):b==="forest"?(1.5+u*26)*(.35+wave*.65):(3.5+u*42)*(.4+wave*.85);
+   const height=reg.biome==="mountain"?(14+u*88)*(.45+wave*.85):reg.biome==="forest"?(2+u*24)*(.4+wave*.65):(3.5+u*40)*(.4+wave*.85);
    const pt=p.clone().addScaledVector(right,sideSign*distOut);
    positions.push(pt.x,height-1.15,pt.z);
-   if(b==="beach"&&sideSign<0&&u<.35)color.setHex(0x0d6e8a);
-   else if(b==="beach")color.setHex(0xdcc28f);
-   else if(b==="forest")color.setHex(u<.25?0x485c3a:0x364d2e);
-   else if(b==="mountain")color.setHex(0x6b625a);
-   else color.setHex(0xc4a268);
+   if(reg.biome==="mountain")color.setHex(0x6e645b);
+   else if(reg.biome==="forest")color.setHex(u<.25?0x3b5933:0x2a4726);
+   else color.setHex(0xc6a56b);
    colors.push(color.r,color.g,color.b);
   }
  }
@@ -687,40 +757,30 @@ function buildBiomeScenery(curve,samples){
  if(!curve||!samples.length)return;
  buildTerrainRibbon(curve,samples,-1);
  buildTerrainRibbon(curve,samples,1);
- const len=curve.getLength(),rockT=[],dummy=new THREE.Object3D();
- let placed=0;
- for(let dist=22;dist<len-22&&placed<220;dist+=22){
-  const t=dist/len,biome=samples[Math.min(samples.length-1,Math.floor(t*samples.length))]?.biome||"forest";
-  const pt=curve.getPointAt(t),dir=curve.getTangentAt(t).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize(),yaw=Math.atan2(-dir.x,-dir.z);
-  const sides=biome==="beach"?[14,26]:[-14,14,-25,25];
-  sides.forEach((side,idx)=>{
-   if(placed>=220)return;
-   const p=pt.clone().addScaledVector(right,side);
-   if(biome==="mountain"&&idx>1){
-    dummy.position.set(p.x,3,p.z);dummy.rotation.set(0,yaw+idx,0);dummy.scale.set(16+(dist%10),18+(dist%14),16);dummy.updateMatrix();rockT.push(dummy.matrix.clone());
-   }else{
-    const tree=createOrganicTree((biome==="arid"||biome==="beach")?"palm":"forest",dist+idx);
-    tree.position.set(p.x,0,p.z);tree.rotation.y=yaw+idx*.9;
-    biomeGroup.add(tree);placed++;
-   }
-  });
+ const len=curve.getLength(),peakT=[],dummy=new THREE.Object3D();
+ for(let dist=28;dist<len-28;dist+=28){
+  const t=dist/len,s=samples[Math.min(samples.length-1,Math.floor(t*samples.length))]||{elev:25,lon:-76.2};
+  const reg=classifyPeruRegion(s.elev,s.lon);
+  if(reg.biome==="mountain"){
+   const pt=curve.getPointAt(t),dir=curve.getTangentAt(t).normalize(),right=new THREE.Vector3(-dir.z,0,dir.x).normalize(),yaw=Math.atan2(-dir.x,-dir.z);
+   [-42,44].forEach((side,idx)=>{const p=pt.clone().addScaledVector(right,side);dummy.position.set(p.x,6,p.z);dummy.rotation.set(0,yaw+idx,0);dummy.scale.set(22+(dist%12),24+(dist%16),22);dummy.updateMatrix();peakT.push(dummy.matrix.clone());});
+  }
  }
- if(rockT.length){
-  const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x665e56,roughness:.95}),rockT.length);
-  rockT.forEach((m,i)=>rocks.setMatrixAt(i,m));rocks.instanceMatrix.needsUpdate=true;biomeGroup.add(rocks);
+ if(peakT.length){
+  const peaks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x665e56,roughness:.95}),peakT.length);
+  peakT.forEach((m,i)=>peaks.setMatrixAt(i,m));peaks.instanceMatrix.needsUpdate=true;biomeGroup.add(peaks);
  }
 }
-function syncBiomeHudAndVoice(biome){
- currentActiveBiome=biome;
- const mapB={
-  beach:{hud:"ENTORNO: PLAYA / COSTA",voice:"Entorno costero detectado, playa y mar cerca de la ruta."},
-  mountain:{hud:"ENTORNO: MONTAÑA",voice:"Tramo montañoso detectado en la ruta."},
-  forest:{hud:"ENTORNO: BOSQUE / ÁRBOLES",voice:"Zona con árboles y vegetación en la vía."},
-  arid:{hud:"ENTORNO: DESIERTO / PALMERAS",voice:"Tramo de dunas y palmeras en la ruta."}
- };
- const info=mapB[biome]||mapB.forest;
- $("biomeCue").textContent=info.hud;
- if(simulation&&biome!==lastAnnouncedBiome){lastAnnouncedBiome=biome;show(info.voice);say(info.voice,0,false,"normal");}
+function syncBiomeHudAndVoice(sample){
+ const reg=classifyPeruRegion(sample?.elev??25,sample?.lon??-76.2);
+ currentActiveBiome=reg.biome;
+ $("peruRegionHud").textContent=`🇵🇪 REGIÓN: ${reg.label} (${Math.round(sample?.elev??25)}m)`;
+ $("biomeCue").textContent=`ENTORNO: ${reg.label}`;
+ if(simulation&&reg.id!==lastAnnouncedBiome){
+  lastAnnouncedBiome=reg.id;
+  const voice=`Tramo de ${reg.label} en Perú.`;
+  show(voice);say(voice,0,false,"normal");
+ }
 }
 
 /* TEXTURAS PBR + AUTOPISTA + SUV OMODA */
@@ -753,7 +813,7 @@ function createPlateTexture(text="DRIVE AI"){
 }
 const asphaltMaps=createAsphaltMaps();
 const asphaltMaterial=new THREE.MeshStandardMaterial({map:asphaltMaps.mapTex,bumpMap:asphaltMaps.bumpTex,bumpScale:.05,roughness:.76,metalness:.14,side:THREE.DoubleSide});
-const groundMaterial=new THREE.MeshStandardMaterial({color:0x3f5434,roughness:.95,metalness:.03});
+const groundMaterial=new THREE.MeshStandardMaterial({color:0xb8965c,roughness:.95,metalness:.03});
 const contactShadowTex=createContactShadowTexture();
 const grilleTexture=createParametricGrilleTexture();
 const plateTexture=createPlateTexture("DRIVE AI");
@@ -889,7 +949,7 @@ function createCar(){
  applySolarPhase(detectedSolarPhase,false);
 }
 
-/* TRÁFICO ADELANTE/ATRÁS, ADELANTAMIENTOS, RADAR 360° Y CAJAS AR */
+/* TRÁFICO, RADAR 360° Y AR */
 function buildActorMesh(kind,colorHex){
  const g=new THREE.Group();
  const paint=new THREE.MeshPhysicalMaterial({color:colorHex,metalness:.8,roughness:.2,clearcoat:1});
@@ -1074,7 +1134,7 @@ function updateCar(t,delta=.016,timeMs=0){
  skyDome.position.copy(camera.position);
 }
 
-/* ETA PERSISTENTE + VOZ */
+/* ETA + VOZ */
 function formatDurationSpanish(sec){
  const m=Math.max(0,Math.round(sec/60));
  if(m<1)return"menos de un minuto";
@@ -1107,8 +1167,8 @@ function answerDriverQuestion(questionText=""){
  const remKm=Math.max(0,(1-progress)*(routeMeters/1000));
  const q=questionText.toLowerCase();
  let msg=`Faltan ${formatDurationSpanish(remSec)} y ${remKm.toFixed(1)} kilómetros para ${destinationName||"su destino"}.`;
- if(q.includes("entorno")||q.includes("paisaje")||q.includes("playa")||q.includes("montaña")){
-  msg=`Estamos en tramo ${currentActiveBiome==="beach"?"costero con playa":currentActiveBiome==="mountain"?"montañoso":currentActiveBiome==="forest"?"con árboles":"de dunas y palmeras"}, y faltan ${formatDurationSpanish(remSec)}.`;
+ if(q.includes("entorno")||q.includes("región")||q.includes("sierra")||q.includes("selva")||q.includes("costa")){
+  msg=`Estamos en ${$("peruRegionHud").textContent.replace("🇵🇪 REGIÓN: ","")}, y faltan ${formatDurationSpanish(remSec)}.`;
  }
  show(msg);say(msg,0,true);
 }
@@ -1136,13 +1196,14 @@ async function calculateRoute(start,end){
   $("etaCue").textContent=formatEtaBadge(route.duration);
   $("gantryMain").textContent=`↑ ${destinationName.toUpperCase()} · ${Math.round(km)} km`;
   create3DRoad(routeCoordinates,true);
-  const elevs=await fetchRouteElevations(routeCoordinates);
-  biomeSamples=elevs.map(pt=>({...pt,biome:classifyBiome(pt)}));
+  biomeSamples=await fetchRouteElevations(routeCoordinates);
   buildBiomeScenery(routeCurve,biomeSamples);
-  syncBiomeHudAndVoice(biomeSamples[0]?.biome||"forest");
+  syncBiomeHudAndVoice(biomeSamples[0]);
+  renderRadarMarkersOnMap();
+  updateNearbyRadarAlert();
   await refreshSolarRadar();
   hasRealRoute=true;$("sceneStatus").textContent="ROUTE READY";
-  show("Ruta satelital, pista PBR, vegetación 3D y ETA cargados.");
+  show("Ruta Perú, elevación Open-Meteo, radares y ETA cargados.");
  }catch(_){show("Error al calcular ruta.");}
 }
 
@@ -1198,7 +1259,6 @@ function findNearestStation(){
  const origin=getActiveVehicleCoords();
  let best=FALLBACK_STATIONS[0],bestD=Infinity;
  FALLBACK_STATIONS.forEach(s=>{const d=haversineMeters(origin,s.coords);if(d<bestD){bestD=d;best=s;}});
- nearestStation=best;
  if(stationMarker)stationMarker.remove();
  stationMarker=new maplibregl.Marker({color:"#00ffc3"}).setLngLat(best.coords).addTo(map);
  const msg=`Grifo más cercano: ${best.name} a ${(bestD/1000).toFixed(1)} km.`;
@@ -1215,11 +1275,11 @@ function animate(time){
   fuelPercent=Math.max(0,fuelPercent-Math.max(0,(progress-prev)*28));updateFuelUI();
   updateEtaAndVoice(progress,time);
   if(biomeSamples.length){
-   const b=biomeSamples[Math.min(biomeSamples.length-1,Math.floor(progress*biomeSamples.length))]?.biome||"forest";
-   syncBiomeHudAndVoice(b);
+   const s=biomeSamples[Math.min(biomeSamples.length-1,Math.floor(progress*biomeSamples.length))];
+   syncBiomeHudAndVoice(s);
   }
   updateCar(progress,delta,time);updateRoadTraffic(delta);updateRoadHazards();
-  if(time-lastMapSync>320){lastMapSync=time;syncMapVehicle(routeCoordinates,progress,smoothYaw);}
+  if(time-lastMapSync>320){lastMapSync=time;syncMapVehicle(routeCoordinates,progress,smoothYaw);updateNearbyRadarAlert();renderRadarListUI();}
   if(progress>=1&&!arrivalAnnounced){
    arrivalAnnounced=true;isSpeakingArrival=true;simulation=false;currentSpeedKmh=0;$("speed").textContent="0";$("etaCue").textContent="RESTA: 0 min";$("sceneStatus").textContent="ARRIVED";
    const m=destinationName?`Ha llegado a su destino, ${destinationName}.`:"Ha llegado a su destino.";
@@ -1241,6 +1301,13 @@ $("stationBtn").addEventListener("click",findNearestStation);
 $("simulateBtn").addEventListener("click",startSimulation);
 $("stopBtn").addEventListener("click",()=>{startingSequence=false;if(startDriveTimer)clearTimeout(startDriveTimer);simulation=false;currentSpeedKmh=0;$("speed").textContent="0";});
 $("satToggleBtn").addEventListener("click",()=>setSatelliteMode(!satelliteEnabled));
+$("openWazeBtn").addEventListener("click",()=>openExternalNav("waze"));
+$("openGoogleBtn").addEventListener("click",()=>openExternalNav("google"));
+$("openRadarbotBtn").addEventListener("click",()=>openExternalNav("radarbot"));
+$("addRadarHereBtn").addEventListener("click",()=>saveCustomRadar("Radar manual (PE)",90,"movil",getActiveVehicleCoords()));
+$("checkElevationBtn").addEventListener("click",()=>detectCurrentPeruRegion(true));
+$("clearCustomRadarsBtn").addEventListener("click",()=>{customRadars=[];localStorage.removeItem("driveai_pe_radars");renderRadarMarkersOnMap();show("Radares personalizados eliminados.");});
+$("saveCustomRadarBtn").addEventListener("click",()=>saveCustomRadar($("customRadarName").value.trim(),$("customRadarLimit").value,$("customRadarType").value,getActiveVehicleCoords()));
 $("camChaseBtn").addEventListener("click",()=>setCameraMode("chase"));
 $("camCockpitBtn").addEventListener("click",()=>setCameraMode("cockpit"));
 $("camAerialBtn").addEventListener("click",()=>setCameraMode("aerial"));
@@ -1257,7 +1324,7 @@ $("centerVehicleBtn").addEventListener("click",()=>{cameraInitialized=false;if(r
 $("voiceBtn").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voiceBtn").textContent=voiceEnabled?"♫ SILENCIAR VOZ":"♫ ACTIVAR VOZ";});
 $("fuelLevel").addEventListener("input",e=>{fuelPercent=Number(e.target.value);updateFuelUI();});
 $("refuelBtn").addEventListener("click",()=>{fuelPercent=100;lowFuelAnnounced=false;updateFuelUI();});
-$("gpsBtn").addEventListener("click",()=>navigator.geolocation?.getCurrentPosition(p=>{currentPosition=[p.coords.longitude,p.coords.latitude];$("gpsStatus").textContent="ON";map.easeTo({center:currentPosition,zoom:12});refreshSolarRadar();}));
+$("gpsBtn").addEventListener("click",()=>navigator.geolocation?.getCurrentPosition(p=>{currentPosition=[p.coords.longitude,p.coords.latitude];$("gpsStatus").textContent="ON";map.easeTo({center:currentPosition,zoom:12});refreshSolarRadar();detectCurrentPeruRegion(false);renderRadarListUI();}));
 $("reportHazardBtn").addEventListener("click",()=>{manualHazardAlertUntil=performance.now()+6000;const m="Peligro reportado en el tramo actual.";show(m);say(m,0,true);});
 $("dockHomeBtn").addEventListener("click",()=>{map.easeTo({center:currentPosition||DEFAULT_ORIGIN,zoom:11});});
 $("dockSearchBtn").addEventListener("click",()=>$("destination").focus());
@@ -1270,7 +1337,9 @@ $("dockCenterBtn").addEventListener("click",()=>$("centerVehicleBtn").click());
 
 const demo=[];const [oLon,oLat]=DEFAULT_ORIGIN;for(let i=0;i<=180;i++){const t=i/180;demo.push([oLon+Math.sin(t*Math.PI*2)*.0012,oLat+t*.0038,0]);}
 create3DRoad(demo,false);
-buildBiomeScenery(routeCurve,[{biome:"forest"},{biome:"arid"},{biome:"beach"},{biome:"mountain"}]);
+buildBiomeScenery(routeCurve,[{elev:20,lon:-76.25},{elev:1600,lon:-76.0},{elev:400,lon:-74.5}]);
+renderRadarMarkersOnMap();
+updateNearbyRadarAlert();
 updateFuelUI();applySolarPhase("dusk",false);
 </script>
 </body>
