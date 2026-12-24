@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — GPS Satelital Realista Perú, Pistas Reales &amp; 3D ADAS</title>
+<title>DRIVE AI — GPS Satelital HD Perú, Calles Reales &amp; 3D ADAS</title>
 
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 
@@ -81,7 +81,7 @@ button.radar-btn{background:linear-gradient(100deg,#4a1d6e,#7b2cbf);border-color
 #message{font-size:11px;color:#9bc7df;margin-top:13px;min-height:17px}
 body.day-mode #message{color:#123b63}
 .vehicle-layout{display:grid;grid-template-columns:1fr 1.25fr;gap:15px}
-#map{width:100%;height:500px;border-radius:10px;overflow:hidden;border:1px solid #2b6488}
+#map{width:100%;height:500px;border-radius:10px;overflow:hidden;border:1px solid #2b6488;background:#071322}
 #map.pin-mode{cursor:crosshair;border:2px solid var(--amber);box-shadow:0 0 18px rgba(255,190,11,0.4)}
 .scene-wrap{
  position:relative;width:100%;height:500px;
@@ -184,17 +184,17 @@ body.day-mode #message{color:#123b63}
  <div class="header-right">
   <div class="status" id="peruRegionHud">🇵🇪 REGIÓN: COSTA / DESIERTO</div>
   <div class="status" id="compassHud">🧭 RUMBO: N 0°</div>
-  <div class="status">● REAL-ROAD 360° ADAS</div>
+  <div class="status">● HYBRID PERÚ HD 360°</div>
  </div>
 </header>
 
 <main>
 
 <section class="panel">
- <h3>◈ Sistema de navegación inteligente — Perú (Mapa y Pistas Reales)</h3>
- <div class="subtitle">ARCGIS SATÉLITE HD · CABINA 74° SOBRE PISTAS REALES · EDIFICIOS 3D · RELIEVE DEM · OPEN-METEO · RADARES</div>
+ <h3>◈ Sistema de navegación inteligente — Perú (Satélite HD + Calles Reales)</h3>
+ <div class="subtitle">FUSIÓN HÍBRIDA NÍTIDA: SATÉLITE CLARITY/ARCGIS + TRAZADO VIAL VECTORIAL PERÚ + EDIFICIOS 3D + RELIEVE DEM</div>
  <div class="controls">
-  <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima)">
+  <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima / Ica / Miraflores)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
   <button id="gpsBtn" class="secondary">◎ MI UBICACIÓN GPS</button>
   <button id="voiceBtn" class="secondary">♫ ACTIVAR VOZ</button>
@@ -206,8 +206,8 @@ body.day-mode #message{color:#123b63}
   <button id="camCockpitBtn" class="secondary">🎛 INTERIOR AR</button>
   <button id="camAerialBtn" class="secondary">🛰 AÉREA</button>
   <button id="camRealBtn" class="secondary">📷 CÁMARA REAL</button>
-  <button id="mapChaseToggleBtn" class="active-cam">🛣 MAPA RAS PISTA: ON</button>
-  <button id="satToggleBtn" class="active-cam">🛰 SATÉLITE: ON</button>
+  <button id="mapChaseToggleBtn" class="active-cam">🛣 VISTA PISTA HD: ON</button>
+  <button id="satToggleBtn" class="active-cam">🛰 SAT: CLARITY HD</button>
   <button id="city3dToggleBtn" class="active-cam">🏙 3D CIUDAD: ON</button>
   <button id="terrainToggleBtn" class="active-cam">⛰ RELIEVE 3D: ON</button>
   <button id="themeBtn" class="secondary">☀ DÍA / NOCHE</button>
@@ -239,15 +239,15 @@ body.day-mode #message{color:#123b63}
   <button id="stationBtn" class="secondary">⛽ GRIFO MÁS CERCANO</button>
   <button id="refuelBtn" class="secondary">⚡ RECARGAR 100%</button>
  </div>
- <div id="message">DRIVE AI Perú listo. Vista satelital inclinada a ras de pista real con auto direccional y carretera PBR.</div>
+ <div id="message">DRIVE AI Perú listo. Mapa híbrido nítido: satélite de alta claridad fusionado con calles reales y nombres de vías del Perú.</div>
 </section>
 
 <section class="vehicle-layout">
 
  <div class="panel">
-  <h3>◈ Mapa satelital real (Auto sobre las pistas reales)</h3>
+  <h3>◈ Mapa satelital híbrido Perú (Calles reales nítidas + Auto)</h3>
   <div id="map"></div>
-  <div class="vehicle-info" id="mapHint">ARCGIS HD + AUTO DIRECCIONAL + EDIFICIOS 3D + RELIEVE DEM · MODO CABINA 74°</div>
+  <div class="vehicle-info" id="mapHint">SATÉLITE CLARITY/ARCGIS + TRAZADO VECTORIAL DE CALLES REALES ENCIMA + EDIFICIOS 3D + DEM</div>
  </div>
 
  <div class="panel">
@@ -414,28 +414,32 @@ let playerLaneOffset=IDA_LANE_RIGHT,playerTargetLaneOffset=IDA_LANE_RIGHT,manual
 let lastFrame=0,lastMapSync=0,simulationDuration=45,voiceEnabled=false,hasRealRoute=false;
 let currentSpeedKmh=0,baseTargetSpeedKmh=0,pendingVoiceTimer=null,startDriveTimer=null;
 let recognition=null,isListening=false,lastSpokenAt=0,arrivalAnnounced=false,isSpeakingArrival=false;
-let cameraMode="chase",physicalStream=null,isDayMode=false,satelliteEnabled=true,city3dEnabled=true,terrain3dEnabled=true,mapChaseMode=true;
+let cameraMode="chase",physicalStream=null,isDayMode=false,satModeIndex=0,city3dEnabled=true,terrain3dEnabled=true,mapChaseMode=true;
 let fuelPercent=65,lowFuelAnnounced=false,lastEtaVoiceAt=0,manualHazardAlertUntil=0,lastRadarVoiceAt=0;
 let solarMode="auto",detectedSolarPhase="dusk",lastAnnouncedSolarPhase="dusk",solarTimes={sunriseMs:null,sunsetMs:null};
 let trafficSummary={delayMinutes:0};
 const trafficActors=[],roadHazards=[],activeUtterances=new Set();
 let latestFrontActor=null,latestRearActor=null;
 
-/* MAPA MAPLIBRE + ARCGIS SATÉLITE HD + EDIFICIOS 3D + RELIEVE DEM */
+/* MAPA HÍBRIDO NÍTIDO: SATÉLITE CLARITY/ARCGIS + TRAZADO VECTORIAL REAL DE CALLES PERÚ */
 const map=new maplibregl.Map({
  container:"map",
  style:"https://tiles.openfreemap.org/styles/liberty",
- center:DEFAULT_ORIGIN,zoom:16.8,pitch:72,maxPitch:82
+ center:DEFAULT_ORIGIN,
+ zoom:16.2,
+ pitch:64,
+ maxPitch:76,
+ pixelRatio:Math.min(window.devicePixelRatio||1,2)
 });
 map.addControl(new maplibregl.NavigationControl());
 
 function createRealisticMapCarElement(){
  const wrap=document.createElement("div");
- wrap.style.cssText="width:54px;height:54px;display:flex;align-items:center;justify-content:center;pointer-events:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,0.85))";
+ wrap.style.cssText="width:52px;height:52px;display:flex;align-items:center;justify-content:center;pointer-events:none;filter:drop-shadow(0 6px 9px rgba(0,0,0,0.9))";
  wrap.innerHTML=`
-  <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-   <circle cx="32" cy="32" r="29" stroke="#00dfff" stroke-width="2" stroke-opacity="0.55" fill="rgba(0,223,255,0.08)"/>
-   <path d="M22 14C22 10 26 8 32 8C38 8 42 10 42 14L44 48C44 53 40 56 32 56C24 56 20 53 20 48L22 14Z" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/>
+  <svg width="44" height="44" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+   <circle cx="32" cy="32" r="29" stroke="#00dfff" stroke-width="2" stroke-opacity="0.6" fill="rgba(0,223,255,0.1)"/>
+   <path d="M22 14C22 10 26 8 32 8C38 8 42 10 42 14L44 48C44 53 40 56 32 56C24 56 20 53 20 48L22 14Z" fill="#f1f5f9" stroke="#0f172a" stroke-width="2.2"/>
    <path d="M24 19L40 19L38 30L26 30L24 19Z" fill="#0f172a"/>
    <path d="M25 34L39 34L38 45L26 45L25 34Z" fill="#1e293b"/>
    <rect x="22" y="10" width="6" height="3" rx="1.5" fill="#00ffc3"/>
@@ -460,7 +464,7 @@ function togglePinMapMode(forceVal=null){
  $("map").classList.toggle("pin-mode",pinMapMode);
  $("pinRadarMapBtn").className=pinMapMode?"active-cam":"warn-btn";
  $("pinRadarMapBtn").textContent=pinMapMode?"📍 HAZ CLIC EN EL MAPA...":"📍 MARCAR RADAR EN MAPA";
- $("mapHint").textContent=pinMapMode?"MODO PIN ACTIVO: TOCA CUALQUIER PUNTO DE LA VÍA EN EL MAPA PARA GUARDAR UN RADAR":"ARCGIS HD + AUTO DIRECCIONAL + EDIFICIOS 3D + RELIEVE DEM · MODO CABINA 74°";
+ $("mapHint").textContent=pinMapMode?"MODO PIN ACTIVO: TOCA CUALQUIER PUNTO DE LA VÍA EN EL MAPA PARA GUARDAR UN RADAR":"SATÉLITE CLARITY/ARCGIS + TRAZADO VECTORIAL DE CALLES REALES ENCIMA + EDIFICIOS 3D + DEM";
 }
 
 map.on("click",e=>{
@@ -481,7 +485,7 @@ function syncMapLightingWithPhase(phase){
   night:["interpolate",["linear"],["coalesce",["get","render_height"],["get","height"],8],0,"#122036",18,"#1f3a5c",55,"#00dfff"]
  };
  map.setPaintProperty("pe-3d-buildings","fill-extrusion-color",palette[phase]||palette.dusk);
- map.setPaintProperty("pe-3d-buildings","fill-extrusion-opacity",phase==="night"?0.86:0.74);
+ map.setPaintProperty("pe-3d-buildings","fill-extrusion-opacity",phase==="night"?0.84:0.70);
 }
 
 function setupTerrainDem(){
@@ -500,7 +504,7 @@ function setupTerrainDem(){
 function setTerrain3dMode(enabled){
  terrain3dEnabled=enabled;
  if(map.getSource("pe-terrain-dem")){
-  map.setTerrain(enabled?{source:"pe-terrain-dem",exaggeration:1.35}:null);
+  map.setTerrain(enabled?{source:"pe-terrain-dem",exaggeration:1.3}:null);
  }
  $("terrainToggleBtn").className=enabled?"active-cam":"secondary";
  $("terrainToggleBtn").textContent=enabled?"⛰ RELIEVE 3D: ON":"⛰ RELIEVE 3D: OFF";
@@ -521,7 +525,7 @@ function enable3DCitiesLayer(){
    "fill-extrusion-color":["interpolate",["linear"],["coalesce",["get","render_height"],["get","height"],8],0,"#392d4a",18,"#6c4f6b",55,"#ff9f5a"],
    "fill-extrusion-height":["coalesce",["get","render_height"],["get","height"],10],
    "fill-extrusion-base":["coalesce",["get","render_min_height"],0],
-   "fill-extrusion-opacity":0.74
+   "fill-extrusion-opacity":0.70
   }
  });
  syncMapLightingWithPhase(detectedSolarPhase);
@@ -540,34 +544,88 @@ function setCity3dMode(enabled){
 function setMapChaseMode(enabled){
  mapChaseMode=enabled;
  $("mapChaseToggleBtn").className=enabled?"active-cam":"secondary";
- $("mapChaseToggleBtn").textContent=enabled?"🛣 MAPA RAS PISTA: ON":"🗺 MAPA GENERAL";
+ $("mapChaseToggleBtn").textContent=enabled?"🛣 VISTA PISTA HD: ON":"🗺 VISTA GENERAL";
  const pt=getActiveVehicleCoords();
- map.easeTo({center:pt,zoom:enabled?17.5:13.2,pitch:enabled?74:42,duration:600});
+ map.easeTo({center:pt,zoom:enabled?16.4:13.2,pitch:enabled?64:40,duration:550});
+}
+
+function elevateRealRoadsAboveSatellite(){
+ const style=map.getStyle();
+ if(!style?.layers)return;
+ const roadLayerIds=style.layers
+  .filter(l=>l.type==="line"&&/road|highway|transport|bridge|tunnel|path|street|motorway|trunk|primary|secondary|tertiary/i.test(l.id))
+  .map(l=>l.id);
+ roadLayerIds.forEach(id=>{
+  try{
+   map.moveLayer(id);
+   map.setPaintProperty(id,"line-opacity",0.92);
+  }catch(_){}
+ });
+ style.layers
+  .filter(l=>l.type==="symbol")
+  .forEach(l=>{
+   try{
+    map.moveLayer(l.id);
+    map.setPaintProperty(l.id,"text-halo-color","rgba(3,12,24,0.94)");
+    map.setPaintProperty(l.id,"text-halo-width",1.8);
+    map.setPaintProperty(l.id,"text-color","#f8fafc");
+   }catch(_){}
+  });
 }
 
 function setupSatelliteLayer(){
- if(!map.getSource("sat-tiles")){
-  map.addSource("sat-tiles",{
+ if(!map.getSource("sat-clarity")){
+  map.addSource("sat-clarity",{
    type:"raster",
-   tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
-   tileSize:256,maxzoom:19
+   tiles:["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+   tileSize:256,
+   maxzoom:17
   });
  }
- if(!map.getLayer("sat-layer")){
-  const firstSymbol=map.getStyle()?.layers?.find(l=>l.type==="symbol")?.id;
-  map.addLayer({id:"sat-layer",type:"raster",source:"sat-tiles"},firstSymbol);
+ if(!map.getSource("sat-world")){
+  map.addSource("sat-world",{
+   type:"raster",
+   tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+   tileSize:256,
+   maxzoom:17
+  });
  }
+ const firstVectorRoad=map.getStyle()?.layers?.find(l=>l.type==="line"&&/road|highway|transport/i.test(l.id))?.id
+  ||map.getStyle()?.layers?.find(l=>l.type==="symbol")?.id;
+
+ if(!map.getLayer("sat-layer-clarity")){
+  map.addLayer({
+   id:"sat-layer-clarity",
+   type:"raster",
+   source:"sat-clarity",
+   paint:{"raster-contrast":0.16,"raster-saturation":0.12,"raster-sharpen":0.35,"raster-fade-duration":180}
+  },firstVectorRoad);
+ }
+ if(!map.getLayer("sat-layer-world")){
+  map.addLayer({
+   id:"sat-layer-world",
+   type:"raster",
+   source:"sat-world",
+   paint:{"raster-contrast":0.14,"raster-saturation":0.10,"raster-fade-duration":180}
+  },firstVectorRoad);
+ }
+ elevateRealRoadsAboveSatellite();
  enable3DCitiesLayer();
  setupTerrainDem();
- setSatelliteMode(satelliteEnabled);
+ applySatMode(satModeIndex);
  renderRadarMarkersOnMap();
  placeOrUpdateMapCar(DEFAULT_ORIGIN,0);
 }
-function setSatelliteMode(enabled){
- satelliteEnabled=enabled;
- if(map.getLayer("sat-layer"))map.setLayoutProperty("sat-layer","visibility",enabled?"visible":"none");
- $("satToggleBtn").className=enabled?"active-cam":"secondary";
- $("satToggleBtn").textContent=enabled?"🛰 SATÉLITE: ON":"🗺 SATÉLITE: OFF";
+
+function applySatMode(idx){
+ satModeIndex=idx%3;
+ const showClarity=satModeIndex===0;
+ const showWorld=satModeIndex===1;
+ if(map.getLayer("sat-layer-clarity"))map.setLayoutProperty("sat-layer-clarity","visibility",showClarity?"visible":"none");
+ if(map.getLayer("sat-layer-world"))map.setLayoutProperty("sat-layer-world","visibility",showWorld?"visible":"none");
+ const labels=["🛰 SAT: CLARITY HD","🛰 SAT: ARCGIS HD","🗺 HÍBRIDO CALLES"];
+ $("satToggleBtn").className=satModeIndex<2?"active-cam":"secondary";
+ $("satToggleBtn").textContent=labels[satModeIndex];
  map.resize();
 }
 
@@ -579,8 +637,8 @@ function drawMapRoute(geometry,lineColor="#00dfff"){
   if(map.getLayer("route-line"))map.removeLayer("route-line");
   if(map.getSource("route"))map.removeSource("route");
   map.addSource("route",{type:"geojson",data:{type:"Feature",geometry:pendingRouteGeo,properties:{}}});
-  map.addLayer({id:"route-casing",type:"line",source:"route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#031526","line-width":11,"line-opacity":.85}});
-  map.addLayer({id:"route-line",type:"line",source:"route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":pendingRouteColor,"line-width":6,"line-opacity":.95}});
+  map.addLayer({id:"route-casing",type:"line",source:"route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":"#02101f","line-width":10,"line-opacity":.88}});
+  map.addLayer({id:"route-line",type:"line",source:"route",layout:{"line-cap":"round","line-join":"round"},paint:{"line-color":pendingRouteColor,"line-width":5.5,"line-opacity":.96}});
  };
  if(map.isStyleLoaded())draw();else map.once("load",draw);
 }
@@ -618,7 +676,7 @@ function renderRadarListUI(){
    </div>
   </div>`).join("");
  $("radarList").querySelectorAll("[data-focus]").forEach(btn=>{
-  btn.addEventListener("click",()=>{const [lo,la]=btn.dataset.focus.split(",").map(Number);map.easeTo({center:[lo,la],zoom:16.5,pitch:68});});
+  btn.addEventListener("click",()=>{const [lo,la]=btn.dataset.focus.split(",").map(Number);map.easeTo({center:[lo,la],zoom:16.2,pitch:64});});
  });
  $("radarList").querySelectorAll("[data-del]").forEach(btn=>{
   btn.addEventListener("click",()=>{
@@ -717,8 +775,8 @@ function syncMapVehicle(coords,t,yawRad){
  map.easeTo({
   center:pt,
   bearing:deg,
-  pitch:mapChaseMode?74:46,
-  zoom:mapChaseMode?Math.max(map.getZoom(),17.5):Math.max(map.getZoom(),14.2),
+  pitch:mapChaseMode?64:42,
+  zoom:mapChaseMode?16.4:13.8,
   duration:320
  });
 }
@@ -972,7 +1030,6 @@ function createAsphaltMaps(){
   g.addColorStop(0,"rgba(12,15,19,0)");g.addColorStop(.5,"rgba(10,12,16,.44)");g.addColorStop(1,"rgba(12,15,19,0)");
   ctx.fillStyle=g;ctx.fillRect(lx-30,0,60,512);
  });
- // Juntas de dilatación y parches sutiles de pavimento real
  [128,256,384].forEach(jy=>{
   ctx.fillStyle="rgba(14,17,22,0.55)";ctx.fillRect(0,jy,512,2);
   bctx.fillStyle="rgb(40,40,40)";bctx.fillRect(0,jy,512,2);
@@ -1296,7 +1353,6 @@ function create3DRoad(coords,isRealRoute=false){
  }
  const terrain=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),groundMaterial);
  terrain.rotation.x=-Math.PI/2;terrain.position.set(roadSamples[0].p.x,-.45,roadSamples[0].p.z);world.add(terrain);
- // Bermas exteriores de ripio/tierra realista a ambos lados de la pista
  createStrip(roadSamples,-10.2,3.6,0x7c6f5b,.008,true);createStrip(roadSamples,10.2,3.6,0x7c6f5b,.008,true);
  [-8.2,0.8].forEach(inner=>{
   const v=[],idx=[],uv=[];
@@ -1427,20 +1483,21 @@ async function calculateRoute(start,end){
   updateNearbyRadarAlert();
   await refreshSolarRadar();
   hasRealRoute=true;$("sceneStatus").textContent="ROUTE READY";
-  show("Ruta Perú, pistas reales, mapa cabina 74°, edificios 3D y radares cargados.");
+  show("Ruta Perú cargada con mapa híbrido nítido, calles reales vectoriales encima del satélite y 3D.");
  }catch(_){show("Error al calcular ruta.");}
 }
 
 async function searchDestination(){
  const d=$("destination").value.trim();if(!d){show("Escribe un destino.");return;}
  destinationName=d;
- const res=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(d));
+ const q=d.toLowerCase().includes("peru")||d.toLowerCase().includes("perú")?d:`${d}, Peru`;
+ const res=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q));
  const r=await res.json();if(!r.length){show("No encontrado.");return;}
  await calculateRoute(currentPosition||DEFAULT_ORIGIN,[Number(r[0].lon),Number(r[0].lat)]);
 }
 
 function startSimulation(){
- if(!routeCurve||!hasRealRoute){show("Busca un destino primero (ej. Lima).");return;}
+ if(!routeCurve||!hasRealRoute){show("Busca un destino primero (ej. Lima / Ica).");return;}
  if(startDriveTimer)clearTimeout(startDriveTimer);startingSequence=true;arrivalAnnounced=false;isSpeakingArrival=false;
  const msg="Antes de conducir, por favor colóquese el cinturón de seguridad.";show(msg);say(msg,0,true,"critical");
  startDriveTimer=setTimeout(()=>{
@@ -1525,7 +1582,7 @@ $("stationBtn").addEventListener("click",findNearestStation);
 $("simulateBtn").addEventListener("click",startSimulation);
 $("stopBtn").addEventListener("click",()=>{startingSequence=false;if(startDriveTimer)clearTimeout(startDriveTimer);simulation=false;currentSpeedKmh=0;$("speed").textContent="0";});
 $("mapChaseToggleBtn").addEventListener("click",()=>setMapChaseMode(!mapChaseMode));
-$("satToggleBtn").addEventListener("click",()=>setSatelliteMode(!satelliteEnabled));
+$("satToggleBtn").addEventListener("click",()=>applySatMode(satModeIndex+1));
 $("city3dToggleBtn").addEventListener("click",()=>setCity3dMode(!city3dEnabled));
 $("terrainToggleBtn").addEventListener("click",()=>setTerrain3dMode(!terrain3dEnabled));
 $("openWazeBtn").addEventListener("click",()=>openExternalNav("waze"));
@@ -1554,9 +1611,9 @@ $("centerVehicleBtn").addEventListener("click",()=>{cameraInitialized=false;if(r
 $("voiceBtn").addEventListener("click",()=>{voiceEnabled=!voiceEnabled;$("voiceBtn").textContent=voiceEnabled?"♫ SILENCIAR VOZ":"♫ ACTIVAR VOZ";});
 $("fuelLevel").addEventListener("input",e=>{fuelPercent=Number(e.target.value);updateFuelUI();});
 $("refuelBtn").addEventListener("click",()=>{fuelPercent=100;lowFuelAnnounced=false;updateFuelUI();});
-$("gpsBtn").addEventListener("click",()=>navigator.geolocation?.getCurrentPosition(p=>{currentPosition=[p.coords.longitude,p.coords.latitude];$("gpsStatus").textContent="ON";placeOrUpdateMapCar(currentPosition,0);map.easeTo({center:currentPosition,zoom:17.5,pitch:74});refreshSolarRadar();detectCurrentPeruRegion(false);renderRadarListUI();}));
+$("gpsBtn").addEventListener("click",()=>navigator.geolocation?.getCurrentPosition(p=>{currentPosition=[p.coords.longitude,p.coords.latitude];$("gpsStatus").textContent="ON";placeOrUpdateMapCar(currentPosition,0);map.easeTo({center:currentPosition,zoom:16.4,pitch:64});refreshSolarRadar();detectCurrentPeruRegion(false);renderRadarListUI();}));
 $("reportHazardBtn").addEventListener("click",()=>{manualHazardAlertUntil=performance.now()+6000;const m="Peligro reportado en el tramo actual.";show(m);say(m,0,true);});
-$("dockHomeBtn").addEventListener("click",()=>{map.easeTo({center:currentPosition||DEFAULT_ORIGIN,zoom:14,pitch:62});});
+$("dockHomeBtn").addEventListener("click",()=>{map.easeTo({center:currentPosition||DEFAULT_ORIGIN,zoom:14,pitch:54});});
 $("dockSearchBtn").addEventListener("click",()=>$("destination").focus());
 $("dockRouteBtn").addEventListener("click",searchDestination);
 $("dockDriveBtn").addEventListener("click",startSimulation);
