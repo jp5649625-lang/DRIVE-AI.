@@ -192,7 +192,7 @@ body.day-mode #message{color:#123b63}
 
 <section class="panel">
  <h3>◈ Sistema de navegación inteligente — Perú (Satélite HD + Calles Reales)</h3>
- <div class="subtitle">FUSIÓN HÍBRIDA NÍTIDA: SATÉLITE CLARITY/ARCGIS + TRAZADO VIAL VECTORIAL PERÚ + EDIFICIOS 3D + RELIEVE DEM</div>
+ <div class="subtitle">FUSIÓN HÍBRIDA NÍTIDA: SATÉLITE CLARITY/ARCGIS + TRAZADO VECTORIAL PERÚ + MOSAICO SATELITAL 3D + EDIFICIOS 3D + DEM</div>
  <div class="controls">
   <input id="destination" placeholder="Escribe ciudad o destino (ej. Lima / Ica / Miraflores)">
   <button id="searchBtn">⌕ BUSCAR DESTINO</button>
@@ -239,7 +239,7 @@ body.day-mode #message{color:#123b63}
   <button id="stationBtn" class="secondary">⛽ GRIFO MÁS CERCANO</button>
   <button id="refuelBtn" class="secondary">⚡ RECARGAR 100%</button>
  </div>
- <div id="message">DRIVE AI Perú listo. Mapa híbrido nítido: satélite de alta claridad fusionado con calles reales y nombres de vías del Perú.</div>
+ <div id="message">DRIVE AI Perú listo. Mapa híbrido nítido + pistas 3D proyectadas sobre mosaico satelital real.</div>
 </section>
 
 <section class="vehicle-layout">
@@ -812,7 +812,7 @@ function getActiveVehicleCoords(){
  return currentPosition||DEFAULT_ORIGIN;
 }
 
-/* THREE.JS + SKY DOME + IBL + BIOMAS PERÚ + PISTAS REALES */
+/* THREE.JS + SKY DOME + IBL + BIOMAS PERÚ + MOSAICO SATELITAL REAL */
 const canvas=$("scene");
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
@@ -983,7 +983,7 @@ function buildTerrainRibbon(curve,samples,sideSign){
  geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
  geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
  geo.setIndex(indices);geo.computeVertexNormals();
- biomeGroup.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:.02,side:THREE.DoubleSide})));
+ biomeGroup.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:.02,side:THREE.DoubleSide,transparent:true,opacity:.72})));
 }
 function buildBiomeScenery(curve,samples){
  clearBiomeGroup();
@@ -1014,6 +1014,74 @@ function syncBiomeHudAndVoice(sample){
   const voice=`Tramo de ${reg.label} en Perú.`;
   show(voice);say(voice,0,false,"normal");
  }
+}
+
+/* MOSAICO SATELITAL REAL (ARCGIS WORLD IMAGERY) PROYECTADO EN 3D */
+function lonLatToTile(lon,lat,zoom){
+ const n=2**zoom;
+ const x=Math.floor(((lon+180)/360)*n);
+ const latRad=(lat*Math.PI)/180;
+ const y=Math.floor(((1-Math.log(Math.tan(latRad)+1/Math.cos(latRad))/Math.PI)/2)*n);
+ return {x,y,z:zoom};
+}
+function tileToLonLatBounds(x,y,zoom){
+ const n=2**zoom;
+ const lonW=(x/n)*360-180;
+ const lonE=((x+1)/n)*360-180;
+ const latN=(Math.atan(Math.sinh(Math.PI*(1-(2*y)/n)))*180)/Math.PI;
+ const latS=(Math.atan(Math.sinh(Math.PI*(1-(2*(y+1))/n)))*180)/Math.PI;
+ return {lonW,lonE,latN,latS};
+}
+async function attachRealSatelliteGround({worldGroup,originCoords,toENU,zoom=16,radiusTiles=3}){
+ const prev=worldGroup.getObjectByName("real-sat-ground-mosaic");
+ if(prev){worldGroup.remove(prev);if(prev.geometry)prev.geometry.dispose();if(prev.material?.map)prev.material.map.dispose();if(prev.material)prev.material.dispose();}
+
+ const center=lonLatToTile(originCoords[0],originCoords[1],zoom);
+ const grid=radiusTiles*2+1;
+ const tilePx=256;
+ const mosaicCanvas=document.createElement("canvas");
+ mosaicCanvas.width=grid*tilePx;
+ mosaicCanvas.height=grid*tilePx;
+ const ctx=mosaicCanvas.getContext("2d");
+
+ const jobs=[];
+ for(let dy=-radiusTiles;dy<=radiusTiles;dy++){
+  for(let dx=-radiusTiles;dx<=radiusTiles;dx++){
+   const tx=center.x+dx,ty=center.y+dy;
+   const url=`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${ty}/${tx}`;
+   jobs.push(new Promise(resolve=>{
+    const img=new Image();
+    img.crossOrigin="anonymous";
+    img.onload=()=>{ctx.drawImage(img,(dx+radiusTiles)*tilePx,(dy+radiusTiles)*tilePx,tilePx,tilePx);resolve();};
+    img.onerror=()=>resolve();
+    img.src=url;
+   }));
+  }
+ }
+ await Promise.all(jobs);
+
+ const nw=tileToLonLatBounds(center.x-radiusTiles,center.y-radiusTiles,zoom);
+ const se=tileToLonLatBounds(center.x+radiusTiles,center.y+radiusTiles,zoom);
+ const pNW=toENU([nw.lonW,nw.latN,0]);
+ const pSE=toENU([se.lonE,se.latS,0]);
+ const widthM=Math.abs(pSE.x-pNW.x);
+ const depthM=Math.abs(pSE.z-pNW.z);
+ const centerX=(pNW.x+pSE.x)*.5;
+ const centerZ=(pNW.z+pSE.z)*.5;
+
+ const tex=new THREE.CanvasTexture(mosaicCanvas);
+ tex.colorSpace=THREE.SRGBColorSpace;
+ tex.anisotropy=8;
+
+ const geo=new THREE.PlaneGeometry(widthM,depthM);
+ geo.rotateX(-Math.PI/2);
+ const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.92,metalness:.04});
+ const mesh=new THREE.Mesh(geo,mat);
+ mesh.name="real-sat-ground-mosaic";
+ mesh.position.set(centerX,.005,centerZ);
+ mesh.receiveShadow=true;
+ worldGroup.add(mesh);
+ return mesh;
 }
 
 /* TEXTURAS PBR REALISTAS DE PISTAS PERUANAS + SUV OMODA */
@@ -1064,7 +1132,7 @@ function createPlateTexture(text="DRIVE AI"){
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 const asphaltMaps=createAsphaltMaps();
-const asphaltMaterial=new THREE.MeshStandardMaterial({map:asphaltMaps.mapTex,bumpMap:asphaltMaps.bumpTex,bumpScale:.06,roughness:.75,metalness:.14,side:THREE.DoubleSide});
+const asphaltMaterial=new THREE.MeshStandardMaterial({map:asphaltMaps.mapTex,bumpMap:asphaltMaps.bumpTex,bumpScale:.06,roughness:.75,metalness:.14,side:THREE.DoubleSide,transparent:true,opacity:.28});
 const groundMaterial=new THREE.MeshStandardMaterial({color:0xb8965c,roughness:.95,metalness:.03});
 const contactShadowTex=createContactShadowTexture();
 const grilleTexture=createParametricGrilleTexture();
@@ -1161,7 +1229,7 @@ function createCar(){
  wheelRadius=spec.wheelRadius;
  const paint=new THREE.MeshPhysicalMaterial({color,metalness:.86,roughness:.18,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:1.45});
  const darkCladding=material(0x141920,.38,.68);
- const glass=new THREE.MeshPhysicalMaterial({color:0x0a131c,metalness:.9,roughness:.06,clearcoat:1,envMapIntensity:1.6});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x0a131c,metalness:.9,roughness:.06,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:1.6});
  const tire=material(0x080b0e,.12,.86);const alloy=material(0xe2eaf2,.94,.14);
  const grilleMat=new THREE.MeshStandardMaterial({map:grilleTexture,metalness:.72,roughness:.32});
  const drlMat=new THREE.MeshBasicMaterial({color:0xf4fcff});const tailMat=new THREE.MeshBasicMaterial({color:0xff1e4d});
@@ -1373,6 +1441,7 @@ function create3DRoad(coords,isRealRoute=false){
  createCar();spawnRoadTraffic(curve);spawnRoadHazards(curve);
  const dir=curve.getTangentAt(0).normalize();smoothYaw=Math.atan2(-dir.x,-dir.z);prevYaw=smoothYaw;smoothSteer=0;smoothRoll=0;
  updateCar(0,.016,0);updateRoadTraffic(.016);updateRoadHazards();
+ attachRealSatelliteGround({worldGroup:world,originCoords:coords[0],toENU,zoom:16,radiusTiles:3});
 }
 
 function updateCar(t,delta=.016,timeMs=0){
@@ -1483,7 +1552,7 @@ async function calculateRoute(start,end){
   updateNearbyRadarAlert();
   await refreshSolarRadar();
   hasRealRoute=true;$("sceneStatus").textContent="ROUTE READY";
-  show("Ruta Perú cargada con mapa híbrido nítido, calles reales vectoriales encima del satélite y 3D.");
+  show("Ruta Perú cargada con mapa híbrido nítido, calles reales vectoriales y mosaico satelital 3D.");
  }catch(_){show("Error al calcular ruta.");}
 }
 
