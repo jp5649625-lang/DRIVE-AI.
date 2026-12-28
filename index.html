@@ -3,665 +3,439 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — Navegación Inteligente HUD (2D)</title>
+<title>DRIVE AI — GPS Satelital &amp; HUD</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 *{box-sizing:border-box}
 :root{
- --cyan:#00e5ff;
- --cyan-soft:rgba(0,229,255,.38);
- --glass:rgba(8,22,38,.78);
- --glass-dark:rgba(5,14,25,.90);
- --green:#10f5a0;
- --amber:#ffbe0b;
- --red:#ff3b5c;
- --text:#f4fbff;
- --muted:#9ec3dc;
+ --cyan:#22d3ee;
+ --emerald:#10b981;
+ --amber:#f59e0b;
+ --rose:#f43f5e;
+ --panel:rgba(7,16,29,.78);
+ --panel-strong:rgba(5,12,22,.9);
+ --line:rgba(125,211,252,.26);
+ --text:#f1f5f9;
+ --muted:#94a3b8;
 }
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06101c;color:var(--text);font-family:Arial,Helvetica,sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b14;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
 
-/* ESCENA PRINCIPAL A PANTALLA COMPLETA */
-.stage{position:relative;width:100vw;height:100vh;overflow:hidden;background:#0a1828}
-#scene{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
-#physicalCamVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:2}
-#arOverlayCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
-.vignette{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(circle at 50% 45%,transparent 52%,rgba(2,8,16,.58) 100%)}
+/* FONDO REAL: MAPA SATELITAL A PANTALLA COMPLETA O CÁMARA */
+#map{position:fixed;inset:0;width:100%;height:100%;z-index:1}
+#cameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:2;background:#000}
+.screen-tint{position:fixed;inset:0;pointer-events:none;z-index:3;background:linear-gradient(180deg,rgba(4,10,18,.52) 0%,rgba(4,10,18,.08) 45%,rgba(4,10,18,.72) 100%)}
 
-/* BARRA SUPERIOR HUD */
-.hud-top-bar{
- position:fixed;top:12px;left:14px;right:14px;z-index:20;
- display:grid;grid-template-columns:255px 1fr 245px;gap:12px;align-items:center;pointer-events:none;
+/* BARRA SUPERIOR */
+.topbar{
+ position:fixed;top:14px;left:14px;right:14px;z-index:20;
+ display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;pointer-events:none;
 }
-.hud-glass{
- background:linear-gradient(180deg,rgba(12,36,60,.86),rgba(5,16,28,.90));
- border:1px solid var(--cyan-soft);
- box-shadow:0 8px 26px rgba(0,0,0,.48),inset 0 0 14px rgba(0,229,255,.14);
- backdrop-filter:blur(8px);
+.glass{
+ background:var(--panel);border:1px solid var(--line);border-radius:14px;
+ backdrop-filter:blur(12px);box-shadow:0 12px 32px rgba(0,0,0,.38);
 }
-.brand-pill{
- pointer-events:auto;display:flex;align-items:center;gap:10px;padding:8px 14px;
- clip-path:polygon(0 0,94% 0,100% 50%,94% 100%,0 100%);
-}
-.brand-mark{width:34px;height:34px;display:grid;place-items:center;color:var(--cyan);font-weight:900;font-size:24px;text-shadow:0 0 12px var(--cyan)}
-.brand-title{font-size:21px;font-weight:900;letter-spacing:1.5px;line-height:1}
-.brand-sub{font-size:10px;color:#bfeaff;letter-spacing:.6px;margin-top:2px}
+.brand{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:10px 16px}
+.brand-dot{width:10px;height:10px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan)}
+.brand strong{font-size:15px;letter-spacing:2px}
+.brand span{display:block;font-size:11px;color:var(--muted)}
 
-.nav-pill{
- display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 22px;margin:0 auto;min-width:min(640px,100%);
- clip-path:polygon(3% 0,97% 0,100% 50%,97% 100%,3% 100%,0 50%);
-}
-.nav-step{display:flex;align-items:center;gap:12px}
-.nav-arrow{font-size:30px;font-weight:900;color:var(--cyan);line-height:1;text-shadow:0 0 10px rgba(0,229,255,.5)}
-.nav-road{font-size:14px;font-weight:700;color:#d6f3ff;white-space:nowrap}
-.nav-dist{font-size:21px;font-weight:900;color:#ffffff}
-.nav-sep{width:1px;height:34px;background:rgba(0,229,255,.35)}
-.eta-box{text-align:right}
-.eta-label{font-size:10px;color:#b8d9ef}
-.eta-time{font-size:20px;font-weight:900;letter-spacing:.5px}
+.route-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 20px;max-width:740px;width:100%;margin:0 auto}
+.route-main{display:flex;align-items:baseline;gap:12px;min-width:0}
+.route-main strong{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.route-main span{font-size:13px;color:var(--cyan);font-weight:700;white-space:nowrap}
+.route-eta{font-size:13px;color:var(--muted);white-space:nowrap}
+.route-eta b{color:var(--text);font-size:15px}
 
-.status-pill{
- display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:8px 14px;
- clip-path:polygon(6% 0,100% 0,100% 100%,6% 100%,0 50%);
-}
-.gps-bars{display:flex;align-items:flex-end;gap:2px;height:16px}
-.gps-bars i{display:block;width:3px;background:var(--green);border-radius:1px}
-.gps-bars i:nth-child(1){height:6px}.gps-bars i:nth-child(2){height:10px}.gps-bars i:nth-child(3){height:14px}.gps-bars i:nth-child(4){height:16px}
-.weather-txt{text-align:right;line-height:1.15}
-.weather-txt strong{font-size:19px;display:block}
-.weather-txt small{font-size:10px;color:#cce8fa}
+.meta-box{display:flex;align-items:center;gap:14px;padding:10px 16px;font-size:13px;white-space:nowrap}
+.meta-box small{color:var(--muted);display:block;font-size:10px;text-transform:uppercase;letter-spacing:.8px}
 
-/* MINIMAPA SATELITAL FLOTANTE */
-.minimap-wrap{
- position:fixed;top:82px;left:14px;z-index:20;width:236px;height:162px;
- border-radius:14px;overflow:hidden;border:1.5px solid rgba(0,229,255,.55);
- box-shadow:0 10px 28px rgba(0,0,0,.55);background:#0b1b2b;
+/* CONTROLES LATERALES */
+.rail-left{position:fixed;left:14px;top:92px;z-index:20;display:flex;flex-direction:column;gap:8px}
+.rail-right{position:fixed;right:14px;top:92px;z-index:20;width:236px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.icon-btn{
+ width:44px;height:44px;border-radius:12px;border:1px solid var(--line);
+ background:var(--panel-strong);color:var(--text);font-size:16px;cursor:pointer;
+ display:grid;place-items:center;backdrop-filter:blur(10px);
 }
-#map{width:100%;height:100%}
-.minimap-compass{
- position:absolute;top:8px;left:8px;z-index:2;width:24px;height:24px;border-radius:50%;
- background:rgba(6,18,32,.85);border:1px solid rgba(255,255,255,.45);
- display:grid;place-items:center;font-size:11px;font-weight:900;color:#fff;
-}
-.minimap-zoom{position:absolute;right:8px;bottom:8px;z-index:2;display:flex;flex-direction:column;gap:4px}
-.minimap-zoom button{
- width:26px;height:26px;border-radius:6px;border:1px solid rgba(255,255,255,.35);
- background:rgba(8,22,38,.86);color:#fff;font-size:15px;font-weight:bold;cursor:pointer;padding:0;
-}
+.icon-btn.active{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 0 1px rgba(34,211,238,.3)}
 
-/* CARTEL VIAL SUPERIOR */
-.gantry-sign{
- position:fixed;top:88px;left:55%;transform:translateX(-50%);z-index:18;pointer-events:none;
- background:rgba(7,82,63,.93);border:2px solid #e6f2ed;border-radius:6px;
- padding:6px 14px;color:#fff;font-size:12px;font-weight:700;line-height:1.35;
- box-shadow:0 8px 22px rgba(0,0,0,.45);min-width:170px;
+.radar-card{pointer-events:auto;padding:12px 14px}
+.radar-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.radar-head span{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.limit-badge{
+ width:42px;height:42px;border-radius:50%;background:#fff;border:4px solid var(--rose);
+ color:#0f172a;font-weight:900;font-size:15px;display:grid;place-items:center;
 }
+.limit-badge.over{box-shadow:0 0 18px var(--rose)}
+.stat-row{display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-top:1px solid rgba(148,163,184,.16)}
+.stat-row span{color:var(--muted)}
 
-/* PANEL DERECHO DE ALERTAS */
-.alerts-stack{
- position:fixed;top:124px;right:14px;z-index:20;width:218px;display:flex;flex-direction:column;gap:8px;pointer-events:none;
+/* DOCK INFERIOR COMPACTO */
+.dock{
+ position:fixed;left:14px;right:14px;bottom:14px;z-index:20;
+ display:grid;grid-template-columns:160px 1fr auto;gap:12px;align-items:center;padding:10px 16px;
 }
-.speed-card{
- background:linear-gradient(180deg,rgba(45,18,28,.88),rgba(14,14,24,.92));
- border:1px solid rgba(255,90,115,.65);border-radius:12px;padding:10px 12px;
- display:flex;align-items:center;justify-content:space-between;gap:10px;
-}
-.speed-card small{display:block;font-size:11px;color:#ff8ea1;font-weight:700}
-.speed-card strong{font-size:14px;color:#fff;line-height:1.2;display:block;margin-top:2px}
-.speed-circle{
- width:50px;height:50px;border-radius:50%;background:#fff;border:5px solid #e11d48;
- color:#0f172a;font-weight:900;font-size:19px;display:grid;place-items:center;flex-shrink:0;
-}
-.speed-circle.over{box-shadow:0 0 18px var(--red);transform:scale(1.06)}
-.info-card{
- background:var(--glass);border:1px solid rgba(170,220,255,.35);border-radius:10px;
- padding:9px 12px;display:flex;align-items:center;gap:10px;font-size:12px;
-}
-.info-card span{font-size:18px}
-.info-card small{display:block;color:var(--muted);font-size:10px}
+.speed-readout strong{font-size:34px;font-weight:800;line-height:1;color:var(--cyan)}
+.speed-readout span{font-size:12px;color:var(--muted);margin-left:4px}
+.speed-readout small{display:block;font-size:10px;color:var(--muted);margin-top:2px}
 
-/* PÍLDORA INFERIOR CENTRAL */
-.route-pill{
- position:fixed;bottom:146px;left:50%;transform:translateX(-50%);z-index:19;pointer-events:none;
- background:var(--glass-dark);border:1px solid var(--cyan-soft);border-radius:999px;
- padding:6px 20px;display:flex;align-items:center;gap:14px;font-size:15px;font-weight:800;
- box-shadow:0 6px 20px rgba(0,0,0,.5);
-}
+.progress-track{position:relative;height:10px;border-radius:999px;background:rgba(148,163,184,.18);overflow:hidden}
+.progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--emerald));transition:width .25s linear}
+.progress-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px}
 
-/* VELOCÍMETRO IZQUIERDO */
-.speedo-wrap{
- position:fixed;bottom:124px;left:22px;z-index:20;display:flex;align-items:flex-end;gap:10px;pointer-events:none;
+.dock-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.btn{
+ padding:9px 13px;border-radius:10px;border:1px solid var(--line);
+ background:rgba(15,32,54,.9);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;
 }
-.speedo-ring{
- width:136px;height:136px;border-radius:50%;
- background:radial-gradient(circle,rgba(7,25,44,.94) 60%,rgba(0,229,255,.22) 100%);
- border:4px solid var(--cyan);box-shadow:0 0 26px rgba(0,229,255,.38),inset 0 0 14px rgba(16,245,160,.25);
- display:flex;flex-direction:column;align-items:center;justify-content:center;
-}
-.speedo-ring strong{font-size:44px;line-height:1;font-weight:900}
-.speedo-ring span{font-size:13px;color:#bfeaff;margin-top:2px}
-.gear-box{
- background:var(--glass-dark);border:1.5px solid var(--cyan-soft);border-radius:12px;
- padding:8px 12px;text-align:center;margin-bottom:10px;
-}
-.gear-box strong{display:block;font-size:26px;line-height:1}
-.gear-box small{font-size:10px;color:#bfeaff;letter-spacing:1px}
+.btn.primary{background:linear-gradient(135deg,#0891b2,#0284c7);border-color:rgba(103,232,249,.5)}
+.btn.danger{background:rgba(159,18,57,.75);border-color:rgba(251,113,133,.5)}
 
-/* RADAR 360° DERECHO (2D) */
-.radar-wrap{position:fixed;bottom:122px;right:18px;z-index:20;pointer-events:none;text-align:center}
-#radarCanvas{
- width:205px;height:142px;border-radius:105px 105px 24px 24px;
- background:radial-gradient(circle at 50% 68%,rgba(16,245,160,.20),rgba(5,20,34,.86) 74%);
- border:1.5px solid rgba(16,245,160,.65);box-shadow:0 0 26px rgba(16,245,160,.28);
+/* PANEL DESPLEGABLE DE RUTA Y RADARES */
+.drawer{
+ position:fixed;left:50%;bottom:98px;transform:translateX(-50%);z-index:30;
+ width:min(880px,94vw);max-height:66vh;overflow:auto;display:none;padding:16px;
 }
-.radar-caption{font-size:11px;font-weight:900;letter-spacing:.8px;color:#d6fff0;text-shadow:0 1px 6px #000;margin-top:2px}
+.drawer.open{display:block}
+.grid-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:12px}
+.drawer input,.drawer select{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#091526;color:var(--text);font-size:12px}
+.radar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.radar-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:10px;background:rgba(15,31,51,.85);border:1px solid var(--line);font-size:12px}
+.radar-item small{display:block;color:var(--muted);font-size:11px}
+.toast{position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:25;padding:5px 12px;border-radius:999px;background:var(--panel-strong);border:1px solid var(--line);font-size:12px;color:#cffafe}
 
-/* TABLERO INFERIOR CON SEDÁN 2D */
-.dash-bar{
- position:fixed;left:0;right:0;bottom:0;z-index:22;height:112px;
- background:linear-gradient(180deg,rgba(14,21,32,.95),rgba(4,7,13,.99));
- border-top:2px solid rgba(0,229,255,.42);
- display:grid;grid-template-columns:250px 1fr 240px;align-items:center;gap:14px;padding:8px 18px;
- box-shadow:0 -10px 30px rgba(0,0,0,.75);
-}
-.steering-arc{
- position:fixed;left:50%;bottom:-132px;transform:translateX(-50%);width:410px;height:210px;
- border-radius:50%;border:22px solid #0b0f16;
- box-shadow:0 -3px 12px rgba(255,255,255,.12),inset 0 4px 10px rgba(255,255,255,.08);
- pointer-events:none;z-index:23;
-}
-.fuel-box{display:flex;align-items:center;gap:10px;background:rgba(8,20,34,.85);border:1px solid rgba(0,229,255,.28);padding:10px 12px;border-radius:10px}
-.fuel-bar{flex:1;height:11px;border-radius:999px;background:#162638;overflow:hidden;border:1px solid rgba(0,229,255,.35)}
-.fuel-fill{height:100%;width:78%;background:linear-gradient(90deg,#00a8ff,#00ffc3)}
-
-.center-cluster{
- position:relative;height:94px;border-radius:12px;overflow:hidden;
- background:radial-gradient(ellipse at 50% 85%,rgba(0,229,255,.26),rgba(6,16,28,.96) 72%);
- border:1.5px solid rgba(0,229,255,.45);
- display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:5px 10px;
-}
-.cluster-title{font-size:12px;font-weight:900;letter-spacing:1px;color:#e6f9ff;line-height:1.1;text-align:center}
-.cluster-title small{display:block;font-size:10px;font-weight:600;color:#8ee8ff}
-#dashCarCanvas{width:240px;height:46px;display:block}
-.cluster-tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;z-index:2}
-.chip-btn{
- background:rgba(12,34,56,.92);border:1px solid rgba(0,229,255,.42);color:#eaf8ff;
- border-radius:6px;padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer;
-}
-.chip-btn.active{background:#0284c7;border-color:#7dd3fc}
-
-.climate-box{
- display:flex;align-items:center;justify-content:flex-end;gap:14px;font-size:12px;
- background:rgba(8,20,34,.85);border:1px solid rgba(0,229,255,.28);padding:10px 14px;border-radius:10px;
-}
-.climate-box strong{font-size:21px;display:block}
-
-/* CAJÓN DE CONTROLES */
-.drawer-toggle{
- position:fixed;bottom:118px;left:50%;transform:translateX(-50%);z-index:24;
- background:rgba(7,25,44,.94);border:1px solid var(--cyan);color:#e9fbff;
- border-radius:999px;padding:5px 14px;font-size:11px;font-weight:700;cursor:pointer;
- box-shadow:0 4px 14px rgba(0,0,0,.55);
-}
-.control-drawer{
- position:fixed;left:50%;bottom:152px;transform:translateX(-50%);z-index:25;
- width:min(980px,95vw);max-height:64vh;overflow:auto;display:none;
- background:rgba(6,18,32,.96);border:1px solid var(--cyan);border-radius:14px;
- padding:14px;box-shadow:0 16px 40px rgba(0,0,0,.75);
-}
-.control-drawer.open{display:block}
-.drawer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-bottom:10px}
-.control-drawer input,.control-drawer select,.control-drawer button{
- width:100%;padding:8px 10px;border-radius:8px;border:1px solid #2b6285;background:#0c2238;color:#fff;font-size:12px;
-}
-.control-drawer button{cursor:pointer;font-weight:700;background:#0b5e8a}
-.radar-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
-.radar-item{background:#0d253d;border:1px solid #245678;border-radius:8px;padding:8px 10px;font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:6px}
-.toast-msg{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:26;font-size:11px;color:#d9f6ff;background:rgba(4,16,30,.78);padding:3px 10px;border-radius:999px;pointer-events:none}
-
-@media(max-width:980px){
- .hud-top-bar{grid-template-columns:1fr;gap:6px}
- .nav-pill{min-width:0;width:100%}
- .minimap-wrap{width:150px;height:105px;top:156px}
- .gantry-sign{top:160px;font-size:10px;left:50%}
- .alerts-stack{width:156px;top:160px}
- .speedo-ring{width:102px;height:102px}.speedo-ring strong{font-size:32px}
- #radarCanvas{width:146px;height:104px}
- .dash-bar{grid-template-columns:1fr;height:auto;padding:8px 12px}
- .steering-arc{display:none}
- .speedo-wrap,.radar-wrap,.drawer-toggle{bottom:188px}
- .route-pill{bottom:296px;font-size:12px}
+@media(max-width:860px){
+ .topbar{grid-template-columns:1fr;gap:8px}
+ .rail-right{top:auto;bottom:108px;left:14px;right:14px;width:auto;flex-direction:row;overflow:auto}
+ .radar-card{min-width:210px}
+ .dock{grid-template-columns:1fr;gap:8px}
+ .drawer{bottom:175px}
 }
 </style>
 </head>
 <body>
 
-<div class="stage">
- <canvas id="scene"></canvas>
- <video id="physicalCamVideo" autoplay playsinline muted></video>
- <canvas id="arOverlayCanvas"></canvas>
- <div class="vignette"></div>
-</div>
+<div id="map"></div>
+<video id="cameraFeed" autoplay playsinline muted></video>
+<div class="screen-tint"></div>
+<div class="toast" id="statusToast">Listo · Panamericana Sur, Paracas</div>
 
-<div class="toast-msg" id="message">DRIVE AI 2D listo · Panamericana Sur / Paracas</div>
-
-<header class="hud-top-bar">
- <div class="hud-glass brand-pill">
-  <div class="brand-mark">▲</div>
-  <div>
-   <div class="brand-title">DRIVE AI</div>
-   <div class="brand-sub">Navegación Inteligente</div>
-  </div>
+<header class="topbar">
+ <div class="glass brand">
+  <div class="brand-dot"></div>
+  <div><strong>DRIVE AI</strong><span>Satélite &amp; Telemetría</span></div>
  </div>
- <div class="hud-glass nav-pill">
-  <div class="nav-step">
-   <div class="nav-arrow" id="hudArrow">↱</div>
-   <div>
-    <div class="nav-road" id="hudRoad">Hacia Paracas · Acceso Reserva</div>
-    <div class="nav-dist" id="hudDist">12 km</div>
-   </div>
+ <div class="glass route-banner">
+  <div class="route-main">
+   <strong id="routeTitle">Panamericana Sur</strong>
+   <span id="routeDist">--</span>
   </div>
-  <div class="nav-sep"></div>
-  <div class="eta-box">
-   <div class="eta-label">Llegada estimada</div>
-   <div class="eta-time" id="hudEtaClock">11:24 AM</div>
-  </div>
+  <div class="route-eta">ETA <b id="routeEta">--</b> · <span id="routeClock">--:--</span></div>
  </div>
- <div class="hud-glass status-pill">
-  <div class="gps-bars"><i></i><i></i><i></i><i></i></div>
-  <div style="font-size:11px;font-weight:700">GPS</div>
-  <div class="weather-txt">
-   <strong id="hudTemp">22°C</strong>
-   <small id="hudRegion">Paracas - Ica, Perú</small>
-  </div>
+ <div class="glass meta-box">
+  <div><small>Región</small><strong id="regionLabel">Costa</strong></div>
+  <div><small>Elevación</small><strong id="elevLabel">-- m</strong></div>
+  <div><small>GPS</small><strong id="gpsLabel">SIM</strong></div>
  </div>
 </header>
 
-<div class="minimap-wrap">
- <div class="minimap-compass" id="compassHud">N</div>
- <div id="map"></div>
- <div class="minimap-zoom">
-  <button id="zoomInBtn">+</button>
-  <button id="zoomOutBtn">−</button>
- </div>
-</div>
+<aside class="rail-left">
+ <button class="icon-btn active" id="drawerBtn" title="Buscar y radares">☰</button>
+ <button class="icon-btn" id="gpsBtn" title="Mi ubicación">◎</button>
+ <button class="icon-btn" id="camBtn" title="Alternar cámara real">📷</button>
+ <button class="icon-btn" id="buildingsBtn" title="Edificios 3D">🏢</button>
+ <button class="icon-btn" id="terrainBtn" title="Relieve DEM">⛰</button>
+ <button class="icon-btn" id="voiceBtn" title="Voz">🔊</button>
+</aside>
 
-<div class="gantry-sign" id="gantrySign">
- ↑ PARACAS · 12 km<br>
- → Reserva Nacional<br>
- ↑ Pisco
-</div>
-
-<aside class="alerts-stack">
- <div class="speed-card">
-  <div>
-   <small>▲ Alerta</small>
-   <strong>Control de velocidad Radar</strong>
+<aside class="rail-right">
+ <div class="glass radar-card">
+  <div class="radar-head">
+   <div>
+    <span>Radar más cercano</span>
+    <div id="radarName" style="font-size:13px;font-weight:700">Sin alerta</div>
+   </div>
+   <div class="limit-badge" id="limitBadge">90</div>
   </div>
-  <div class="speed-circle" id="speedLimitHud">90</div>
- </div>
- <div class="info-card">
-  <span>🚗</span>
-  <div><strong id="trafficHud">Tránsito fluido</strong><small id="trafficSub">Vía libre</small></div>
- </div>
- <div class="info-card">
-  <span>💨</span>
-  <div><strong id="windHud">Viento costero</strong><small id="regionHud">normal · Despejado</small></div>
+  <div class="stat-row"><span>Distancia</span><strong id="radarDist">--</strong></div>
+  <div class="stat-row"><span>Combustible</span><strong id="fuelLabel">78%</strong></div>
+  <div class="stat-row"><span>Modo</span><strong id="modeLabel">Satélite</strong></div>
  </div>
 </aside>
 
-<div class="route-pill">
- <span id="pillDist">🛣 12 km</span>
- <span>|</span>
- <span id="pillTime">🕒 10 min</span>
-</div>
-
-<div class="speedo-wrap">
- <div class="speedo-ring">
-  <strong id="speed">86</strong>
-  <span>km/h</span>
+<section class="glass drawer" id="drawer">
+ <div class="grid-form">
+  <input id="destInput" placeholder="Destino en Perú (ej. Lima, Ica, Miraflores)">
+  <button class="btn primary" id="searchBtn">Calcular ruta</button>
+  <button class="btn" id="pinRadarBtn">Marcar radar en mapa</button>
+  <button class="btn" id="exportBtn">Exportar JSON</button>
+  <button class="btn" id="importBtn">Importar JSON</button>
  </div>
- <div class="gear-box">
-  <strong>D</strong>
-  <small>AUTO</small>
+ <div class="grid-form">
+  <input id="radarNameInput" placeholder="Nombre radar (ej. Km 245)">
+  <select id="radarLimitInput">
+   <option value="50">50 km/h</option><option value="60">60 km/h</option>
+   <option value="80">80 km/h</option><option value="90" selected>90 km/h</option>
+   <option value="100">100 km/h</option>
+  </select>
+  <select id="radarTypeInput">
+   <option value="fijo">Fijo</option><option value="movil">Móvil</option><option value="peaje">Peaje</option>
+  </select>
+  <input id="fuelInput" type="range" min="0" max="100" value="78">
+  <button class="btn" id="saveRadarBtn">Guardar aquí</button>
  </div>
-</div>
-
-<div class="radar-wrap">
- <canvas id="radarCanvas" width="260" height="180"></canvas>
- <div class="radar-caption">360° RADAR / LIDAR SENSORS</div>
-</div>
-
-<button class="drawer-toggle" id="drawerToggleBtn">⚙ Controles, Destino y Radares</button>
-
-<section class="control-drawer" id="controlDrawer">
- <div class="drawer-grid">
-  <input id="destination" placeholder="Destino (ej. Lima, Miraflores, Ica)">
-  <button id="searchBtn">Buscar ruta</button>
-  <button id="gpsBtn">Mi GPS</button>
-  <button id="simulateBtn">Iniciar 2D</button>
-  <button id="stopBtn">Detener</button>
-  <button id="voiceBtn">Voz: OFF</button>
-  <button id="camToggleBtn">Cámara: 2D</button>
-  <button id="pinRadarBtn">Marcar radar en mapa</button>
- </div>
- <div class="drawer-grid">
-  <input id="customRadarName" placeholder="Nombre radar (ej. Km 245)">
-  <select id="customRadarLimit"><option value="60">60 km/h</option><option value="80">80 km/h</option><option value="90" selected>90 km/h</option><option value="100">100 km/h</option></select>
-  <select id="customRadarType"><option value="fijo">Fijo</option><option value="movil">Móvil</option><option value="peaje">Peaje</option></select>
-  <button id="saveRadarBtn">Guardar radar</button>
-  <button id="exportRadarBtn">Exportar JSON</button>
-  <button id="importRadarBtn">Importar JSON</button>
- </div>
- <input id="importRadarFile" type="file" accept=".json,application/json" style="display:none">
- <div class="radar-list" id="radarList"></div>
+ <input id="importFile" type="file" accept="application/json,.json" style="display:none">
+ <div class="radar-grid" id="radarList"></div>
 </section>
 
-<div class="steering-arc"></div>
-
-<footer class="dash-bar">
- <div class="fuel-box">
-  <span style="font-size:20px">⛽</span>
-  <strong id="fuelText" style="font-size:16px">78%</strong>
-  <div class="fuel-bar"><div class="fuel-fill" id="fuelFill"></div></div>
+<footer class="glass dock">
+ <div class="speed-readout">
+  <div><strong id="speedValue">0</strong><span>km/h</span></div>
+  <small id="headingValue">Rumbo N 0°</small>
  </div>
- <div class="center-cluster">
-  <div class="cluster-title">DRIVE AI <small id="driveModeSubtitle">Modo Confort</small></div>
-  <canvas id="dashCarCanvas" width="260" height="52"></canvas>
-  <div class="cluster-tabs">
-   <button class="chip-btn active" id="modeComfortBtn">Confort</button>
-   <button class="chip-btn" id="modeEcoBtn">Eco</button>
-   <button class="chip-btn" id="modeSportBtn">Sport</button>
-   <button class="chip-btn" id="laneLeftBtn">⬅ Carril Izq.</button>
-   <button class="chip-btn" id="laneRightBtn">➡ Carril Der.</button>
+ <div>
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="progress-labels">
+   <span id="progressPct">0% recorrido</span>
+   <span id="remainingLabel">Restante: --</span>
   </div>
  </div>
- <div class="climate-box">
-  <div><small>AUTO</small><strong id="tempDash">21°C</strong></div>
-  <div><small>AUTO</small><strong>❄️</strong></div>
+ <div class="dock-actions">
+  <button class="btn primary" id="startBtn">▶ Iniciar</button>
+  <button class="btn danger" id="stopBtn">■ Detener</button>
  </div>
 </footer>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const DEFAULT_ORIGIN=[-76.2504,-13.8333];
+const toast=t=>{$("statusToast").textContent=t;};
+const ORIGIN=[-76.2504,-13.8333];
 const BASE_RADARS=[
- {id:"r1",name:"Peaje Villacurí",coords:[-76.036,-13.685],limit:90,type:"peaje"},
- {id:"r2",name:"Control Chincha",coords:[-76.135,-13.445],limit:90,type:"movil"},
- {id:"r3",name:"Cañete Urbano",coords:[-76.386,-13.082],limit:60,type:"fijo"}
+ {id:"base-1",name:"Peaje Villacurí",coords:[-76.036,-13.685],limit:90,type:"peaje"},
+ {id:"base-2",name:"Control Chincha",coords:[-76.135,-13.445],limit:90,type:"movil"},
+ {id:"base-3",name:"Cañete Urbano",coords:[-76.386,-13.082],limit:60,type:"fijo"},
+ {id:"base-4",name:"Peaje Villa / Lurín",coords:[-76.879,-12.275],limit:80,type:"peaje"}
 ];
-let customRadars=JSON.parse(localStorage.getItem("driveai_hud_radars")||"[]");
-let radarMarkers=[],pinMode=false,currentCoords=DEFAULT_ORIGIN,routeCoords=[],routeMeters=12000,routeSec=600;
-let simActive=false,progress=0,lastTs=0,voiceOn=false,camReal=false,realStream=null,speedLimit=90,fuel=78;
-let laneOffset=0.35,targetLane=0.35,carMarker=null,destMarker=null,accentColor="#00e5ff";
 
-/* SEDÁN 2D EN PANTALLA CENTRAL DEL TABLERO */
-function drawDashboardSedan(color="#00e5ff"){
- const c=$("dashCarCanvas"),ctx=c.getContext("2d"),w=c.width,h=c.height;
- ctx.clearRect(0,0,w,h);
- const grad=ctx.createRadialGradient(w/2,h*0.78,8,w/2,h*0.78,110);
- grad.addColorStop(0,"rgba(0,229,255,0.45)");grad.addColorStop(1,"rgba(0,229,255,0)");
- ctx.fillStyle=grad;ctx.beginPath();ctx.ellipse(w/2,h*0.78,108,11,0,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle=color;ctx.lineWidth=1.4;ctx.beginPath();ctx.ellipse(w/2,h*0.78,94,8,0,0,Math.PI*2);ctx.stroke();
- ctx.fillStyle="rgba(0,0,0,0.75)";ctx.beginPath();ctx.ellipse(w/2,h*0.74,78,6,0,0,Math.PI*2);ctx.fill();
+let customRadars=JSON.parse(localStorage.getItem("driveai_sat_radars")||"[]");
+let radarMarkers=[],pinMode=false,cameraOn=false,camStream=null,voiceOn=false;
+let buildings3D=true,terrain3D=true,simRunning=false,progress=0,speedKmh=0;
+let currentCoords=[...ORIGIN],routeCoords=[],routeMeters=0,routeSeconds=0,fuel=78,lastTick=0;
+let carMarker=null,destMarker=null,lastRadarVoice=0;
 
- const bodyGrad=ctx.createLinearGradient(55,10,205,40);
- bodyGrad.addColorStop(0,"#6b7c8f");bodyGrad.addColorStop(0.45,"#dbe6f2");bodyGrad.addColorStop(0.75,"#94a6b8");bodyGrad.addColorStop(1,"#4c5c6e");
- ctx.fillStyle=bodyGrad;
- ctx.beginPath();
- ctx.moveTo(56,33);ctx.quadraticCurveTo(60,23,82,21);ctx.lineTo(106,11);ctx.quadraticCurveTo(136,8,166,14);
- ctx.lineTo(192,22);ctx.quadraticCurveTo(206,24,207,33);ctx.lineTo(202,37);ctx.lineTo(58,37);ctx.closePath();ctx.fill();
-
- ctx.fillStyle="#0d1824";
- ctx.beginPath();ctx.moveTo(92,21);ctx.lineTo(110,13);ctx.lineTo(156,14);ctx.lineTo(176,22);ctx.closePath();ctx.fill();
-
- ctx.strokeStyle=color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(64,27);ctx.lineTo(198,27);ctx.stroke();
- ctx.fillStyle="#e0faff";ctx.fillRect(58,26,9,3);ctx.fillStyle="#ff3b5c";ctx.fillRect(197,25,8,3);
-
- [86,176].forEach(wx=>{
-  ctx.fillStyle="#090d12";ctx.beginPath();ctx.arc(wx,36,8.5,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle="#cbd5e1";ctx.beginPath();ctx.arc(wx,36,4.5,0,Math.PI*2);ctx.fill();
- });
-}
-drawDashboardSedan();
-
-/* MINIMAPA MAPLIBRE + SATÉLITE ARCGIS */
 const map=new maplibregl.Map({
  container:"map",
- style:{version:8,sources:{sat:{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:17}},layers:[{id:"sat",type:"raster",source:"sat"}]},
- center:DEFAULT_ORIGIN,zoom:12.4,pitch:38,interactive:false
+ style:"https://tiles.openfreemap.org/styles/liberty",
+ center:ORIGIN,zoom:15.4,pitch:62,bearing:0
 });
-function setMapCar(pt,deg=0){
- if(!carMarker){
-  const el=document.createElement("div");
-  el.style.cssText="width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:18px solid #00e5ff;filter:drop-shadow(0 0 6px #00e5ff)";
-  carMarker=new maplibregl.Marker({element:el,rotationAlignment:"map"}).setLngLat(pt).addTo(map);
- }else carMarker.setLngLat(pt);
+map.addControl(new maplibregl.NavigationControl({showCompass:true}),"bottom-right");
+
+function makeCarEl(){
+ const el=document.createElement("div");
+ el.style.cssText="width:26px;height:26px;border-radius:50%;background:#22d3ee;border:3px solid #fff;box-shadow:0 0 18px #22d3ee";
+ return el;
+}
+function setCar(pt,deg=0){
+ if(!carMarker)carMarker=new maplibregl.Marker({element:makeCarEl(),rotationAlignment:"map"}).setLngLat(pt).addTo(map);
+ else carMarker.setLngLat(pt);
  carMarker.setRotation(deg);
 }
-function drawRouteLine(coords){
+function bearingDeg(a,b){
+ const r=d=>d*Math.PI/180,y=Math.sin(r(b[0]-a[0]))*Math.cos(r(b[1]));
+ const x=Math.cos(r(a[1]))*Math.sin(r(b[1]))-Math.sin(r(a[1]))*Math.cos(r(b[1]))*Math.cos(r(b[0]-a[0]));
+ return ((Math.atan2(y,x)*180/Math.PI)+360)%360;
+}
+function haversineKm(a,b){
+ const R=6371,r=d=>d*Math.PI/180;
+ const h=Math.sin(r(b[1]-a[1])/2)**2+Math.cos(r(a[1]))*Math.cos(r(b[1]))*Math.sin(r(b[0]-a[0])/2)**2;
+ return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+function speak(msg,force=false){
+ if((!voiceOn&&!force)||!("speechSynthesis" in window))return;
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(msg);u.lang="es-ES";speechSynthesis.speak(u);
+}
+
+function setupSatelliteAnd3D(){
+ if(!map.getSource("arcgis-sat")){
+  map.addSource("arcgis-sat",{
+   type:"raster",
+   tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+   tileSize:256,maxzoom:17
+  });
+  const firstLine=map.getStyle().layers.find(l=>l.type==="line")?.id;
+  map.addLayer({id:"arcgis-sat-layer",type:"raster",source:"arcgis-sat",paint:{"raster-opacity":.92}},firstLine);
+ }
+ if(!map.getSource("dem")){
+  map.addSource("dem",{
+   type:"raster-dem",
+   tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+   encoding:"terrarium",tileSize:256,maxzoom:14
+  });
+ }
+ applyTerrain();
+ const vecSrc=Object.keys(map.getStyle().sources).find(k=>map.getStyle().sources[k].type==="vector");
+ if(vecSrc&&!map.getLayer("ext-buildings")){
+  map.addLayer({
+   id:"ext-buildings",source:vecSrc,"source-layer":"building",type:"fill-extrusion",minzoom:14.5,
+   paint:{
+    "fill-extrusion-color":"#38bdf8",
+    "fill-extrusion-height":["coalesce",["get","render_height"],["get","height"],12],
+    "fill-extrusion-opacity":.52
+   }
+  });
+ }
+ applyBuildings();
+ setCar(ORIGIN,0);
+ renderRadars();
+}
+function applyTerrain(){if(map.getSource("dem"))map.setTerrain(terrain3D?{source:"dem",exaggeration:1.35}:null);$("terrainBtn").classList.toggle("active",terrain3D);}
+function applyBuildings(){if(map.getLayer("ext-buildings"))$("buildingsBtn").classList.toggle("active",buildings3D),map.setLayoutProperty("ext-buildings","visibility",buildings3D?"visible":"none");}
+
+function drawRoute(coords){
  const data={type:"Feature",geometry:{type:"LineString",coordinates:coords}};
- if(map.getSource("hud-route"))map.getSource("hud-route").setData(data);
+ if(map.getSource("route-src"))map.getSource("route-src").setData(data);
  else{
-  map.addSource("hud-route",{type:"geojson",data});
-  map.addLayer({id:"hud-route-line",type:"line",source:"hud-route",paint:{"line-color":"#00e5ff","line-width":4.5}});
+  map.addSource("route-src",{type:"geojson",data});
+  map.addLayer({id:"route-casing",type:"line",source:"route-src",paint:{"line-color":"#020617","line-width":10,"line-opacity":.85}});
+  map.addLayer({id:"route-core",type:"line",source:"route-src",paint:{"line-color":"#22d3ee","line-width":5}});
  }
 }
-map.on("load",()=>{setMapCar(DEFAULT_ORIGIN,0);drawRouteLine([DEFAULT_ORIGIN,[-76.235,-13.805],[-76.215,-13.765]]);renderRadars();});
-map.on("click",e=>{
- if(!pinMode)return;
- const coords=[Number(e.lngLat.lng.toFixed(5)),Number(e.lngLat.lat.toFixed(5))];
- customRadars.push({id:"u-"+Date.now(),name:$("customRadarName").value.trim()||"Radar marcado",limit:Number($("customRadarLimit").value)||90,type:$("customRadarType").value,coords});
- localStorage.setItem("driveai_hud_radars",JSON.stringify(customRadars));pinMode=false;$("pinRadarBtn").textContent="Marcar radar en mapa";renderRadars();
-});
 
-function haversine(a,b){
- const R=6371000,r=d=>d*Math.PI/180;
- const x=Math.sin(r(b[1]-a[1])/2)**2+Math.cos(r(a[1]))*Math.cos(r(b[1]))*Math.sin(r(b[0]-a[0])/2)**2;
- return 2*R*Math.asin(Math.min(1,Math.sqrt(x)));
-}
 function renderRadars(){
  radarMarkers.forEach(m=>m.remove());radarMarkers=[];
  const all=[...BASE_RADARS,...customRadars];
  all.forEach(r=>{
   const el=document.createElement("div");
-  el.style.cssText="width:10px;height:10px;border-radius:50%;background:#ff3b5c;border:1.5px solid #fff";
-  radarMarkers.push(new maplibregl.Marker({element:el}).setLngLat(r.coords).addTo(map));
+  const col=r.type==="peaje"?"#10b981":r.type==="movil"?"#f59e0b":"#f43f5e";
+  el.style.cssText=`width:13px;height:13px;border-radius:50%;background:${col};border:2px solid #fff;box-shadow:0 0 10px ${col}`;
+  radarMarkers.push(new maplibregl.Marker({element:el}).setLngLat(r.coords).setPopup(new maplibregl.Popup().setHTML(`<b>${r.name}</b><br>${r.limit} km/h`)).addTo(map));
  });
- const near=all.map(r=>({...r,d:haversine(currentCoords,r.coords)/1000})).sort((a,b)=>a.d-b.d);
- if(near[0]&&near[0].d<25){speedLimit=near[0].limit;$("speedLimitHud").textContent=String(speedLimit);}
- $("radarList").innerHTML=near.slice(0,6).map(r=>`<div class="radar-item"><div><strong>${r.name}</strong><br><small>${r.limit} km/h · ${r.d.toFixed(1)} km</small></div><button data-lon="${r.coords[0]}" data-lat="${r.coords[1]}">Ir</button></div>`).join("");
- $("radarList").querySelectorAll("button").forEach(b=>b.onclick=()=>map.easeTo({center:[+b.dataset.lon,+b.dataset.lat],zoom:14}));
-}
-
-/* CARRETERA 2D EN PERSPECTIVA + AUTOS 2D + FLECHAS AR */
-const canvas=$("scene"),ctx=canvas.getContext("2d");
-const traffic2D=[
- {lane:-0.34,y:0.54,scale:0.95,color:"#1f2937",speed:0.06},
- {lane:0.35,y:0.38,scale:0.52,color:"#cbd5e1",speed:0.04},
- {lane:-0.28,y:0.31,scale:0.34,color:"#94a3b8",speed:0.03}
-];
-let dashOffset=0;
-
-function drawTopDownCar(c,cx,cy,scale=1,bodyCol="#f8fafc",isPlayer=true){
- c.save();c.translate(cx,cy);c.scale(scale,scale);
- c.fillStyle="rgba(0,0,0,0.55)";c.beginPath();c.roundRect(-14,-25,28,52,8);c.fill();
- const g=c.createLinearGradient(-13,0,13,0);g.addColorStop(0,"#cbd5e1");g.addColorStop(0.5,bodyCol);g.addColorStop(1,"#cbd5e1");
- c.fillStyle=g;c.beginPath();c.roundRect(-13,-26,26,52,7);c.fill();
- c.fillStyle="#0f172a";c.beginPath();c.roundRect(-10,-15,20,11,3);c.fill();c.beginPath();c.roundRect(-9,8,18,9,3);c.fill();
- c.fillStyle=bodyCol;c.beginPath();c.roundRect(-9,-4,18,12,2);c.fill();
- c.fillStyle="#e0faff";c.fillRect(-10,-26,6,2.5);c.fillRect(4,-26,6,2.5);
- if(isPlayer){c.fillStyle="#ff2a55";c.fillRect(-10,24,7,2.5);c.fillRect(3,24,7,2.5);}
- c.restore();
-}
-
-function drawRoad2D(t,dt){
- const w=canvas.width,h=canvas.height,horY=h*0.23;
- if(camReal){ctx.clearRect(0,0,w,h);}
- else{
-  // Cielo, mar a la izquierda y desierto costero a la derecha
-  const sky=ctx.createLinearGradient(0,0,0,horY);
-  sky.addColorStop(0,"#5b89b5");sky.addColorStop(1,"#d9ecf7");
-  ctx.fillStyle=sky;ctx.fillRect(0,0,w,horY);
-
-  ctx.fillStyle="#1b6285";ctx.fillRect(0,horY,w*0.28,h-horY);
-  const sand=ctx.createLinearGradient(0,horY,0,h);
-  sand.addColorStop(0,"#c7a674");sand.addColorStop(1,"#9d7b4f");
-  ctx.fillStyle=sand;ctx.fillRect(w*0.28,horY,w*0.72,h-horY);
-
-  // Cerros costeros a la derecha
-  ctx.fillStyle="#b08e5c";
-  ctx.beginPath();ctx.moveTo(w*0.58,horY);ctx.lineTo(w*0.74,horY-44);ctx.lineTo(w*0.92,horY-18);ctx.lineTo(w,horY-36);ctx.lineTo(w,horY);ctx.closePath();ctx.fill();
+ const ranked=all.map(r=>({...r,km:haversineKm(currentCoords,r.coords)})).sort((a,b)=>a.km-b.km);
+ const top=ranked[0];
+ if(top){
+  $("radarName").textContent=top.name;
+  $("radarDist").textContent=`${top.km.toFixed(1)} km`;
+  $("limitBadge").textContent=String(top.limit);
+  $("limitBadge").classList.toggle("over",speedKmh>top.limit+3);
+  if(simRunning&&top.km<2.2&&performance.now()-lastRadarVoice>25000){
+   lastRadarVoice=performance.now();
+   speak(`Radar ${top.name} a ${top.km.toFixed(1)} kilómetros, límite ${top.limit}.`);
+  }
  }
-
- // Calzada trapezoidal 2D
- const topHalf=w*0.075,botHalf=w*0.44;
- ctx.fillStyle="rgba(42,49,58,0.94)";
- ctx.beginPath();
- ctx.moveTo(w/2-topHalf,horY);ctx.lineTo(w/2+topHalf,horY);
- ctx.lineTo(w/2+botHalf,h);ctx.lineTo(w/2-botHalf,h);ctx.closePath();ctx.fill();
-
- // Bordes blancos y barandas
- ctx.strokeStyle="#f8fafc";ctx.lineWidth=3;
- ctx.beginPath();ctx.moveTo(w/2-topHalf,horY);ctx.lineTo(w/2-botHalf,h);ctx.moveTo(w/2+topHalf,horY);ctx.lineTo(w/2+botHalf,h);ctx.stroke();
-
- // Líneas segmentadas animadas
- if(simActive)dashOffset=(dashOffset+dt*0.9)%1;
- ctx.strokeStyle="rgba(248,250,252,0.85)";
- for(let i=0;i<11;i++){
-  const p0=((i+dashOffset)/11);
-  const p1=Math.min(1,p0+0.045);
-  const y0=horY+(h-horY)*(p0**1.7),y1=horY+(h-horY)*(p1**1.7);
-  const hw0=topHalf+(botHalf-topHalf)*(p0**1.7),hw1=topHalf+(botHalf-topHalf)*(p1**1.7);
-  ctx.lineWidth=Math.max(1.5,p0*6);
-  ctx.beginPath();ctx.moveTo(w/2,y0);ctx.lineTo(w/2,y1);ctx.stroke();
- }
-
- // Flechas AR cian en el carril
- for(let i=0;i<6;i++){
-  const p=((i+dashOffset*1.3)%6)/6;
-  const y=horY+38+(h-horY-120)*(p**1.55);
-  const hw=topHalf+(botHalf-topHalf)*(p**1.55);
-  const cx=w/2+laneOffset*hw;
-  const sc=0.25+p*1.15;
-  ctx.save();ctx.translate(cx,y);ctx.scale(sc,sc*0.55);
-  ctx.fillStyle=accentColor;ctx.globalAlpha=0.35+0.55*Math.sin(t*0.008-i);
-  ctx.beginPath();ctx.moveTo(-26,12);ctx.lineTo(0,-14);ctx.lineTo(26,12);ctx.lineTo(15,18);ctx.lineTo(0,2);ctx.lineTo(-15,18);ctx.closePath();ctx.fill();
-  ctx.restore();
- }
-
- // Autos 2D en la carretera
- traffic2D.forEach(v=>{
-  if(simActive){v.y+=dt*v.speed;if(v.y>0.74){v.y=0.28;}}
-  const p=(v.y-0.23)/0.77;
-  const hw=topHalf+(botHalf-topHalf)*p;
-  const cx=w/2+v.lane*hw;
-  const sc=Math.max(0.28,p*1.55);
-  drawTopDownCar(ctx,cx,h*v.y,sc,v.color,false);
- });
+ $("radarList").innerHTML=ranked.slice(0,8).map(r=>`
+  <div class="radar-item">
+   <div><strong>${r.name}</strong><small>${r.type} · ${r.limit} km/h · ${r.km.toFixed(1)} km</small></div>
+   <div style="display:flex;gap:4px">
+    <button class="btn" data-go="${r.coords[0]},${r.coords[1]}">Ver</button>
+    ${r.custom?`<button class="btn danger" data-del="${r.id}">✕</button>`:""}
+   </div>
+  </div>`).join("");
+ $("radarList").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const [lo,la]=b.dataset.go.split(",").map(Number);map.easeTo({center:[lo,la],zoom:15.5});});
+ $("radarList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{customRadars=customRadars.filter(x=>x.id!==b.dataset.del);localStorage.setItem("driveai_sat_radars",JSON.stringify(customRadars));renderRadars();});
 }
 
-/* RADAR 360° 2D */
-const rCanvas=$("radarCanvas"),rCtx=rCanvas.getContext("2d");
-const radarTargets=[{dx:-58,dy:-18,color:"#93c5fd"},{dx:-28,dy:-44,color:"#cbd5e1"},{dx:62,dy:-16,color:"#7dd3fc"}];
-function drawRadar(t){
- const w=rCanvas.width,h=rCanvas.height,cx=w/2,cy=h*0.64;
- rCtx.clearRect(0,0,w,h);
- [0.42,0.72,1.0].forEach((k,idx)=>{
-  rCtx.strokeStyle=idx===2?"rgba(16,245,160,0.65)":"rgba(16,245,160,0.34)";
-  rCtx.lineWidth=idx===2?2:1.2;
-  rCtx.beginPath();rCtx.ellipse(cx,cy,106*k,56*k,0,0,Math.PI*2);rCtx.stroke();
- });
- const ang=(t*0.0024)%(Math.PI*2);
- rCtx.save();rCtx.translate(cx,cy);rCtx.scale(1,0.54);
- rCtx.fillStyle="rgba(16,245,160,0.20)";rCtx.beginPath();rCtx.moveTo(0,0);rCtx.arc(0,0,104,ang-0.45,ang);rCtx.closePath();rCtx.fill();rCtx.restore();
- radarTargets.forEach((v,i)=>{
-  const wobble=simActive?Math.sin(t*0.002+i)*4:0;
-  drawTopDownCar(rCtx,cx+v.dx,cy+v.dy+wobble,0.52,v.color,false);
- });
- drawTopDownCar(rCtx,cx,cy,0.96,"#ffffff",true);
-}
-
-/* VOZ, RUTAS Y ELEVACIÓN */
-function speak(txt){if(voiceOn&&"speechSynthesis" in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang="es-ES";speechSynthesis.speak(u);}}
-async function searchRoute(){
- const q=$("destination").value.trim();if(!q)return;
- const geo=await (await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q+", Peru"))).json();
- if(!geo.length){$("message").textContent="Destino no encontrado";return;}
- const end=[+geo[0].lon,+geo[0].lat];
- const r=await (await fetch(`https://router.project-osrm.org/route/v1/driving/${currentCoords[0]},${currentCoords[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`)).json();
- if(!r.routes?.length)return;
- routeCoords=r.routes[0].geometry.coordinates;routeMeters=r.routes[0].distance;routeSec=r.routes[0].duration;
- drawRouteLine(routeCoords);
- if(destMarker)destMarker.remove();destMarker=new maplibregl.Marker({color:"#00e5ff"}).setLngLat(end).addTo(map);
- map.fitBounds(routeCoords.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(routeCoords[0],routeCoords[0])),{padding:18});
- const km=(routeMeters/1000).toFixed(1),min=Math.max(1,Math.round(routeSec/60));
- $("hudRoad").textContent=`Hacia ${q}`;$("hudDist").textContent=`${km} km`;$("pillDist").textContent=`🛣 ${km} km`;$("pillTime").textContent=`🕒 ${min} min`;
- $("gantrySign").innerHTML=`↑ ${q.toUpperCase()} · ${km} km<br>→ Panamericana Sur`;
- $("message").textContent=`Ruta cargada: ${km} km (${min} min)`;
-}
-async function fetchElev(){
+async function fetchElevation(){
  try{
-  const d=await (await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${currentCoords[1]}&longitude=${currentCoords[0]}`)).json();
-  const el=d?.elevation?.[0]??20;
-  $("regionHud").textContent=el>1200?`Sierra · ${Math.round(el)} m`:`normal · Despejado (${Math.round(el)} m)`;
+  const r=await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${currentCoords[1]}&longitude=${currentCoords[0]}`);
+  const d=await r.json();const m=Math.round(d?.elevation?.[0]??12);
+  $("elevLabel").textContent=`${m} m`;
+  $("regionLabel").textContent=m>=1200?"Sierra":(m<650&&currentCoords[0]>-75.2?"Selva":"Costa");
  }catch(_){}
 }
-fetchElev();
 
-function resize(){canvas.width=canvas.clientWidth||innerWidth;canvas.height=canvas.clientHeight||innerHeight;map.resize();}
-addEventListener("resize",resize);resize();
-
-function loop(ts){
- requestAnimationFrame(loop);
- const dt=Math.min((ts-(lastTs||ts))/1000,0.05);lastTs=ts;
- laneOffset+=(targetLane-laneOffset)*Math.min(1,dt*5);
- const speed=simActive?86:0;
- $("speed").textContent=String(speed);
- $("speedLimitHud").classList.toggle("over",speed>speedLimit+3);
- if(simActive){
-  progress=Math.min(1,progress+dt/45);
-  const idx=Math.min(routeCoords.length-1,Math.floor(progress*Math.max(1,routeCoords.length-1)));
-  if(routeCoords.length){currentCoords=routeCoords[idx];setMapCar(currentCoords,0);}
-  fuel=Math.max(0,fuel-dt*0.2);$("fuelFill").style.width=fuel+"%";$("fuelText").textContent=Math.round(fuel)+"%";
- }
- drawRoad2D(ts,dt);
- drawRadar(ts);
+async function searchRoute(){
+ const q=$("destInput").value.trim();if(!q)return;
+ toast("Buscando ruta...");
+ const geo=await (await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q+", Peru"))).json();
+ if(!geo.length){toast("Destino no encontrado");return;}
+ const end=[+geo[0].lon,+geo[0].lat];
+ const data=await (await fetch(`https://router.project-osrm.org/route/v1/driving/${currentCoords[0]},${currentCoords[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`)).json();
+ if(!data.routes?.length){toast("Sin ruta");return;}
+ const rt=data.routes[0];
+ routeCoords=rt.geometry.coordinates;routeMeters=rt.distance;routeSeconds=rt.duration;progress=0;
+ drawRoute(routeCoords);
+ if(destMarker)destMarker.remove();destMarker=new maplibregl.Marker({color:"#10b981"}).setLngLat(end).addTo(map);
+ const km=(routeMeters/1000).toFixed(1),min=Math.max(1,Math.round(routeSeconds/60));
+ $("routeTitle").textContent=q;$("routeDist").textContent=`${km} km`;$("routeEta").textContent=`${min} min`;
+ const eta=new Date(Date.now()+routeSeconds*1000);
+ $("routeClock").textContent=eta.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+ const b=routeCoords.reduce((acc,p)=>acc.extend(p),new maplibregl.LngLatBounds(routeCoords[0],routeCoords[0]));
+ map.fitBounds(b,{padding:70,duration:900});
+ $("drawer").classList.remove("open");
+ toast(`Ruta a ${q}: ${km} km`);
 }
-requestAnimationFrame(loop);
 
-$("drawerToggleBtn").onclick=()=>$("controlDrawer").classList.toggle("open");
-$("zoomInBtn").onclick=()=>map.zoomIn();
-$("zoomOutBtn").onclick=()=>map.zoomOut();
+function tick(ts){
+ requestAnimationFrame(tick);
+ const dt=Math.min((ts-(lastTick||ts))/1000,.05);lastTick=ts;
+ if(simRunning&&routeCoords.length>1){
+  progress=Math.min(1,progress+dt/45);
+  const idx=Math.min(routeCoords.length-1,Math.floor(progress*(routeCoords.length-1)));
+  const prev=routeCoords[Math.max(0,idx-1)],next=routeCoords[idx];
+  currentCoords=next;
+  const brg=bearingDeg(prev,next);
+  speedKmh=85;
+  setCar(next,brg);
+  map.easeTo({center:next,bearing:brg,pitch:62,zoom:15.8,duration:240});
+  const dirs=["N","NE","E","SE","S","SO","O","NO"];
+  $("headingValue").textContent=`Rumbo ${dirs[Math.round(brg/45)%8]} ${Math.round(brg)}°`;
+  fuel=Math.max(0,fuel-dt*.18);
+  $("fuelLabel").textContent=`${Math.round(fuel)}%`;$("fuelInput").value=String(Math.round(fuel));
+  renderRadars();
+  if(progress>=1){simRunning=false;speedKmh=0;speak("Ha llegado a su destino.",true);toast("Destino alcanzado");}
+ }
+ $("speedValue").textContent=String(speedKmh);
+ const pct=Math.round(progress*100);
+ $("progressFill").style.width=`${pct}%`;
+ $("progressPct").textContent=`${pct}% recorrido`;
+ const remKm=routeMeters>0?((1-progress)*routeMeters/1000).toFixed(1):"--";
+ $("remainingLabel").textContent=`Restante: ${remKm} km`;
+}
+requestAnimationFrame(tick);
+
+map.on("load",()=>{setupSatelliteAnd3D();fetchElevation();});
+map.on("click",e=>{
+ if(!pinMode)return;
+ const coords=[Number(e.lngLat.lng.toFixed(6)),Number(e.lngLat.lat.toFixed(6))];
+ customRadars.push({id:"usr-"+Date.now(),name:$("radarNameInput").value.trim()||"Radar en mapa",limit:Number($("radarLimitInput").value)||90,type:$("radarTypeInput").value,coords,custom:true});
+ localStorage.setItem("driveai_sat_radars",JSON.stringify(customRadars));
+ pinMode=false;$("pinRadarBtn").textContent="Marcar radar en mapa";
+ renderRadars();toast("Radar guardado en el mapa");
+});
+
+$("drawerBtn").onclick=()=>$("drawer").classList.toggle("open");
 $("searchBtn").onclick=searchRoute;
-$("gpsBtn").onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{currentCoords=[p.coords.longitude,p.coords.latitude];map.easeTo({center:currentCoords,zoom:13});setMapCar(currentCoords,0);fetchElev();renderRadars();});
-$("simulateBtn").onclick=()=>{simActive=true;speak("Iniciando conducción asistida en 2D");};
-$("stopBtn").onclick=()=>{simActive=false;};
-$("voiceBtn").onclick=()=>{voiceOn=!voiceOn;$("voiceBtn").textContent="Voz: "+(voiceOn?"ON":"OFF");};
-$("camToggleBtn").onclick=async()=>{
- if(!camReal){
-  try{realStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});$("physicalCamVideo").srcObject=realStream;$("physicalCamVideo").style.display="block";camReal=true;$("camToggleBtn").textContent="Cámara: REAL";}
-  catch(_){$("message").textContent="Sin acceso a cámara real";}
- }else{realStream?.getTracks().forEach(t=>t.stop());$("physicalCamVideo").style.display="none";camReal=false;$("camToggleBtn").textContent="Cámara: 2D";}
+$("destInput").onkeydown=e=>{if(e.key==="Enter")searchRoute();};
+$("startBtn").onclick=()=>{
+ if(!routeCoords.length){toast("Calcula una ruta primero");$("drawer").classList.add("open");return;}
+ simRunning=true;speak("Iniciando navegación satelital.");toast("Navegación activa");
 };
+$("stopBtn").onclick=()=>{simRunning=false;speedKmh=0;toast("Detenido");};
+$("gpsBtn").onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{
+ currentCoords=[p.coords.longitude,p.coords.latitude];$("gpsLabel").textContent="ON";
+ setCar(currentCoords,0);map.easeTo({center:currentCoords,zoom:15.8});fetchElevation();renderRadars();
+});
+$("camBtn").onclick=async()=>{
+ const v=$("cameraFeed");
+ if(!cameraOn){
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});v.srcObject=camStream;v.style.display="block";cameraOn=true;$("camBtn").classList.add("active");$("modeLabel").textContent="Cámara real";}
+  catch(_){toast("Sin acceso a cámara");}
+ }else{camStream?.getTracks().forEach(t=>t.stop());v.style.display="none";cameraOn=false;$("camBtn").classList.remove("active");$("modeLabel").textContent="Satélite";}
+};
+$("buildingsBtn").onclick=()=>{buildings3D=!buildings3D;applyBuildings();};
+$("terrainBtn").onclick=()=>{terrain3D=!terrain3D;applyTerrain();};
+$("voiceBtn").onclick=()=>{voiceOn=!voiceOn;$("voiceBtn").classList.toggle("active",voiceOn);toast(voiceOn?"Voz activada":"Voz silenciada");};
 $("pinRadarBtn").onclick=()=>{pinMode=!pinMode;$("pinRadarBtn").textContent=pinMode?"Toca el mapa...":"Marcar radar en mapa";};
 $("saveRadarBtn").onclick=()=>{
- customRadars.push({id:"u-"+Date.now(),name:$("customRadarName").value.trim()||"Radar",limit:Number($("customRadarLimit").value)||90,type:$("customRadarType").value,coords:currentCoords});
- localStorage.setItem("driveai_hud_radars",JSON.stringify(customRadars));renderRadars();
+ customRadars.push({id:"usr-"+Date.now(),name:$("radarNameInput").value.trim()||"Radar",limit:Number($("radarLimitInput").value)||90,type:$("radarTypeInput").value,coords:[...currentCoords],custom:true});
+ localStorage.setItem("driveai_sat_radars",JSON.stringify(customRadars));renderRadars();toast("Radar guardado");
 };
-$("exportRadarBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(customRadars,null,2)],{type:"application/json"}));a.download="radares-peru.json";a.click();};
-$("importRadarBtn").onclick=()=>$("importRadarFile").click();
-$("importRadarFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{customRadars=[...customRadars,...JSON.parse(r.result)];localStorage.setItem("driveai_hud_radars",JSON.stringify(customRadars));renderRadars();}catch(_){}};r.readAsText(f);};
-$("laneLeftBtn").onclick=()=>targetLane=-0.34;
-$("laneRightBtn").onclick=()=>targetLane=0.35;
-["modeComfortBtn","modeEcoBtn","modeSportBtn"].forEach((id,idx)=>$(id).onclick=()=>{
- ["modeComfortBtn","modeEcoBtn","modeSportBtn"].forEach(x=>$(x).classList.remove("active"));
- $(id).classList.add("active");
- const colors=["#00e5ff","#10f5a0","#ff3b5c"];
- accentColor=colors[idx];
- $("driveModeSubtitle").textContent="Modo "+["Confort","Eco","Sport"][idx];
- drawDashboardSedan(accentColor);
-});
+$("fuelInput").oninput=e=>{fuel=Number(e.target.value);$("fuelLabel").textContent=`${fuel}%`;};
+$("exportBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(customRadars,null,2)],{type:"application/json"}));a.download="radares-peru.json";a.click();};
+$("importBtn").onclick=()=>$("importFile").click();
+$("importFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{customRadars=[...customRadars,...JSON.parse(r.result)];localStorage.setItem("driveai_sat_radars",JSON.stringify(customRadars));renderRadars();toast("JSON importado");}catch(_){toast("JSON inválido");}};r.readAsText(f);};
 </script>
 </body>
 </html>
