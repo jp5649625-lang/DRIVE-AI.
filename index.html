@@ -3,13 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — Satélite Urbano Perú &amp; HUD</title>
+<title>DRIVE AI — Satélite HD Perú &amp; HUD</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 *{box-sizing:border-box}
 :root{
  --cyan:#00e5ff;
- --cyan-dim:rgba(0,229,255,.24);
  --emerald:#10f5a0;
  --rose:#f43f5e;
  --glass:rgba(6,16,30,.72);
@@ -25,8 +24,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
 #projCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 .holo-grid{
  position:fixed;inset:0;pointer-events:none;z-index:4;
- background:radial-gradient(circle at 50% 62%,transparent 42%,rgba(3,9,17,.58) 100%);
+ background:radial-gradient(circle at 50% 56%,transparent 58%,rgba(3,9,17,.42) 100%);
 }
+.holo-grid.hd-clean{background:radial-gradient(circle at 50% 55%,transparent 72%,rgba(3,9,17,.22) 100%)}
 
 .topbar{
  position:fixed;top:14px;left:14px;right:14px;z-index:20;
@@ -131,20 +131,20 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
 <div id="map"></div>
 <video id="cameraFeed" autoplay playsinline muted></video>
 <canvas id="projCanvas"></canvas>
-<div class="holo-grid"></div>
-<div class="toast" id="statusToast">Clarity Satélite · Paracas &amp; Panamericana Sur</div>
+<div class="holo-grid hd-clean" id="holoGrid"></div>
+<div class="toast" id="statusToast">Satélite HD · Las Antillas, Paracas</div>
 
 <header class="topbar">
  <div class="panel brand">
   <div class="brand-ring">AI</div>
-  <div><strong>DRIVE AI</strong><span>Satélite Urbano Perú</span></div>
+  <div><strong>DRIVE AI</strong><span>Satélite HD Perú</span></div>
  </div>
  <div class="panel nav-hud">
   <div class="nav-step">
    <div class="nav-chevron">↱</div>
    <div>
-    <strong id="routeTitle">Panamericana Sur</strong>
-    <span id="routeDist">Capa Clarity activa</span>
+    <strong id="routeTitle">Las Antillas · Paracas</strong>
+    <span id="routeDist">HD sin velo central</span>
    </div>
   </div>
   <div class="nav-eta">
@@ -162,11 +162,12 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
 <aside class="rail-left">
  <button class="tool-btn active" id="drawerBtn" title="Buscar, ciudades y radares">☰</button>
  <button class="tool-btn active" id="satModeBtn" title="Alternar Clarity / World Imagery">🛰</button>
+ <button class="tool-btn active" id="hdBoostBtn" title="Realce HD / Nitidez">HD</button>
  <button class="tool-btn" id="gpsBtn" title="Mi ubicación GPS">◎</button>
  <button class="tool-btn" id="camBtn" title="Cámara real">📷</button>
- <button class="tool-btn active" id="buildingsBtn" title="Edificios 3D urbanos">🏢</button>
+ <button class="tool-btn" id="buildingsBtn" title="Edificios 3D sobrios">🏢</button>
  <button class="tool-btn active" id="terrainBtn" title="Relieve DEM">⛰</button>
- <button class="tool-btn active" id="projBtn" title="Proyección HUD">◈</button>
+ <button class="tool-btn" id="projBtn" title="Proyección HUD">◈</button>
  <button class="tool-btn" id="voiceBtn" title="Voz">🔊</button>
 </aside>
 
@@ -180,6 +181,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
    <div class="limit-ring" id="limitBadge">90</div>
   </div>
   <div class="kv"><span>Capa</span><strong id="satLabel">Clarity</strong></div>
+  <div class="kv"><span>Nitidez</span><strong id="hdLabel">HD Alto</strong></div>
   <div class="kv"><span>Distancia</span><strong id="radarDist">--</strong></div>
   <div class="kv"><span>Viento</span><strong id="windLabel">-- km/h</strong></div>
   <div class="kv"><span>Combustible</span><strong id="fuelLabel">78%</strong></div>
@@ -254,21 +256,22 @@ const BASE_RADARS=[
 ];
 
 let customRadars=JSON.parse(localStorage.getItem("driveai_peru_radars")||"[]");
-let radarMarkers=[],pinMode=false,cameraOn=false,camStream=null,voiceOn=false,projOn=true,useClarity=true;
-let buildings3D=true,terrain3D=true,simRunning=false,progress=0,speedKmh=0;
+let radarMarkers=[],pinMode=false,cameraOn=false,camStream=null,voiceOn=false,projOn=false,useClarity=true,hdBoost=true;
+let buildings3D=false,terrain3D=true,simRunning=false,progress=0,speedKmh=0;
 let currentCoords=[...ORIGIN],routeCoords=[],routeMeters=0,routeSeconds=0,fuel=78,lastTick=0,lastRadarVoice=0;
 let carMarker=null,destMarker=null;
 
 const map=new maplibregl.Map({
  container:"map",
  style:"https://tiles.openfreemap.org/styles/liberty",
- center:ORIGIN,zoom:16,pitch:64,bearing:0
+ center:ORIGIN,zoom:16.4,pitch:56,bearing:0,
+ pixelRatio:Math.min(window.devicePixelRatio||1,2)
 });
 map.addControl(new maplibregl.NavigationControl({showCompass:true}),"bottom-right");
 
 function makeCarMarker(){
  const el=document.createElement("div");
- el.style.cssText="width:28px;height:28px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#00e5ff 58%,rgba(0,229,255,0) 76%);border:2px solid #fff;box-shadow:0 0 22px #00e5ff";
+ el.style.cssText="width:24px;height:24px;border-radius:50%;background:#00e5ff;border:3px solid #fff;box-shadow:0 0 16px #00e5ff";
  return el;
 }
 function setCarMarker(pt,deg=0){
@@ -301,13 +304,24 @@ function drawProjection(ts){
  pCtx.clearRect(0,0,w,h);
  if(!projOn)return;
  const cx=w*0.5,cy=h*0.65,sweep=(ts*0.0005)%1;
- const cone=pCtx.createLinearGradient(cx,cy,cx,h*0.2);
- cone.addColorStop(0,"rgba(0,229,255,.18)");cone.addColorStop(1,"rgba(0,229,255,0)");
+ const cone=pCtx.createLinearGradient(cx,cy,cx,h*0.22);
+ cone.addColorStop(0,"rgba(0,229,255,.14)");cone.addColorStop(1,"rgba(0,229,255,0)");
  pCtx.fillStyle=cone;
- pCtx.beginPath();pCtx.moveTo(cx-22,cy);pCtx.lineTo(cx-w*0.32,h*0.2);pCtx.lineTo(cx+w*0.32,h*0.2);pCtx.lineTo(cx+22,cy);pCtx.closePath();pCtx.fill();
- const waveY=cy-(h*0.44)*sweep,waveHalf=26+(w*0.3)*sweep;
- pCtx.strokeStyle=`rgba(16,245,160,${(1-sweep)*0.5})`;pCtx.lineWidth=1.8;
+ pCtx.beginPath();pCtx.moveTo(cx-20,cy);pCtx.lineTo(cx-w*0.3,h*0.22);pCtx.lineTo(cx+w*0.3,h*0.22);pCtx.lineTo(cx+20,cy);pCtx.closePath();pCtx.fill();
+ const waveY=cy-(h*0.42)*sweep,waveHalf=24+(w*0.28)*sweep;
+ pCtx.strokeStyle=`rgba(16,245,160,${(1-sweep)*0.45})`;pCtx.lineWidth=1.6;
  pCtx.beginPath();pCtx.moveTo(cx-waveHalf,waveY);pCtx.lineTo(cx+waveHalf,waveY);pCtx.stroke();
+}
+
+function applyHdPaint(){
+ if(!map.getLayer("peru-sat-layer"))return;
+ map.setPaintProperty("peru-sat-layer","raster-opacity",1);
+ map.setPaintProperty("peru-sat-layer","raster-contrast",hdBoost?0.18:0.04);
+ map.setPaintProperty("peru-sat-layer","raster-saturation",hdBoost?0.16:0.05);
+ map.setPaintProperty("peru-sat-layer","raster-brightness-min",hdBoost?0.02:0);
+ $("hdLabel").textContent=hdBoost?"HD Alto":"Natural";
+ $("hdBoostBtn").classList.toggle("active",hdBoost);
+ $("holoGrid").classList.toggle("hd-clean",hdBoost);
 }
 
 function setSatelliteSource(){
@@ -318,7 +332,8 @@ function setSatelliteSource(){
  }
  map.addSource("peru-sat",{type:"raster",tiles:[url],tileSize:256,maxzoom:18});
  const firstLine=map.getStyle().layers.find(l=>l.type==="line")?.id;
- map.addLayer({id:"peru-sat-layer",type:"raster",source:"peru-sat",paint:{"raster-opacity":.97,"raster-saturation":.08,"raster-contrast":.06}},firstLine);
+ map.addLayer({id:"peru-sat-layer",type:"raster",source:"peru-sat"},firstLine);
+ applyHdPaint();
  $("satLabel").textContent=useClarity?"Clarity":"World Imagery";
  $("satModeBtn").classList.toggle("active",useClarity);
 }
@@ -332,11 +347,11 @@ function setupLayers(){
  const vecSrc=Object.keys(map.getStyle().sources).find(k=>map.getStyle().sources[k].type==="vector");
  if(vecSrc&&!map.getLayer("peru-buildings")){
   map.addLayer({
-   id:"peru-buildings",source:vecSrc,"source-layer":"building",type:"fill-extrusion",minzoom:14.8,
+   id:"peru-buildings",source:vecSrc,"source-layer":"building",type:"fill-extrusion",minzoom:15.2,
    paint:{
-    "fill-extrusion-color":["interpolate",["linear"],["coalesce",["get","render_height"],["get","height"],10],0,"#b8a99a",25,"#94a3b8",70,"#64748b"],
-    "fill-extrusion-height":["coalesce",["get","render_height"],["get","height"],10],
-    "fill-extrusion-opacity":.58
+    "fill-extrusion-color":"#d6c7b2",
+    "fill-extrusion-height":["coalesce",["get","render_height"],["get","height"],8],
+    "fill-extrusion-opacity":0.28
    }
   });
  }
@@ -344,7 +359,7 @@ function setupLayers(){
  setCarMarker(currentCoords,0);
  renderRadars();
 }
-function applyTerrain(){if(map.getSource("dem"))map.setTerrain(terrain3D?{source:"dem",exaggeration:1.35}:null);$("terrainBtn").classList.toggle("active",terrain3D);}
+function applyTerrain(){if(map.getSource("dem"))map.setTerrain(terrain3D?{source:"dem",exaggeration:1.25}:null);$("terrainBtn").classList.toggle("active",terrain3D);}
 function applyBuildings(){if(map.getLayer("peru-buildings")){$("buildingsBtn").classList.toggle("active",buildings3D);map.setLayoutProperty("peru-buildings","visibility",buildings3D?"visible":"none");}}
 
 function drawRoute(coords){
@@ -352,7 +367,7 @@ function drawRoute(coords){
  if(map.getSource("route-src"))map.getSource("route-src").setData(data);
  else{
   map.addSource("route-src",{type:"geojson",data});
-  map.addLayer({id:"route-glow",type:"line",source:"route-src",paint:{"line-color":"#00e5ff","line-width":13,"line-opacity":.25}});
+  map.addLayer({id:"route-glow",type:"line",source:"route-src",paint:{"line-color":"#00e5ff","line-width":12,"line-opacity":.25}});
   map.addLayer({id:"route-core",type:"line",source:"route-src",paint:{"line-color":"#10f5a0","line-width":5}});
  }
 }
@@ -383,7 +398,7 @@ function renderRadars(){
     ${r.custom?`<button class="btn danger" data-del="${r.id}">✕</button>`:""}
    </div>
   </div>`).join("");
- $("radarList").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const [lo,la]=b.dataset.go.split(",").map(Number);map.easeTo({center:[lo,la],zoom:16.2});});
+ $("radarList").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const [lo,la]=b.dataset.go.split(",").map(Number);map.easeTo({center:[lo,la],zoom:16.6});});
  $("radarList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{customRadars=customRadars.filter(x=>x.id!==b.dataset.del);localStorage.setItem("driveai_peru_radars",JSON.stringify(customRadars));renderRadars();});
 }
 
@@ -433,7 +448,7 @@ function tick(ts){
   currentCoords=next;
   const brg=bearingDeg(prev,next);speedKmh=88;
   setCarMarker(next,brg);
-  map.easeTo({center:next,bearing:brg,pitch:64,zoom:16.2,duration:220});
+  map.easeTo({center:next,bearing:brg,pitch:56,zoom:16.5,duration:220});
   const dirs=["N","NE","E","SE","S","SO","O","NO"];
   $("headingValue").textContent=`RUMBO ${dirs[Math.round(brg/45)%8]} ${Math.round(brg)}°`;
   fuel=Math.max(0,fuel-dt*.18);$("fuelLabel").textContent=`${Math.round(fuel)}%`;$("fuelInput").value=String(Math.round(fuel));
@@ -461,18 +476,19 @@ document.querySelectorAll("[data-city]").forEach(b=>b.onclick=()=>{
  const [lo,la,name]=b.dataset.city.split(",");
  currentCoords=[Number(lo),Number(la)];
  setCarMarker(currentCoords,0);
- map.flyTo({center:currentCoords,zoom:16.3,pitch:64,duration:1200});
+ map.flyTo({center:currentCoords,zoom:16.6,pitch:56,duration:1200});
  $("routeTitle").textContent=name;
  fetchEnvironment();renderRadars();toast(`Vista: ${name}`);
 });
 
 $("drawerBtn").onclick=()=>$("drawer").classList.toggle("open");
 $("satModeBtn").onclick=()=>{useClarity=!useClarity;setSatelliteSource();toast(useClarity?"Satélite Clarity":"Satélite World Imagery");};
+$("hdBoostBtn").onclick=()=>{hdBoost=!hdBoost;applyHdPaint();toast(hdBoost?"Realce HD activado":"Tono natural");};
 $("searchBtn").onclick=searchRoute;
 $("destInput").onkeydown=e=>{if(e.key==="Enter")searchRoute();};
 $("startBtn").onclick=()=>{if(!routeCoords.length){toast("Calcula una ruta primero");$("drawer").classList.add("open");return;}simRunning=true;speak("Iniciando navegación.");};
 $("stopBtn").onclick=()=>{simRunning=false;speedKmh=0;};
-$("gpsBtn").onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{currentCoords=[p.coords.longitude,p.coords.latitude];$("gpsStatus").textContent="GPS ON";setCarMarker(currentCoords,0);map.easeTo({center:currentCoords,zoom:16.2});fetchEnvironment();renderRadars();});
+$("gpsBtn").onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{currentCoords=[p.coords.longitude,p.coords.latitude];$("gpsStatus").textContent="GPS ON";setCarMarker(currentCoords,0);map.easeTo({center:currentCoords,zoom:16.5});fetchEnvironment();renderRadars();});
 $("camBtn").onclick=async()=>{
  const v=$("cameraFeed");
  if(!cameraOn){try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});v.srcObject=camStream;v.style.display="block";cameraOn=true;$("camBtn").classList.add("active");}catch(_){toast("Sin acceso a cámara");}}
