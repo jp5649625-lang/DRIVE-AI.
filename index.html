@@ -385,7 +385,6 @@ body.day-mode #message{color:#123b63}
 </script>
 <script type="module">
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js";
 
 const $=id=>document.getElementById(id);
 const show=t=>{$("message").textContent=t;};
@@ -1349,55 +1348,10 @@ function createCar(){
  car.visible=(cameraMode!=="cockpit"&&cameraMode!=="real");
  $("vehicleLabel").textContent=$("vehicleModel").value.trim()?`${$("vehicleBrand").value} ${$("vehicleModel").value.trim()} · ${$("vehicleType").selectedOptions[0].textContent}`:`${$("vehicleBrand").value} · ${$("vehicleType").selectedOptions[0].textContent}`;
  applySolarPhase(detectedSolarPhase,false);
- loadPremiumVehicle();
+ // Mantener visible el vehículo conceptual futurista construido arriba.
+ // No cargar el modelo GLB genérico que reemplazaba esta carrocería.
 }
 
-async function loadPremiumVehicle(){
- const loadId=++premiumVehicleLoadId;
- try{
-  if(!premiumVehicleGLTF){
-   premiumVehicleStatus="loading";
-   const loader=new GLTFLoader();
-   premiumVehicleGLTF=await loader.loadAsync(PREMIUM_VEHICLE_URL);
-  }
-  if(loadId!==premiumVehicleLoadId)return;
-  if(premiumVehicleGroup){
-   car.remove(premiumVehicleGroup);
-   premiumVehicleGroup=null;
-  }
-  const modelRoot=premiumVehicleGLTF.scene.clone(true);
-  modelRoot.name="DRIVE_AI_PREMIUM_ELECTRIC_SUV";
-  // El modelo viene en metros, con +Y arriba y +Z hacia delante.
-  // DRIVE AI usa el frontal del vehículo orientado hacia -Z.
-  modelRoot.rotation.y=Math.PI;
-  modelRoot.position.set(0,0,0);
-  modelRoot.traverse(obj=>{
-   if(obj.isMesh){obj.castShadow=true;obj.receiveShadow=true;}
-  });
-  premiumVehicleGroup=new THREE.Group();
-  premiumVehicleGroup.name="driveai-glb-vehicle";
-  premiumVehicleGroup.add(modelRoot);
-  car.add(premiumVehicleGroup);
-  // Oculta la carrocería geométrica de respaldo; conserva sombra y guía visual.
-  car.children.forEach(child=>{
-   if(child!==premiumVehicleGroup&&child.name!=="driveai-contact-shadow"&&child.name!=="driveai-lane-carpet")child.visible=false;
-  });
-  premiumVehicleMixer=null;
-  if(premiumVehicleGLTF.animations?.length){
-   premiumVehicleMixer=new THREE.AnimationMixer(modelRoot);
-   const wheelClip=premiumVehicleGLTF.animations.find(clip=>/wheel-roll/i.test(clip.name));
-   if(wheelClip){
-    const action=premiumVehicleMixer.clipAction(wheelClip);
-    action.enabled=true;action.play();
-   }
-  }
-  premiumVehicleStatus="ready";
-  show("Vehículo eléctrico 3D realista cargado. DRIVE AI listo.");
- }catch(error){
-  console.warn("No se pudo cargar el modelo GLB; se mantiene el vehículo 3D de respaldo.",error);
-  if(loadId===premiumVehicleLoadId){premiumVehicleStatus="fallback";show("No se pudo cargar el modelo exterior. Se mantiene el vehículo 3D de respaldo.");}
- }
-}
 
 /* TRÁFICO, RADAR 360° Y AR */
 function buildActorMesh(kind,colorHex){
