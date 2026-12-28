@@ -9,9 +9,9 @@
 *{box-sizing:border-box}
 :root{
  --cyan:#00e5ff;
- --cyan-soft:rgba(0,229,255,.32);
- --glass:rgba(8,22,38,.76);
- --glass-dark:rgba(5,14,25,.88);
+ --cyan-soft:rgba(0,229,255,.38);
+ --glass:rgba(8,22,38,.78);
+ --glass-dark:rgba(5,14,25,.90);
  --green:#10f5a0;
  --amber:#ffbe0b;
  --red:#ff3b5c;
@@ -25,35 +25,35 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06101c;col
 #scene{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
 #physicalCamVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:2}
 #arOverlayCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
-.vignette{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(circle at 50% 45%,transparent 48%,rgba(2,8,16,.62) 100%)}
+.vignette{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(circle at 50% 45%,transparent 52%,rgba(2,8,16,.58) 100%)}
 
 /* BARRA SUPERIOR HUD */
 .hud-top-bar{
  position:fixed;top:12px;left:14px;right:14px;z-index:20;
- display:grid;grid-template-columns:250px 1fr 240px;gap:12px;align-items:center;pointer-events:none;
+ display:grid;grid-template-columns:255px 1fr 245px;gap:12px;align-items:center;pointer-events:none;
 }
 .hud-glass{
- background:linear-gradient(180deg,rgba(12,35,58,.86),rgba(6,17,30,.88));
+ background:linear-gradient(180deg,rgba(12,36,60,.86),rgba(5,16,28,.90));
  border:1px solid var(--cyan-soft);
- box-shadow:0 8px 26px rgba(0,0,0,.45),inset 0 0 14px rgba(0,229,255,.12);
+ box-shadow:0 8px 26px rgba(0,0,0,.48),inset 0 0 14px rgba(0,229,255,.14);
  backdrop-filter:blur(8px);
 }
 .brand-pill{
  pointer-events:auto;display:flex;align-items:center;gap:10px;padding:8px 14px;
  clip-path:polygon(0 0,94% 0,100% 50%,94% 100%,0 100%);
 }
-.brand-mark{width:34px;height:34px;display:grid;place-items:center;color:var(--cyan);font-weight:900;font-size:22px;text-shadow:0 0 12px var(--cyan)}
-.brand-title{font-size:20px;font-weight:900;letter-spacing:1.5px;line-height:1}
+.brand-mark{width:34px;height:34px;display:grid;place-items:center;color:var(--cyan);font-weight:900;font-size:24px;text-shadow:0 0 12px var(--cyan)}
+.brand-title{font-size:21px;font-weight:900;letter-spacing:1.5px;line-height:1}
 .brand-sub{font-size:10px;color:#bfeaff;letter-spacing:.6px;margin-top:2px}
 
 .nav-pill{
- display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 20px;margin:0 auto;min-width:min(640px,100%);
+ display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 22px;margin:0 auto;min-width:min(640px,100%);
  clip-path:polygon(3% 0,97% 0,100% 50%,97% 100%,3% 100%,0 50%);
 }
-.nav-step{display:flex;align-items:center;gap:10px}
-.nav-arrow{font-size:28px;font-weight:900;color:var(--cyan);line-height:1}
-.nav-road{font-size:15px;font-weight:800;white-space:nowrap}
-.nav-dist{font-size:19px;font-weight:900;color:#dff8ff}
+.nav-step{display:flex;align-items:center;gap:12px}
+.nav-arrow{font-size:30px;font-weight:900;color:var(--cyan);line-height:1;text-shadow:0 0 10px rgba(0,229,255,.5)}
+.nav-road{font-size:14px;font-weight:700;color:#d6f3ff;white-space:nowrap}
+.nav-dist{font-size:21px;font-weight:900;color:#ffffff}
 .nav-sep{width:1px;height:34px;background:rgba(0,229,255,.35)}
 .eta-box{text-align:right}
 .eta-label{font-size:10px;color:#b8d9ef}
@@ -90,26 +90,26 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06101c;col
 
 /* CARTEL VIAL SUPERIOR */
 .gantry-sign{
- position:fixed;top:86px;left:50%;transform:translateX(-50%);z-index:18;pointer-events:none;
- background:rgba(7,82,63,.92);border:2px solid #e6f2ed;border-radius:6px;
+ position:fixed;top:88px;left:55%;transform:translateX(-50%);z-index:18;pointer-events:none;
+ background:rgba(7,82,63,.93);border:2px solid #e6f2ed;border-radius:6px;
  padding:6px 14px;color:#fff;font-size:12px;font-weight:700;line-height:1.35;
- box-shadow:0 8px 22px rgba(0,0,0,.45);min-width:165px;
+ box-shadow:0 8px 22px rgba(0,0,0,.45);min-width:170px;
 }
 
 /* PANEL DERECHO DE ALERTAS */
 .alerts-stack{
- position:fixed;top:126px;right:14px;z-index:20;width:214px;display:flex;flex-direction:column;gap:8px;pointer-events:none;
+ position:fixed;top:124px;right:14px;z-index:20;width:218px;display:flex;flex-direction:column;gap:8px;pointer-events:none;
 }
 .speed-card{
- background:linear-gradient(180deg,rgba(26,18,28,.86),rgba(12,14,24,.9));
- border:1px solid rgba(255,90,115,.55);border-radius:12px;padding:10px 12px;
+ background:linear-gradient(180deg,rgba(45,18,28,.88),rgba(14,14,24,.92));
+ border:1px solid rgba(255,90,115,.65);border-radius:12px;padding:10px 12px;
  display:flex;align-items:center;justify-content:space-between;gap:10px;
 }
-.speed-card small{display:block;font-size:10px;color:#ffd5dc}
-.speed-card strong{font-size:15px;color:#fff}
+.speed-card small{display:block;font-size:11px;color:#ff8ea1;font-weight:700}
+.speed-card strong{font-size:14px;color:#fff;line-height:1.2;display:block;margin-top:2px}
 .speed-circle{
- width:48px;height:48px;border-radius:50%;background:#fff;border:5px solid #e11d48;
- color:#0f172a;font-weight:900;font-size:18px;display:grid;place-items:center;flex-shrink:0;
+ width:50px;height:50px;border-radius:50%;background:#fff;border:5px solid #e11d48;
+ color:#0f172a;font-weight:900;font-size:19px;display:grid;place-items:center;flex-shrink:0;
 }
 .speed-circle.over{box-shadow:0 0 18px var(--red);transform:scale(1.06)}
 .info-card{
@@ -121,19 +121,20 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06101c;col
 
 /* PÍLDORA INFERIOR CENTRAL */
 .route-pill{
- position:fixed;bottom:148px;left:50%;transform:translateX(-50%);z-index:19;pointer-events:none;
+ position:fixed;bottom:146px;left:50%;transform:translateX(-50%);z-index:19;pointer-events:none;
  background:var(--glass-dark);border:1px solid var(--cyan-soft);border-radius:999px;
- padding:6px 18px;display:flex;align-items:center;gap:14px;font-size:15px;font-weight:800;
+ padding:6px 20px;display:flex;align-items:center;gap:14px;font-size:15px;font-weight:800;
+ box-shadow:0 6px 20px rgba(0,0,0,.5);
 }
 
 /* VELOCÍMETRO IZQUIERDO */
 .speedo-wrap{
- position:fixed;bottom:112px;left:22px;z-index:20;display:flex;align-items:flex-end;gap:10px;pointer-events:none;
+ position:fixed;bottom:124px;left:22px;z-index:20;display:flex;align-items:flex-end;gap:10px;pointer-events:none;
 }
 .speedo-ring{
  width:136px;height:136px;border-radius:50%;
- background:radial-gradient(circle,rgba(7,25,44,.94) 62%,rgba(0,229,255,.18) 100%);
- border:4px solid var(--cyan);box-shadow:0 0 26px rgba(0,229,255,.35);
+ background:radial-gradient(circle,rgba(7,25,44,.94) 60%,rgba(0,229,255,.22) 100%);
+ border:4px solid var(--cyan);box-shadow:0 0 26px rgba(0,229,255,.38),inset 0 0 14px rgba(16,245,160,.25);
  display:flex;flex-direction:column;align-items:center;justify-content:center;
 }
 .speedo-ring strong{font-size:44px;line-height:1;font-weight:900}
@@ -146,45 +147,66 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06101c;col
 .gear-box small{font-size:10px;color:#bfeaff;letter-spacing:1px}
 
 /* RADAR 360° DERECHO */
-.radar-wrap{position:fixed;bottom:110px;right:20px;z-index:20;pointer-events:none;text-align:center}
+.radar-wrap{position:fixed;bottom:122px;right:18px;z-index:20;pointer-events:none;text-align:center}
 #radarCanvas{
- width:176px;height:126px;border-radius:90px 90px 24px 24px;
- background:radial-gradient(circle at 50% 72%,rgba(16,245,160,.18),rgba(6,22,36,.88) 72%);
- border:1.5px solid rgba(16,245,160,.65);box-shadow:0 0 24px rgba(16,245,160,.25);
+ width:205px;height:142px;border-radius:105px 105px 24px 24px;
+ background:radial-gradient(circle at 50% 68%,rgba(16,245,160,.20),rgba(5,20,34,.86) 74%);
+ border:1.5px solid rgba(16,245,160,.65);box-shadow:0 0 26px rgba(16,245,160,.28);
 }
-.radar-caption{font-size:11px;font-weight:800;letter-spacing:.8px;color:#d6fff0;text-shadow:0 1px 6px #000}
+.radar-caption{font-size:11px;font-weight:900;letter-spacing:.8px;color:#d6fff0;text-shadow:0 1px 6px #000;margin-top:2px}
 
-/* TABLERO INFERIOR */
+/* TABLERO INFERIOR REALISTA CON VOLANTE Y PANTALLA CENTRAL */
 .dash-bar{
- position:fixed;left:0;right:0;bottom:0;z-index:22;height:104px;
- background:linear-gradient(180deg,rgba(12,18,28,.92),rgba(4,8,14,.98));
- border-top:1.5px solid rgba(0,229,255,.35);
- display:grid;grid-template-columns:240px 1fr 230px;align-items:center;gap:14px;padding:8px 18px;
+ position:fixed;left:0;right:0;bottom:0;z-index:22;height:112px;
+ background:linear-gradient(180deg,rgba(14,21,32,.95),rgba(4,7,13,.99));
+ border-top:2px solid rgba(0,229,255,.42);
+ display:grid;grid-template-columns:250px 1fr 240px;align-items:center;gap:14px;padding:8px 18px;
+ box-shadow:0 -10px 30px rgba(0,0,0,.75);
 }
-.fuel-box{display:flex;align-items:center;gap:10px}
-.fuel-bar{flex:1;height:10px;border-radius:999px;background:#1a2b3c;overflow:hidden;border:1px solid rgba(0,229,255,.3)}
+.steering-arc{
+ position:fixed;left:50%;bottom:-132px;transform:translateX(-50%);width:410px;height:210px;
+ border-radius:50%;border:22px solid #0b0f16;
+ box-shadow:0 -3px 12px rgba(255,255,255,.12),inset 0 4px 10px rgba(255,255,255,.08);
+ pointer-events:none;z-index:23;
+}
+.fuel-box{display:flex;align-items:center;gap:10px;background:rgba(8,20,34,.85);border:1px solid rgba(0,229,255,.28);padding:10px 12px;border-radius:10px}
+.fuel-bar{flex:1;height:11px;border-radius:999px;background:#162638;overflow:hidden;border:1px solid rgba(0,229,255,.35)}
 .fuel-fill{height:100%;width:78%;background:linear-gradient(90deg,#00a8ff,#00ffc3)}
-.center-cluster{display:flex;flex-direction:column;align-items:center;gap:6px}
-.cluster-tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+
+.center-cluster{
+ position:relative;height:94px;border-radius:12px;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 85%,rgba(0,229,255,.26),rgba(6,16,28,.96) 72%);
+ border:1.5px solid rgba(0,229,255,.45);
+ display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:5px 10px;
+}
+.cluster-title{font-size:12px;font-weight:900;letter-spacing:1px;color:#e6f9ff;line-height:1.1;text-align:center}
+.cluster-title small{display:block;font-size:10px;font-weight:600;color:#8ee8ff}
+#dashCarCanvas{width:240px;height:46px;display:block}
+.cluster-tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;z-index:2}
 .chip-btn{
- background:rgba(14,38,62,.9);border:1px solid rgba(0,229,255,.45);color:#eaf8ff;
- border-radius:8px;padding:5px 11px;font-size:11px;font-weight:700;cursor:pointer;
+ background:rgba(12,34,56,.92);border:1px solid rgba(0,229,255,.42);color:#eaf8ff;
+ border-radius:6px;padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer;
 }
 .chip-btn.active{background:#0284c7;border-color:#7dd3fc}
-.climate-box{display:flex;align-items:center;justify-content:flex-end;gap:14px;font-size:12px}
-.climate-box strong{font-size:22px;display:block}
+
+.climate-box{
+ display:flex;align-items:center;justify-content:flex-end;gap:14px;font-size:12px;
+ background:rgba(8,20,34,.85);border:1px solid rgba(0,229,255,.28);padding:10px 14px;border-radius:10px;
+}
+.climate-box strong{font-size:21px;display:block}
 
 /* CAJÓN DE CONTROLES (BUSCADOR, RADARES JSON, 3D) */
 .drawer-toggle{
- position:fixed;bottom:112px;left:50%;transform:translateX(-50%);z-index:24;
- background:rgba(7,25,44,.92);border:1px solid var(--cyan);color:#e9fbff;
+ position:fixed;bottom:118px;left:50%;transform:translateX(-50%);z-index:24;
+ background:rgba(7,25,44,.94);border:1px solid var(--cyan);color:#e9fbff;
  border-radius:999px;padding:5px 14px;font-size:11px;font-weight:700;cursor:pointer;
+ box-shadow:0 4px 14px rgba(0,0,0,.55);
 }
 .control-drawer{
- position:fixed;left:50%;bottom:114px;transform:translateX(-50%);z-index:25;
- width:min(980px,95vw);max-height:68vh;overflow:auto;display:none;
+ position:fixed;left:50%;bottom:152px;transform:translateX(-50%);z-index:25;
+ width:min(980px,95vw);max-height:64vh;overflow:auto;display:none;
  background:rgba(6,18,32,.96);border:1px solid var(--cyan);border-radius:14px;
- padding:14px;box-shadow:0 16px 40px rgba(0,0,0,.7);
+ padding:14px;box-shadow:0 16px 40px rgba(0,0,0,.75);
 }
 .control-drawer.open{display:block}
 .drawer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-bottom:10px}
@@ -200,13 +222,14 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06101c;col
  .hud-top-bar{grid-template-columns:1fr;gap:6px}
  .nav-pill{min-width:0;width:100%}
  .minimap-wrap{width:150px;height:105px;top:156px}
- .gantry-sign{top:160px;font-size:10px}
+ .gantry-sign{top:160px;font-size:10px;left:50%}
  .alerts-stack{width:156px;top:160px}
  .speedo-ring{width:102px;height:102px}.speedo-ring strong{font-size:32px}
- #radarCanvas{width:132px;height:96px}
+ #radarCanvas{width:146px;height:104px}
  .dash-bar{grid-template-columns:1fr;height:auto;padding:8px 12px}
- .speedo-wrap,.radar-wrap,.drawer-toggle{bottom:168px}
- .route-pill{bottom:270px;font-size:12px}
+ .steering-arc{display:none}
+ .speedo-wrap,.radar-wrap,.drawer-toggle{bottom:188px}
+ .route-pill{bottom:296px;font-size:12px}
 }
 </style>
 </head>
@@ -271,7 +294,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06101c;col
 <aside class="alerts-stack">
  <div class="speed-card">
   <div>
-   <small>Alerta</small>
+   <small>▲ Alerta</small>
    <strong>Control de velocidad Radar</strong>
   </div>
   <div class="speed-circle" id="speedLimitHud">90</div>
@@ -304,7 +327,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06101c;col
 </div>
 
 <div class="radar-wrap">
- <canvas id="radarCanvas" width="240" height="170"></canvas>
+ <canvas id="radarCanvas" width="260" height="180"></canvas>
  <div class="radar-caption">360° RADAR / LIDAR SENSORS</div>
 </div>
 
@@ -333,15 +356,19 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#06101c;col
  <div class="radar-list" id="radarList"></div>
 </section>
 
+<div class="steering-arc"></div>
+
 <footer class="dash-bar">
  <div class="fuel-box">
-  <span>⛽</span>
+  <span style="font-size:20px">⛽</span>
+  <strong id="fuelText" style="font-size:16px">78%</strong>
   <div class="fuel-bar"><div class="fuel-fill" id="fuelFill"></div></div>
-  <strong id="fuelText">78%</strong>
  </div>
  <div class="center-cluster">
+  <div class="cluster-title">DRIVE AI <small id="driveModeSubtitle">Modo Confort</small></div>
+  <canvas id="dashCarCanvas" width="260" height="52"></canvas>
   <div class="cluster-tabs">
-   <button class="chip-btn active" id="modeComfortBtn">DRIVE AI · Confort</button>
+   <button class="chip-btn active" id="modeComfortBtn">Confort</button>
    <button class="chip-btn" id="modeEcoBtn">Eco</button>
    <button class="chip-btn" id="modeSportBtn">Sport</button>
    <button class="chip-btn" id="laneLeftBtn">⬅ Carril Izq.</button>
@@ -368,7 +395,73 @@ const BASE_RADARS=[
 let customRadars=JSON.parse(localStorage.getItem("driveai_hud_radars")||"[]");
 let radarMarkers=[],pinMode=false,currentCoords=DEFAULT_ORIGIN,routeCoords=[],routeMeters=12000,routeSec=600;
 let simActive=false,progress=0,lastTs=0,voiceOn=false,camReal=false,realStream=null,speedLimit=90,fuel=78;
-let laneOffset=3.4,targetLane=3.4,carMarker=null,destMarker=null;
+let laneOffset=3.2,targetLane=3.2,carMarker=null,destMarker=null;
+
+/* DIBUJO DETALLADO DEL AUTO EN LA PANTALLA CENTRAL DEL TABLERO */
+function drawDashboardSedan(accentColor="#00e5ff"){
+ const c=$("dashCarCanvas"),ctx=c.getContext("2d");
+ const w=c.width,h=c.height;
+ ctx.clearRect(0,0,w,h);
+
+ // Plataforma holográfica bajo el auto
+ const grad=ctx.createRadialGradient(w/2,h*0.78,8,w/2,h*0.78,110);
+ grad.addColorStop(0,"rgba(0,229,255,0.45)");
+ grad.addColorStop(1,"rgba(0,229,255,0)");
+ ctx.fillStyle=grad;
+ ctx.beginPath();ctx.ellipse(w/2,h*0.78,108,11,0,0,Math.PI*2);ctx.fill();
+
+ ctx.strokeStyle=accentColor;ctx.lineWidth=1.4;
+ ctx.beginPath();ctx.ellipse(w/2,h*0.78,94,8,0,0,Math.PI*2);ctx.stroke();
+
+ // Sombra bajo carrocería
+ ctx.fillStyle="rgba(0,0,0,0.75)";
+ ctx.beginPath();ctx.ellipse(w/2,h*0.74,78,6,0,0,Math.PI*2);ctx.fill();
+
+ // Silueta sedán metálico 3/4
+ const bodyGrad=ctx.createLinearGradient(55,10,205,40);
+ bodyGrad.addColorStop(0,"#6b7c8f");
+ bodyGrad.addColorStop(0.45,"#dbe6f2");
+ bodyGrad.addColorStop(0.75,"#94a6b8");
+ bodyGrad.addColorStop(1,"#4c5c6e");
+ ctx.fillStyle=bodyGrad;
+ ctx.beginPath();
+ ctx.moveTo(56,33);
+ ctx.quadraticCurveTo(60,23,82,21);
+ ctx.lineTo(106,11);
+ ctx.quadraticCurveTo(136,8,166,14);
+ ctx.lineTo(192,22);
+ ctx.quadraticCurveTo(206,24,207,33);
+ ctx.lineTo(202,37);
+ ctx.lineTo(58,37);
+ ctx.closePath();
+ ctx.fill();
+
+ // Ventanillas oscuras
+ ctx.fillStyle="#0d1824";
+ ctx.beginPath();
+ ctx.moveTo(92,21);
+ ctx.lineTo(110,13);
+ ctx.lineTo(156,14);
+ ctx.lineTo(176,22);
+ ctx.closePath();
+ ctx.fill();
+
+ // Línea de cintura luminosa
+ ctx.strokeStyle=accentColor;ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(64,27);ctx.lineTo(198,27);ctx.stroke();
+
+ // Faro delantero LED y luz trasera
+ ctx.fillStyle="#e0faff";ctx.fillRect(58,26,9,3);
+ ctx.fillStyle="#ff3b5c";ctx.fillRect(197,25,8,3);
+
+ // Ruedas con aros
+ [86,176].forEach(wx=>{
+  ctx.fillStyle="#090d12";ctx.beginPath();ctx.arc(wx,36,8.5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#cbd5e1";ctx.beginPath();ctx.arc(wx,36,4.5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#1e293b";ctx.beginPath();ctx.arc(wx,36,1.8,0,Math.PI*2);ctx.fill();
+ });
+}
+drawDashboardSedan();
 
 /* MINIMAPA MAPLIBRE + SATÉLITE ARCGIS */
 const map=new maplibregl.Map({
@@ -380,7 +473,7 @@ const map=new maplibregl.Map({
   },
   layers:[{id:"sat",type:"raster",source:"sat"}]
  },
- center:DEFAULT_ORIGIN,zoom:12.4,pitch:35,interactive:false
+ center:DEFAULT_ORIGIN,zoom:12.4,pitch:38,interactive:false
 });
 function setMapCar(pt,deg=0){
  if(!carMarker){
@@ -395,7 +488,7 @@ function drawRouteLine(coords){
  if(map.getSource("hud-route"))map.getSource("hud-route").setData(data);
  else{
   map.addSource("hud-route",{type:"geojson",data});
-  map.addLayer({id:"hud-route-line",type:"line",source:"hud-route",paint:{"line-color":"#00e5ff","line-width":4}});
+  map.addLayer({id:"hud-route-line",type:"line",source:"hud-route",paint:{"line-color":"#00e5ff","line-width":4.5}});
  }
 }
 map.on("load",()=>{
@@ -432,56 +525,161 @@ function renderRadars(){
  $("radarList").querySelectorAll("button").forEach(b=>b.onclick=()=>map.easeTo({center:[+b.dataset.lon,+b.dataset.lat],zoom:14}));
 }
 
-/* ESCENA 3D DE CARRETERA + FLECHAS AR */
+/* ESCENA 3D DE CARRETERA COSTERA + FLECHAS AR + VEHÍCULOS EN VÍA */
 const canvas=$("scene");
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x6e8da6);
-scene.fog=new THREE.FogExp2(0x88a4b8,0.0045);
-const camera=new THREE.PerspectiveCamera(60,1,0.1,900);
-camera.position.set(0,3.2,8);camera.lookAt(0,1.4,-45);
+scene.background=new THREE.Color(0x87a9c4);
+scene.fog=new THREE.FogExp2(0xa4bed1,0.0028);
+const camera=new THREE.PerspectiveCamera(58,1,0.1,1100);
+camera.position.set(0.4,3.1,8.5);camera.lookAt(0,1.6,-55);
 
-scene.add(new THREE.HemisphereLight(0xdff3ff,0x5a4c3a,2.2));
-const sun=new THREE.DirectionalLight(0xfff4e0,2.5);sun.position.set(-25,40,20);scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xeef8ff,0x6e5b43,2.5));
+const sun=new THREE.DirectionalLight(0xfff5e4,2.8);sun.position.set(-30,45,25);scene.add(sun);
 
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,900),new THREE.MeshStandardMaterial({color:0xb89662,roughness:0.95}));
-ground.rotation.x=-Math.PI/2;ground.position.set(0,-0.05,-350);scene.add(ground);
+// Océano a la izquierda y desierto costero a la derecha (estilo Paracas)
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(500,1100),new THREE.MeshStandardMaterial({color:0x1b6285,roughness:0.35,metalness:0.2}));
+sea.rotation.x=-Math.PI/2;sea.position.set(-260,-0.25,-450);scene.add(sea);
 
-const road=new THREE.Mesh(new THREE.PlaneGeometry(16,900),new THREE.MeshStandardMaterial({color:0x2b313a,roughness:0.85}));
-road.rotation.x=-Math.PI/2;road.position.set(0,0,-350);scene.add(road);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(700,1100),new THREE.MeshStandardMaterial({color:0xc9a872,roughness:0.95}));
+ground.rotation.x=-Math.PI/2;ground.position.set(330,-0.08,-450);scene.add(ground);
+
+// Dunas y cerros costeros a la derecha
+const hillMat=new THREE.MeshStandardMaterial({color:0xb89460,roughness:0.95});
+for(let i=0;i<14;i++){
+ const cone=new THREE.Mesh(new THREE.ConeGeometry(42+(i%3)*18,28+(i%4)*12,7),hillMat);
+ cone.position.set(68+(i%3)*26,11,-60-i*75);
+ scene.add(cone);
+}
+
+// Asfalto y líneas viales
+const road=new THREE.Mesh(new THREE.PlaneGeometry(15.5,1100),new THREE.MeshStandardMaterial({color:0x2d343e,roughness:0.82}));
+road.rotation.x=-Math.PI/2;road.position.set(0,0,-450);scene.add(road);
+
+[-7.4,7.4].forEach(x=>{
+ const edge=new THREE.Mesh(new THREE.PlaneGeometry(0.22,1100),new THREE.MeshBasicMaterial({color:0xf8fafc}));
+ edge.rotation.x=-Math.PI/2;edge.position.set(x,0.02,-450);scene.add(edge);
+ // Baranda metálica lateral
+ const rail=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.32,1100),new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:0.65,roughness:0.35}));
+ rail.position.set(x+(x<0?-0.9:0.9),0.62,-450);scene.add(rail);
+});
 
 const dashes=[];
-for(let i=0;i<55;i++){
- const m=new THREE.Mesh(new THREE.PlaneGeometry(0.22,4.5),new THREE.MeshBasicMaterial({color:0xf8fafc}));
- m.rotation.x=-Math.PI/2;m.position.set(0,0.02,-i*14);scene.add(m);dashes.push(m);
-}
-const chevrons=[];
-for(let i=0;i<7;i++){
- const shape=new THREE.Shape();
- shape.moveTo(-1.3,0);shape.lineTo(0,1.4);shape.lineTo(1.3,0);shape.lineTo(0.85,-0.35);shape.lineTo(0,0.55);shape.lineTo(-0.85,-0.35);shape.closePath();
- const g=new THREE.ShapeGeometry(shape);g.rotateX(-Math.PI/2);
- const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x00e5ff,transparent:true,opacity:0.85}));
- m.position.set(laneOffset,0.05,-10-i*9);scene.add(m);chevrons.push(m);
+for(let i=0;i<65;i++){
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(0.22,4.6),new THREE.MeshBasicMaterial({color:0xf8fafc}));
+ m.rotation.x=-Math.PI/2;m.position.set(0,0.025,-i*14);scene.add(m);dashes.push(m);
 }
 
-/* RADAR 360° */
+// Flechas AR cian sobre el carril
+const chevrons=[];
+for(let i=0;i<8;i++){
+ const shape=new THREE.Shape();
+ shape.moveTo(-1.45,0);shape.lineTo(0,1.55);shape.lineTo(1.45,0);shape.lineTo(0.95,-0.38);shape.lineTo(0,0.62);shape.lineTo(-0.95,-0.38);shape.closePath();
+ const g=new THREE.ShapeGeometry(shape);g.rotateX(-Math.PI/2);
+ const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x00e5ff,transparent:true,opacity:0.88}));
+ m.position.set(laneOffset,0.05,-9-i*8.5);scene.add(m);chevrons.push(m);
+}
+
+// Vehículos 3D en la carretera adelante
+function makeTrafficCar(colorHex){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,0.72,4.3),new THREE.MeshStandardMaterial({color:colorHex,metalness:0.7,roughness:0.25}));
+ body.position.y=0.65;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.56,0.52,2.2),new THREE.MeshStandardMaterial({color:0x111827,metalness:0.8,roughness:0.15}));
+ cabin.position.set(0,1.22,0.15);g.add(cabin);
+ const tail=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.14,0.08),new THREE.MeshBasicMaterial({color:0xff2a55}));
+ tail.position.set(0,0.75,2.16);g.add(tail);
+ return g;
+}
+const leadCar1=makeTrafficCar(0x1f2937);leadCar1.position.set(-3.2,0,-46);scene.add(leadCar1);
+const leadCar2=makeTrafficCar(0xdbe4ee);leadCar2.position.set(3.2,0,-115);scene.add(leadCar2);
+
+/* RADAR 360° CON AUTO BLANCO DETALLADO Y VEHÍCULOS DETECTADOS */
 const rCanvas=$("radarCanvas"),rCtx=rCanvas.getContext("2d");
-const blips=[{a:-0.9,r:0.55},{a:0.6,r:0.72},{a:1.9,r:0.48},{a:-2.2,r:0.64}];
+const radarTargets=[
+ {dx:-58,dy:-18,color:"#93c5fd",label:"auto izq"},
+ {dx:-28,dy:-44,color:"#cbd5e1",label:"auto delantero"},
+ {dx:62,dy:-16,color:"#7dd3fc",label:"auto der"}
+];
+
+function drawTopDownCar(ctx,cx,cy,scale=1,bodyCol="#f8fafc",isPlayer=true){
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.scale(scale,scale);
+
+ // Sombra
+ ctx.fillStyle="rgba(0,0,0,0.55)";
+ ctx.beginPath();ctx.roundRect(-14,-25,28,52,8);ctx.fill();
+
+ // Carrocería
+ const g=ctx.createLinearGradient(-13,0,13,0);
+ g.addColorStop(0,"#cbd5e1");
+ g.addColorStop(0.5,bodyCol);
+ g.addColorStop(1,"#cbd5e1");
+ ctx.fillStyle=g;
+ ctx.beginPath();ctx.roundRect(-13,-26,26,52,7);ctx.fill();
+
+ // Parabrisas delantero y luneta trasera
+ ctx.fillStyle="#0f172a";
+ ctx.beginPath();ctx.roundRect(-10,-15,20,11,3);ctx.fill();
+ ctx.beginPath();ctx.roundRect(-9,8,18,9,3);ctx.fill();
+
+ // Techo
+ ctx.fillStyle=bodyCol;
+ ctx.beginPath();ctx.roundRect(-9,-4,18,12,2);ctx.fill();
+
+ // Espejos laterales
+ ctx.fillStyle=bodyCol;
+ ctx.fillRect(-16,-10,3,5);
+ ctx.fillRect(13,-10,3,5);
+
+ // Faros delanteros y luces de freno rojas
+ ctx.fillStyle="#e0faff";
+ ctx.fillRect(-10,-26,6,2.5);
+ ctx.fillRect(4,-26,6,2.5);
+ if(isPlayer){
+  ctx.fillStyle="#ff2a55";
+  ctx.fillRect(-10,24,7,2.5);
+  ctx.fillRect(3,24,7,2.5);
+ }
+ ctx.restore();
+}
+
 function drawRadar(t){
- const w=rCanvas.width,h=rCanvas.height,cx=w/2,cy=h*0.72,maxR=w*0.44;
+ const w=rCanvas.width,h=rCanvas.height,cx=w/2,cy=h*0.64;
  rCtx.clearRect(0,0,w,h);
- rCtx.strokeStyle="rgba(16,245,160,.35)";
- [0.35,0.68,1].forEach(k=>{rCtx.beginPath();rCtx.arc(cx,cy,maxR*k,Math.PI,0);rCtx.stroke();});
- const ang=Math.PI+((t*0.002)%Math.PI);
- rCtx.fillStyle="rgba(16,245,160,.22)";
- rCtx.beginPath();rCtx.moveTo(cx,cy);rCtx.arc(cx,cy,maxR,ang-0.35,ang);rCtx.closePath();rCtx.fill();
- blips.forEach(b=>{
-  const bx=cx+Math.cos(b.a)*maxR*b.r,by=cy+Math.sin(b.a)*maxR*0.68*b.r;
-  rCtx.fillStyle="#7dd3fc";rCtx.beginPath();rCtx.arc(bx,by,5,0,Math.PI*2);rCtx.fill();
+
+ // Anillos elípticos en perspectiva 3D
+ [0.42,0.72,1.0].forEach((k,idx)=>{
+  rCtx.strokeStyle=idx===2?"rgba(16,245,160,0.65)":"rgba(16,245,160,0.34)";
+  rCtx.lineWidth=idx===2?2:1.2;
+  rCtx.beginPath();
+  rCtx.ellipse(cx,cy,106*k,56*k,0,0,Math.PI*2);
+  rCtx.stroke();
  });
- rCtx.fillStyle="#f8fafc";rCtx.fillRect(cx-10,cy-16,20,30);
- rCtx.strokeStyle="#10f5a0";rCtx.lineWidth=2;rCtx.strokeRect(cx-10,cy-16,20,30);
+
+ // Barrido de sensor LiDAR
+ const ang=(t*0.0024)%(Math.PI*2);
+ rCtx.save();
+ rCtx.translate(cx,cy);
+ rCtx.scale(1,0.54);
+ rCtx.fillStyle="rgba(16,245,160,0.20)";
+ rCtx.beginPath();
+ rCtx.moveTo(0,0);
+ rCtx.arc(0,0,104,ang-0.45,ang);
+ rCtx.closePath();
+ rCtx.fill();
+ rCtx.restore();
+
+ // Autos detectados alrededor
+ radarTargets.forEach((v,i)=>{
+  const wobble=simActive?Math.sin(t*0.002+i)*4:0;
+  drawTopDownCar(rCtx,cx+v.dx,cy+v.dy+wobble,0.52,v.color,false);
+ });
+
+ // Auto propio blanco en el centro
+ drawTopDownCar(rCtx,cx,cy,0.96,"#ffffff",true);
 }
 
 /* VOZ Y RUTAS */
@@ -506,7 +704,7 @@ async function fetchElev(){
  try{
   const d=await (await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${currentCoords[1]}&longitude=${currentCoords[0]}`)).json();
   const el=d?.elevation?.[0]??20;
-  $("regionHud").textContent=el>1200?`Sierra · ${Math.round(el)} m`:`Costa · ${Math.round(el)} m`;
+  $("regionHud").textContent=el>1200?`Sierra · ${Math.round(el)} m`:`normal · Despejado (${Math.round(el)} m)`;
  }catch(_){}
 }
 fetchElev();
@@ -529,7 +727,9 @@ function loop(ts){
   const idx=Math.min(routeCoords.length-1,Math.floor(progress*Math.max(1,routeCoords.length-1)));
   if(routeCoords.length){currentCoords=routeCoords[idx];setMapCar(currentCoords,0);}
   fuel=Math.max(0,fuel-dt*0.2);$("fuelFill").style.width=fuel+"%";$("fuelText").textContent=Math.round(fuel)+"%";
-  dashes.forEach(d=>{d.position.z+=dt*38;if(d.position.z>10)d.position.z-=770;});
+  dashes.forEach(d=>{d.position.z+=dt*42;if(d.position.z>10)d.position.z-=910;});
+  leadCar1.position.z+=dt*9;if(leadCar1.position.z>-18)leadCar1.position.z=-140;
+  leadCar2.position.z+=dt*11;if(leadCar2.position.z>-24)leadCar2.position.z=-180;
  }
  chevrons.forEach((c,i)=>{c.position.x=laneOffset;c.material.opacity=0.45+0.45*Math.sin(ts*0.008-i*0.7);});
  drawRadar(ts);
@@ -549,7 +749,7 @@ $("camToggleBtn").onclick=async()=>{
  if(!camReal){
   try{realStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});$("physicalCamVideo").srcObject=realStream;$("physicalCamVideo").style.display="block";scene.background=null;renderer.setClearColor(0x000000,0);camReal=true;$("camToggleBtn").textContent="Cámara: REAL";}
   catch(_){$("message").textContent="Sin acceso a cámara real";}
- }else{realStream?.getTracks().forEach(t=>t.stop());$("physicalCamVideo").style.display="none";scene.background=new THREE.Color(0x6e8da6);camReal=false;$("camToggleBtn").textContent="Cámara: 3D";}
+ }else{realStream?.getTracks().forEach(t=>t.stop());$("physicalCamVideo").style.display="none";scene.background=new THREE.Color(0x87a9c4);camReal=false;$("camToggleBtn").textContent="Cámara: 3D";}
 };
 $("pinRadarBtn").onclick=()=>{pinMode=!pinMode;$("pinRadarBtn").textContent=pinMode?"Toca el mapa...":"Marcar radar en mapa";};
 $("saveRadarBtn").onclick=()=>{
@@ -559,12 +759,13 @@ $("saveRadarBtn").onclick=()=>{
 $("exportRadarBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(customRadars,null,2)],{type:"application/json"}));a.download="radares-peru.json";a.click();};
 $("importRadarBtn").onclick=()=>$("importRadarFile").click();
 $("importRadarFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{customRadars=[...customRadars,...JSON.parse(r.result)];localStorage.setItem("driveai_hud_radars",JSON.stringify(customRadars));renderRadars();}catch(_){}};r.readAsText(f);};
-$("laneLeftBtn").onclick=()=>targetLane=-3.4;
-$("laneRightBtn").onclick=()=>targetLane=3.4;
+$("laneLeftBtn").onclick=()=>targetLane=-3.2;
+$("laneRightBtn").onclick=()=>targetLane=3.2;
 ["modeComfortBtn","modeEcoBtn","modeSportBtn"].forEach((id,idx)=>$(id).onclick=()=>{
  ["modeComfortBtn","modeEcoBtn","modeSportBtn"].forEach(x=>$(x).classList.remove("active"));
  $(id).classList.add("active");
- $("modeComfortBtn").textContent="DRIVE AI · "+["Confort","Eco","Sport"][idx];
+ $("driveModeSubtitle").textContent="Modo "+["Confort","Eco","Sport"][idx];
+ drawDashboardSedan(["#00e5ff","#10f5a0","#ff3b5c"][idx]);
 });
 </script>
 </body>
