@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — Satélite HD Perú &amp; HUD</title>
+<title>DRIVE AI — Satélite 3D &amp; HUD</title>
+<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 *{box-sizing:border-box}
@@ -24,9 +25,8 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
 #projCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 .holo-grid{
  position:fixed;inset:0;pointer-events:none;z-index:4;
- background:radial-gradient(circle at 50% 56%,transparent 58%,rgba(3,9,17,.42) 100%);
+ background:radial-gradient(circle at 50% 56%,transparent 64%,rgba(3,9,17,.26) 100%);
 }
-.holo-grid.hd-clean{background:radial-gradient(circle at 50% 55%,transparent 72%,rgba(3,9,17,.22) 100%)}
 
 .topbar{
  position:fixed;top:14px;left:14px;right:14px;z-index:20;
@@ -60,7 +60,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
 .rail-left{position:fixed;left:14px;top:92px;z-index:20;display:flex;flex-direction:column;gap:8px}
 .tool-btn{
  width:44px;height:44px;border-radius:13px;border:1px solid var(--line);
- background:var(--glass-deep);color:var(--text);font-size:15px;cursor:pointer;
+ background:var(--glass-deep);color:var(--text);font-size:14px;font-weight:800;cursor:pointer;
  display:grid;place-items:center;backdrop-filter:blur(10px);
 }
 .tool-btn.active{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 18px rgba(0,229,255,.25)}
@@ -131,20 +131,20 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
 <div id="map"></div>
 <video id="cameraFeed" autoplay playsinline muted></video>
 <canvas id="projCanvas"></canvas>
-<div class="holo-grid hd-clean" id="holoGrid"></div>
-<div class="toast" id="statusToast">Satélite HD · Las Antillas, Paracas</div>
+<div class="holo-grid"></div>
+<div class="toast" id="statusToast">Inicializando motor satelital...</div>
 
 <header class="topbar">
  <div class="panel brand">
   <div class="brand-ring">AI</div>
-  <div><strong>DRIVE AI</strong><span>Satélite HD Perú</span></div>
+  <div><strong>DRIVE AI</strong><span>Satélite 3D &amp; HUD</span></div>
  </div>
  <div class="panel nav-hud">
   <div class="nav-step">
    <div class="nav-chevron">↱</div>
    <div>
     <strong id="routeTitle">Las Antillas · Paracas</strong>
-    <span id="routeDist">HD sin velo central</span>
+    <span id="routeDist">Listo para ruta</span>
    </div>
   </div>
   <div class="nav-eta">
@@ -161,13 +161,10 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
 
 <aside class="rail-left">
  <button class="tool-btn active" id="drawerBtn" title="Buscar, ciudades y radares">☰</button>
- <button class="tool-btn active" id="satModeBtn" title="Alternar Clarity / World Imagery">🛰</button>
- <button class="tool-btn active" id="hdBoostBtn" title="Realce HD / Nitidez">HD</button>
  <button class="tool-btn" id="gpsBtn" title="Mi ubicación GPS">◎</button>
  <button class="tool-btn" id="camBtn" title="Cámara real">📷</button>
- <button class="tool-btn" id="buildingsBtn" title="Edificios 3D sobrios">🏢</button>
- <button class="tool-btn active" id="terrainBtn" title="Relieve DEM">⛰</button>
- <button class="tool-btn" id="projBtn" title="Proyección HUD">◈</button>
+ <button class="tool-btn active" id="terrainBtn" title="Relieve 3D DEM">⛰</button>
+ <button class="tool-btn" id="projBtn" title="Cono de proyección">◈</button>
  <button class="tool-btn" id="voiceBtn" title="Voz">🔊</button>
 </aside>
 
@@ -180,8 +177,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
    </div>
    <div class="limit-ring" id="limitBadge">90</div>
   </div>
-  <div class="kv"><span>Capa</span><strong id="satLabel">Clarity</strong></div>
-  <div class="kv"><span>Nitidez</span><strong id="hdLabel">HD Alto</strong></div>
+  <div class="kv"><span>Motor</span><strong id="engineLabel">Detectando</strong></div>
   <div class="kv"><span>Distancia</span><strong id="radarDist">--</strong></div>
   <div class="kv"><span>Viento</span><strong id="windLabel">-- km/h</strong></div>
   <div class="kv"><span>Combustible</span><strong id="fuelLabel">78%</strong></div>
@@ -198,11 +194,10 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
   <button class="btn" data-city="-71.9675,-13.5319,Cusco">Cusco</button>
  </div>
  <div class="form-row">
-  <input id="destInput" placeholder="Destino en Perú (ej. Lima, Miraflores, Arequipa)">
+  <input id="mapboxTokenInput" placeholder="Token Mapbox (pk.eyJ1...) opcional">
+  <button class="btn primary" id="applyTokenBtn">Activar Mapbox 3D</button>
+  <input id="destInput" placeholder="Destino en Perú (ej. Lima, Ica, Cusco)">
   <button class="btn primary" id="searchBtn">Calcular ruta</button>
-  <button class="btn" id="pinRadarBtn">Marcar radar en mapa</button>
-  <button class="btn" id="exportBtn">Exportar JSON</button>
-  <button class="btn" id="importBtn">Importar JSON</button>
  </div>
  <div class="form-row">
   <input id="radarNameInput" placeholder="Nombre radar (ej. Km 245)">
@@ -216,6 +211,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
   </select>
   <input id="fuelInput" type="range" min="0" max="100" value="78">
   <button class="btn" id="saveRadarBtn">Guardar aquí</button>
+ </div>
+ <div class="form-row">
+  <button class="btn" id="pinRadarBtn">Marcar radar en mapa</button>
+  <button class="btn" id="exportBtn">Exportar JSON</button>
+  <button class="btn" id="importBtn">Importar JSON</button>
  </div>
  <input id="importFile" type="file" accept="application/json,.json" style="display:none">
  <div class="radar-list" id="radarList"></div>
@@ -239,15 +239,12 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
  </div>
 </footer>
 
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const toast=t=>{$("statusToast").textContent=t;};
 const ORIGIN=[-76.2504,-13.8333];
-const SAT_URLS={
- clarity:"https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
- imagery:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-};
 const BASE_RADARS=[
  {id:"base-1",name:"Peaje Villacurí",coords:[-76.036,-13.685],limit:90,type:"peaje"},
  {id:"base-2",name:"Control Chincha",coords:[-76.135,-13.445],limit:90,type:"movil"},
@@ -255,30 +252,14 @@ const BASE_RADARS=[
  {id:"base-4",name:"Peaje Villa / Lurín",coords:[-76.879,-12.275],limit:80,type:"peaje"}
 ];
 
-let customRadars=JSON.parse(localStorage.getItem("driveai_peru_radars")||"[]");
-let radarMarkers=[],pinMode=false,cameraOn=false,camStream=null,voiceOn=false,projOn=false,useClarity=true,hdBoost=true;
-let buildings3D=false,terrain3D=true,simRunning=false,progress=0,speedKmh=0;
-let currentCoords=[...ORIGIN],routeCoords=[],routeMeters=0,routeSeconds=0,fuel=78,lastTick=0,lastRadarVoice=0;
-let carMarker=null,destMarker=null;
+let customRadars=JSON.parse(localStorage.getItem("driveai_mb_radars")||"[]");
+let radarMarkers=[],pinMode=false,cameraOn=false,camStream=null,voiceOn=false,projOn=false,terrain3D=true;
+let simRunning=false,progress=0,speedKmh=0,currentCoords=[...ORIGIN],routeCoords=[],routeMeters=0,routeSeconds=0;
+let fuel=78,lastTick=0,lastRadarVoice=0,mapEngine=null,isMapbox=false,carMarker=null,destMarker=null;
 
-const map=new maplibregl.Map({
- container:"map",
- style:"https://tiles.openfreemap.org/styles/liberty",
- center:ORIGIN,zoom:16.4,pitch:56,bearing:0,
- pixelRatio:Math.min(window.devicePixelRatio||1,2)
-});
-map.addControl(new maplibregl.NavigationControl({showCompass:true}),"bottom-right");
+let mapboxToken=localStorage.getItem("driveai_mapbox_token")||"";
+$("mapboxTokenInput").value=mapboxToken;
 
-function makeCarMarker(){
- const el=document.createElement("div");
- el.style.cssText="width:24px;height:24px;border-radius:50%;background:#00e5ff;border:3px solid #fff;box-shadow:0 0 16px #00e5ff";
- return el;
-}
-function setCarMarker(pt,deg=0){
- if(!carMarker)carMarker=new maplibregl.Marker({element:makeCarMarker(),rotationAlignment:"map"}).setLngLat(pt).addTo(map);
- else carMarker.setLngLat(pt);
- carMarker.setRotation(deg);
-}
 function bearingDeg(a,b){
  const r=d=>d*Math.PI/180,y=Math.sin(r(b[0]-a[0]))*Math.cos(r(b[1]));
  const x=Math.cos(r(a[1]))*Math.sin(r(b[1]))-Math.sin(r(a[1]))*Math.cos(r(b[1]))*Math.cos(r(b[0]-a[0]));
@@ -295,91 +276,61 @@ function speak(msg,force=false){
  const u=new SpeechSynthesisUtterance(msg);u.lang="es-ES";speechSynthesis.speak(u);
 }
 
-const projCanvas=$("projCanvas"),pCtx=projCanvas.getContext("2d");
-function resizeProj(){projCanvas.width=projCanvas.clientWidth||innerWidth;projCanvas.height=projCanvas.clientHeight||innerHeight;}
-addEventListener("resize",resizeProj);resizeProj();
-
-function drawProjection(ts){
- const w=projCanvas.width,h=projCanvas.height;
- pCtx.clearRect(0,0,w,h);
- if(!projOn)return;
- const cx=w*0.5,cy=h*0.65,sweep=(ts*0.0005)%1;
- const cone=pCtx.createLinearGradient(cx,cy,cx,h*0.22);
- cone.addColorStop(0,"rgba(0,229,255,.14)");cone.addColorStop(1,"rgba(0,229,255,0)");
- pCtx.fillStyle=cone;
- pCtx.beginPath();pCtx.moveTo(cx-20,cy);pCtx.lineTo(cx-w*0.3,h*0.22);pCtx.lineTo(cx+w*0.3,h*0.22);pCtx.lineTo(cx+20,cy);pCtx.closePath();pCtx.fill();
- const waveY=cy-(h*0.42)*sweep,waveHalf=24+(w*0.28)*sweep;
- pCtx.strokeStyle=`rgba(16,245,160,${(1-sweep)*0.45})`;pCtx.lineWidth=1.6;
- pCtx.beginPath();pCtx.moveTo(cx-waveHalf,waveY);pCtx.lineTo(cx+waveHalf,waveY);pCtx.stroke();
+function makeMarkerEl(color,size=16){
+ const el=document.createElement("div");
+ el.style.cssText=`width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2.5px solid #fff;box-shadow:0 0 14px ${color}`;
+ return el;
 }
-
-function applyHdPaint(){
- if(!map.getLayer("peru-sat-layer"))return;
- map.setPaintProperty("peru-sat-layer","raster-opacity",1);
- map.setPaintProperty("peru-sat-layer","raster-contrast",hdBoost?0.18:0.04);
- map.setPaintProperty("peru-sat-layer","raster-saturation",hdBoost?0.16:0.05);
- map.setPaintProperty("peru-sat-layer","raster-brightness-min",hdBoost?0.02:0);
- $("hdLabel").textContent=hdBoost?"HD Alto":"Natural";
- $("hdBoostBtn").classList.toggle("active",hdBoost);
- $("holoGrid").classList.toggle("hd-clean",hdBoost);
+function clearMarkers(){
+ radarMarkers.forEach(m=>m.remove());radarMarkers=[];
+ if(carMarker){carMarker.remove();carMarker=null;}
+ if(destMarker){destMarker.remove();destMarker=null;}
 }
-
-function setSatelliteSource(){
- const url=useClarity?SAT_URLS.clarity:SAT_URLS.imagery;
- if(map.getSource("peru-sat")){
-  if(map.getLayer("peru-sat-layer"))map.removeLayer("peru-sat-layer");
-  map.removeSource("peru-sat");
- }
- map.addSource("peru-sat",{type:"raster",tiles:[url],tileSize:256,maxzoom:18});
- const firstLine=map.getStyle().layers.find(l=>l.type==="line")?.id;
- map.addLayer({id:"peru-sat-layer",type:"raster",source:"peru-sat"},firstLine);
- applyHdPaint();
- $("satLabel").textContent=useClarity?"Clarity":"World Imagery";
- $("satModeBtn").classList.toggle("active",useClarity);
+function setCarMarker(pt,deg=0){
+ const Lib=isMapbox?mapboxgl:maplibregl;
+ if(!carMarker)carMarker=new Lib.Marker({element:makeMarkerEl("#00e5ff",22),rotationAlignment:"map"}).setLngLat(pt).addTo(mapEngine);
+ else carMarker.setLngLat(pt);
+ carMarker.setRotation(deg);
 }
-
-function setupLayers(){
- setSatelliteSource();
- if(!map.getSource("dem")){
-  map.addSource("dem",{type:"raster-dem",tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],encoding:"terrarium",tileSize:256,maxzoom:14});
- }
- applyTerrain();
- const vecSrc=Object.keys(map.getStyle().sources).find(k=>map.getStyle().sources[k].type==="vector");
- if(vecSrc&&!map.getLayer("peru-buildings")){
-  map.addLayer({
-   id:"peru-buildings",source:vecSrc,"source-layer":"building",type:"fill-extrusion",minzoom:15.2,
-   paint:{
-    "fill-extrusion-color":"#d6c7b2",
-    "fill-extrusion-height":["coalesce",["get","render_height"],["get","height"],8],
-    "fill-extrusion-opacity":0.28
-   }
-  });
- }
- applyBuildings();
- setCarMarker(currentCoords,0);
- renderRadars();
+function setDestMarker(pt){
+ const Lib=isMapbox?mapboxgl:maplibregl;
+ if(destMarker)destMarker.remove();
+ destMarker=new Lib.Marker({element:makeMarkerEl("#10f5a0",18)}).setLngLat(pt).addTo(mapEngine);
 }
-function applyTerrain(){if(map.getSource("dem"))map.setTerrain(terrain3D?{source:"dem",exaggeration:1.25}:null);$("terrainBtn").classList.toggle("active",terrain3D);}
-function applyBuildings(){if(map.getLayer("peru-buildings")){$("buildingsBtn").classList.toggle("active",buildings3D);map.setLayoutProperty("peru-buildings","visibility",buildings3D?"visible":"none");}}
+function flyToCoords(coords,zoom=13.2,pitch=72,bearing=-18){
+ if(!mapEngine)return;
+ if(isMapbox)mapEngine.flyTo({center:coords,zoom,pitch,bearing,duration:1100});
+ else mapEngine.flyTo({center:coords,zoom,pitch:62,bearing,duration:1100});
+}
+function easeToCoords(coords,zoom=14.5,pitch=72,bearing=0){
+ if(!mapEngine)return;
+ mapEngine.easeTo({center:coords,zoom,pitch:isMapbox?pitch:62,bearing,duration:260});
+}
+function fitRoute(coords){
+ if(!mapEngine||!coords.length)return;
+ const Lib=isMapbox?mapboxgl:maplibregl;
+ const bounds=coords.reduce((b,p)=>b.extend(p),new Lib.LngLatBounds(coords[0],coords[0]));
+ mapEngine.fitBounds(bounds,{padding:80,pitch:isMapbox?64:54,duration:900});
+}
 
 function drawRoute(coords){
- const data={type:"Feature",geometry:{type:"LineString",coordinates:coords}};
- if(map.getSource("route-src"))map.getSource("route-src").setData(data);
- else{
-  map.addSource("route-src",{type:"geojson",data});
-  map.addLayer({id:"route-glow",type:"line",source:"route-src",paint:{"line-color":"#00e5ff","line-width":12,"line-opacity":.25}});
-  map.addLayer({id:"route-core",type:"line",source:"route-src",paint:{"line-color":"#10f5a0","line-width":5}});
- }
+ if(!mapEngine)return;
+ const geojson={type:"Feature",geometry:{type:"LineString",coordinates:coords}};
+ if(mapEngine.getSource("route-src")){mapEngine.getSource("route-src").setData(geojson);return;}
+ mapEngine.addSource("route-src",{type:"geojson",data:geojson});
+ mapEngine.addLayer({id:"route-glow",type:"line",source:"route-src",paint:{"line-color":"#00e5ff","line-width":12,"line-opacity":0.3}});
+ mapEngine.addLayer({id:"route-core",type:"line",source:"route-src",paint:{"line-color":"#10f5a0","line-width":5}});
 }
 
 function renderRadars(){
+ if(!mapEngine)return;
+ const Lib=isMapbox?mapboxgl:maplibregl;
  radarMarkers.forEach(m=>m.remove());radarMarkers=[];
  const all=[...BASE_RADARS,...customRadars];
  all.forEach(r=>{
-  const el=document.createElement("div");
   const col=r.type==="peaje"?"#10f5a0":r.type==="movil"?"#f59e0b":"#f43f5e";
-  el.style.cssText=`width:14px;height:14px;border-radius:50%;background:${col};border:2px solid #fff;box-shadow:0 0 12px ${col}`;
-  radarMarkers.push(new maplibregl.Marker({element:el}).setLngLat(r.coords).setPopup(new maplibregl.Popup().setHTML(`<b>${r.name}</b><br>${r.limit} km/h`)).addTo(map));
+  const popup=new Lib.Popup().setHTML(`<b>${r.name}</b><br>${r.limit} km/h`);
+  radarMarkers.push(new Lib.Marker({element:makeMarkerEl(col,13)}).setLngLat(r.coords).setPopup(popup).addTo(mapEngine));
  });
  const ranked=all.map(r=>({...r,km:haversineKm(currentCoords,r.coords)})).sort((a,b)=>a.km-b.km);
  const top=ranked[0];
@@ -398,8 +349,102 @@ function renderRadars(){
     ${r.custom?`<button class="btn danger" data-del="${r.id}">✕</button>`:""}
    </div>
   </div>`).join("");
- $("radarList").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const [lo,la]=b.dataset.go.split(",").map(Number);map.easeTo({center:[lo,la],zoom:16.6});});
- $("radarList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{customRadars=customRadars.filter(x=>x.id!==b.dataset.del);localStorage.setItem("driveai_peru_radars",JSON.stringify(customRadars));renderRadars();});
+ $("radarList").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const [lo,la]=b.dataset.go.split(",").map(Number);flyToCoords([lo,la],15.5,70,0);});
+ $("radarList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{customRadars=customRadars.filter(x=>x.id!==b.dataset.del);localStorage.setItem("driveai_mb_radars",JSON.stringify(customRadars));renderRadars();});
+}
+
+function applyTerrain(){
+ if(!mapEngine)return;
+ if(isMapbox){
+  mapEngine.setTerrain(terrain3D?{source:"mapbox-dem",exaggeration:1.5}:null);
+ }else if(mapEngine.getSource("dem")){
+  mapEngine.setTerrain(terrain3D?{source:"dem",exaggeration:1.35}:null);
+ }
+ $("terrainBtn").classList.toggle("active",terrain3D);
+}
+
+function bindMapClick(){
+ mapEngine.on("click",e=>{
+  if(!pinMode)return;
+  const coords=[Number(e.lngLat.lng.toFixed(6)),Number(e.lngLat.lat.toFixed(6))];
+  customRadars.push({id:"usr-"+Date.now(),name:$("radarNameInput").value.trim()||"Radar en mapa",limit:Number($("radarLimitInput").value)||90,type:$("radarTypeInput").value,coords,custom:true});
+  localStorage.setItem("driveai_mb_radars",JSON.stringify(customRadars));
+  pinMode=false;$("pinRadarBtn").textContent="Marcar radar en mapa";renderRadars();toast("Radar guardado en el mapa");
+ });
+}
+
+function initEngine(){
+ clearMarkers();
+ if(mapEngine){mapEngine.remove();mapEngine=null;}
+ $("map").innerHTML="";
+
+ if(mapboxToken&&mapboxToken.startsWith("pk.")){
+  isMapbox=true;
+  mapboxgl.accessToken=mapboxToken;
+  mapEngine=new mapboxgl.Map({
+   container:"map",
+   style:"mapbox://styles/mapbox/satellite-streets-v12",
+   center:currentCoords,zoom:12.8,pitch:74,bearing:-18,antialias:true
+  });
+  mapEngine.addControl(new mapboxgl.NavigationControl({visualizePitch:true}),"bottom-right");
+  mapEngine.on("style.load",()=>{
+   if(!mapEngine.getSource("mapbox-dem")){
+    mapEngine.addSource("mapbox-dem",{type:"raster-dem",url:"mapbox://mapbox.mapbox-terrain-dem-v1",tileSize:512,maxzoom:14});
+   }
+   applyTerrain();
+   if(!mapEngine.getLayer("sky")){
+    mapEngine.addLayer({id:"sky",type:"sky",paint:{"sky-type":"atmosphere","sky-atmosphere-sun":[0,82],"sky-atmosphere-sun-intensity":12}});
+   }
+   setCarMarker(currentCoords,0);
+   if(routeCoords.length)drawRoute(routeCoords);
+   renderRadars();
+  });
+  bindMapClick();
+  $("engineLabel").textContent="Mapbox 3D";
+  toast("Mapbox Satellite Streets 3D activo");
+ }else{
+  isMapbox=false;
+  mapEngine=new maplibregl.Map({
+   container:"map",
+   style:{
+    version:8,
+    sources:{
+     clarity:{type:"raster",tiles:["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18},
+     dem:{type:"raster-dem",tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],encoding:"terrarium",tileSize:256,maxzoom:14}
+    },
+    layers:[{id:"clarity-layer",type:"raster",source:"clarity"}]
+   },
+   center:currentCoords,zoom:13.2,pitch:60,bearing:-18
+  });
+  mapEngine.addControl(new maplibregl.NavigationControl({showCompass:true}),"bottom-right");
+  mapEngine.on("load",()=>{
+   applyTerrain();
+   setCarMarker(currentCoords,0);
+   if(routeCoords.length)drawRoute(routeCoords);
+   renderRadars();
+  });
+  bindMapClick();
+  $("engineLabel").textContent="Clarity (Free)";
+  toast("Respaldo Clarity activo · Agrega token para Mapbox 3D");
+ }
+}
+
+const projCanvas=$("projCanvas"),pCtx=projCanvas.getContext("2d");
+function resizeProj(){projCanvas.width=projCanvas.clientWidth||innerWidth;projCanvas.height=projCanvas.clientHeight||innerHeight;}
+addEventListener("resize",resizeProj);resizeProj();
+
+function drawProjection(ts){
+ const w=projCanvas.width,h=projCanvas.height;
+ pCtx.clearRect(0,0,w,h);
+ if(!projOn)return;
+ const cx=w*0.5,cy=h*0.66,sweep=(ts*0.0005)%1;
+ const cone=pCtx.createLinearGradient(cx,cy,cx,h*0.24);
+ cone.addColorStop(0,"rgba(0,229,255,.16)");cone.addColorStop(1,"rgba(0,229,255,0)");
+ pCtx.fillStyle=cone;
+ pCtx.beginPath();pCtx.moveTo(cx-22,cy);pCtx.lineTo(cx-w*0.32,h*0.24);pCtx.lineTo(cx+w*0.32,h*0.24);pCtx.lineTo(cx+22,cy);pCtx.closePath();pCtx.fill();
+ const waveY=cy-(h*0.4)*sweep,waveHalf=24+(w*0.28)*sweep;
+ pCtx.strokeStyle=`rgba(16,245,160,${(1-sweep)*0.45})`;pCtx.lineWidth=1.8;
+ pCtx.beginPath();pCtx.moveTo(cx-waveHalf,waveY);pCtx.lineTo(cx+waveHalf,waveY);pCtx.stroke();
 }
 
 async function fetchEnvironment(){
@@ -429,12 +474,11 @@ async function searchRoute(){
  if(!data.routes?.length){toast("Sin ruta");return;}
  const rt=data.routes[0];
  routeCoords=rt.geometry.coordinates;routeMeters=rt.distance;routeSeconds=rt.duration;progress=0;
- drawRoute(routeCoords);
- if(destMarker)destMarker.remove();destMarker=new maplibregl.Marker({color:"#10f5a0"}).setLngLat(end).addTo(map);
+ drawRoute(routeCoords);setDestMarker(end);
  const km=(routeMeters/1000).toFixed(1),min=Math.max(1,Math.round(routeSeconds/60));
  $("routeTitle").textContent=q;$("routeDist").textContent=`${km} km`;
  $("routeEta").textContent=`${min} min · ${new Date(Date.now()+routeSeconds*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}`;
- map.fitBounds(routeCoords.reduce((acc,p)=>acc.extend(p),new maplibregl.LngLatBounds(routeCoords[0],routeCoords[0])),{padding:75,duration:900});
+ fitRoute(routeCoords);
  $("drawer").classList.remove("open");
 }
 
@@ -448,7 +492,7 @@ function tick(ts){
   currentCoords=next;
   const brg=bearingDeg(prev,next);speedKmh=88;
   setCarMarker(next,brg);
-  map.easeTo({center:next,bearing:brg,pitch:56,zoom:16.5,duration:220});
+  easeToCoords(next,15.4,72,brg);
   const dirs=["N","NE","E","SE","S","SO","O","NO"];
   $("headingValue").textContent=`RUMBO ${dirs[Math.round(brg/45)%8]} ${Math.round(brg)}°`;
   fuel=Math.max(0,fuel-dt*.18);$("fuelLabel").textContent=`${Math.round(fuel)}%`;$("fuelInput").value=String(Math.round(fuel));
@@ -463,202 +507,41 @@ function tick(ts){
 }
 requestAnimationFrame(tick);
 
-map.on("load",()=>{setupLayers();fetchEnvironment();});
-map.on("click",e=>{
- if(!pinMode)return;
- const coords=[Number(e.lngLat.lng.toFixed(6)),Number(e.lngLat.lat.toFixed(6))];
- customRadars.push({id:"usr-"+Date.now(),name:$("radarNameInput").value.trim()||"Radar en mapa",limit:Number($("radarLimitInput").value)||90,type:$("radarTypeInput").value,coords,custom:true});
- localStorage.setItem("driveai_peru_radars",JSON.stringify(customRadars));
- pinMode=false;$("pinRadarBtn").textContent="Marcar radar en mapa";renderRadars();toast("Radar guardado");
-});
+initEngine();
+fetchEnvironment();
 
 document.querySelectorAll("[data-city]").forEach(b=>b.onclick=()=>{
  const [lo,la,name]=b.dataset.city.split(",");
  currentCoords=[Number(lo),Number(la)];
- setCarMarker(currentCoords,0);
- map.flyTo({center:currentCoords,zoom:16.6,pitch:56,duration:1200});
- $("routeTitle").textContent=name;
- fetchEnvironment();renderRadars();toast(`Vista: ${name}`);
+ setCarMarker(currentCoords,0);flyToCoords(currentCoords,13.2,72,-18);
+ $("routeTitle").textContent=name;fetchEnvironment();renderRadars();toast(`Vista: ${name}`);
 });
 
+$("applyTokenBtn").onclick=()=>{
+ mapboxToken=$("mapboxTokenInput").value.trim();
+ localStorage.setItem("driveai_mapbox_token",mapboxToken);
+ initEngine();
+};
 $("drawerBtn").onclick=()=>$("drawer").classList.toggle("open");
-$("satModeBtn").onclick=()=>{useClarity=!useClarity;setSatelliteSource();toast(useClarity?"Satélite Clarity":"Satélite World Imagery");};
-$("hdBoostBtn").onclick=()=>{hdBoost=!hdBoost;applyHdPaint();toast(hdBoost?"Realce HD activado":"Tono natural");};
 $("searchBtn").onclick=searchRoute;
 $("destInput").onkeydown=e=>{if(e.key==="Enter")searchRoute();};
 $("startBtn").onclick=()=>{if(!routeCoords.length){toast("Calcula una ruta primero");$("drawer").classList.add("open");return;}simRunning=true;speak("Iniciando navegación.");};
 $("stopBtn").onclick=()=>{simRunning=false;speedKmh=0;};
-$("gpsBtn").onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{currentCoords=[p.coords.longitude,p.coords.latitude];$("gpsStatus").textContent="GPS ON";setCarMarker(currentCoords,0);map.easeTo({center:currentCoords,zoom:16.5});fetchEnvironment();renderRadars();});
+$("gpsBtn").onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{currentCoords=[p.coords.longitude,p.coords.latitude];$("gpsStatus").textContent="GPS ON";setCarMarker(currentCoords,0);flyToCoords(currentCoords,15.5,70,0);fetchEnvironment();renderRadars();});
 $("camBtn").onclick=async()=>{
  const v=$("cameraFeed");
  if(!cameraOn){try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});v.srcObject=camStream;v.style.display="block";cameraOn=true;$("camBtn").classList.add("active");}catch(_){toast("Sin acceso a cámara");}}
  else{camStream?.getTracks().forEach(t=>t.stop());v.style.display="none";cameraOn=false;$("camBtn").classList.remove("active");}
 };
-$("buildingsBtn").onclick=()=>{buildings3D=!buildings3D;applyBuildings();};
 $("terrainBtn").onclick=()=>{terrain3D=!terrain3D;applyTerrain();};
 $("projBtn").onclick=()=>{projOn=!projOn;$("projBtn").classList.toggle("active",projOn);};
 $("voiceBtn").onclick=()=>{voiceOn=!voiceOn;$("voiceBtn").classList.toggle("active",voiceOn);};
 $("pinRadarBtn").onclick=()=>{pinMode=!pinMode;$("pinRadarBtn").textContent=pinMode?"Toca el mapa...":"Marcar radar en mapa";};
-$("saveRadarBtn").onclick=()=>{customRadars.push({id:"usr-"+Date.now(),name:$("radarNameInput").value.trim()||"Radar",limit:Number($("radarLimitInput").value)||90,type:$("radarTypeInput").value,coords:[...currentCoords],custom:true});localStorage.setItem("driveai_peru_radars",JSON.stringify(customRadars));renderRadars();};
+$("saveRadarBtn").onclick=()=>{customRadars.push({id:"usr-"+Date.now(),name:$("radarNameInput").value.trim()||"Radar",limit:Number($("radarLimitInput").value)||90,type:$("radarTypeInput").value,coords:[...currentCoords],custom:true});localStorage.setItem("driveai_mb_radars",JSON.stringify(customRadars));renderRadars();};
 $("fuelInput").oninput=e=>{fuel=Number(e.target.value);$("fuelLabel").textContent=`${fuel}%`;};
 $("exportBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(customRadars,null,2)],{type:"application/json"}));a.download="radares-peru.json";a.click();};
 $("importBtn").onclick=()=>$("importFile").click();
-$("importFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{customRadars=[...customRadars,...JSON.parse(r.result)];localStorage.setItem("driveai_peru_radars",JSON.stringify(customRadars));renderRadars();}catch(_){}};r.readAsText(f);};
-</script>
- <!-- DRIVE AI · MODO AUTO: pega todo este bloque justo antes de </body> -->
-<style>
-body{overflow:hidden;background:#000}
-header{display:none}
-#map.da-map{position:fixed!important;inset:52px 0 72px 0;width:100%!important;height:auto!important;border:0;border-radius:0;z-index:1}
-main{position:fixed;inset:52px 0 72px 0;max-width:none;margin:0;overflow:auto;background:#050b15;z-index:30;visibility:hidden}
-body.da-menu main{visibility:visible}
-.da{position:fixed;z-index:20;color:#fff;font-family:system-ui,Roboto,sans-serif}
-.da button{width:auto;font-family:inherit}
-#daTop,#daBar{left:0;right:0;background:#05080d;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
-#daTop{top:0;height:52px;font-size:20px}
-#daBar{bottom:0;height:72px;justify-content:space-around;padding:0 4px}
-#daBar button,#daTop button{background:#161d27;border:0;border-radius:22px;padding:9px 13px;font-size:12px}
-#daBar button.on{background:#0b84c9}
-#daCard{top:64px;left:12px;width:250px;border-radius:12px;overflow:hidden;background:#0a5c8f;box-shadow:0 8px 24px #0008}
-#daCard .r{display:flex;align-items:center;gap:12px;padding:12px 14px 4px;font-size:30px}
-#daIcon{font-size:40px;line-height:1}
-#daStreet{padding:0 14px 12px;font-size:16px}
-#daAlert{padding:8px 14px;background:#08405f;font-size:13px}
-#daSearch{top:64px;right:56px;display:flex;gap:6px;width:min(330px,calc(100% - 340px))}
-#daSearch input{background:#05080dee;border-radius:22px;font-size:14px}
-#daSearch button{border-radius:22px}
-#daTrip{left:12px;bottom:84px;background:#05080dee;border-radius:10px;padding:10px 16px;font-size:16px;line-height:1.5}
-#daSpeed{right:20px;bottom:88px;width:82px;height:82px;border-radius:50%;background:#1c222bee;border:3px solid #05080d;text-align:center}
-#daSpeed b{display:block;font-size:32px;margin-top:12px;line-height:1}
-#daSpeed small{font-size:10px}
-#daLimit{position:absolute;right:-12px;top:-30px;width:50px;height:50px;border-radius:50%;background:#fff;color:#000;border:5px solid #d71920;font-weight:800;font-size:17px;line-height:40px;display:none}
-@media(max-width:700px){
- #daSearch{top:auto;bottom:178px;left:12px;right:12px;width:auto}
- #daCard{width:210px}#daCard .r{font-size:23px}
- #daBar button{padding:8px;font-size:10px}
-}
-</style>
-
-<div class="da" id="daTop"><span>DRIVE AI</span><span id="daClock"></span><button id="daTheme">Día / noche</button></div>
-<div class="da" id="daCard">
- <div class="r"><span id="daIcon">↑</span><span id="daDist">--</span></div>
- <div id="daStreet">Busca un destino</div>
- <div id="daAlert">Sin alertas guardadas cerca</div>
-</div>
-<div class="da" id="daSearch"></div>
-<div class="da" id="daTrip">--:--<br>Sin ruta</div>
-<div class="da" id="daSpeed"><div id="daLimit"></div><b id="daKmh">0</b><small id="daSrc">km/h</small></div>
-<div class="da" id="daBar">
- <button data-a="home">⌂ Centrar</button>
- <button data-a="gps">◎ GPS</button>
- <button data-a="go">▶ Simular</button>
- <button data-a="stop">■ Parar</button>
- <button data-a="voz">🎙 Preguntar</button>
- <button data-a="menu">▦ Menú y 3D</button>
-</div>
-
-<script>
-(()=>{
-const $=id=>document.getElementById(id);
-let car=null,pos=null,route=null,cum=[],real=null,watch=null,moving=false;
-
-const dist=(a,b)=>{const k=Math.PI/180,x=(b[0]-a[0])*k*Math.cos((a[1]+b[1])*k/2),y=(b[1]-a[1])*k;return Math.hypot(x,y)*6371000;};
-const fmt=m=>m<1000?Math.max(0,Math.round(m/10)*10)+" m":(m/1000).toFixed(1)+" km";
-
-/* Captura el marcador del auto sin tocar tu código */
-const set=maplibregl.Marker.prototype.setLngLat;
-maplibregl.Marker.prototype.setLngLat=function(p){
- if(this.getElement().querySelector('circle[r="29"]')){car=this;pos=Array.isArray(p)?p:[p.lng,p.lat];}
- return set.call(this,p);
-};
-
-/* Captura las maniobras que OSRM ya te envía */
-const realFetch=window.fetch.bind(window);
-window.fetch=async(...args)=>{
- const res=await realFetch(...args);
- if(String(args[0]).includes("router.project-osrm.org")){
-  res.clone().json().then(d=>{
-   const r=d.routes&&d.routes[0];if(!r)return;
-   route=r;cum=[0];
-   const c=r.geometry.coordinates;
-   for(let i=1;i<c.length;i++)cum.push(cum[i-1]+dist(c[i-1],c[i]));
-   setTimeout(drawFallback,3000);
-  }).catch(()=>{});
- }
- return res;
-};
-function drawFallback(){
- const map=car&&car._map;if(!map||!route)return;
- try{
-  if(!map.getLayer("route-line")){
-   if(!map.getSource("route"))map.addSource("route",{type:"geojson",data:{type:"Feature",geometry:route.geometry,properties:{}}});
-   map.addLayer({id:"route-line",type:"line",source:"route",paint:{"line-color":"#00bfff"}});
-  }
-  map.setPaintProperty("route-line","line-width",9);
- }catch(_){}
-}
-
-const TURN={left:["←","Gira a la izquierda"],right:["→","Gira a la derecha"],"slight left":["↖","Mantente a la izquierda"],"slight right":["↗","Mantente a la derecha"],"sharp left":["↙","Giro cerrado a la izquierda"],"sharp right":["↘","Giro cerrado a la derecha"],uturn:["↶","Da la vuelta"],straight:["↑","Sigue recto"]};
-
-function tick(){
- const now=new Date(),hm=d=>d.toLocaleTimeString("es-PE",{hour:"2-digit",minute:"2-digit"});
- $("daClock").textContent=hm(now);
- const sim=$("sceneStatus").textContent==="DRIVE ACTIVE";
- $("daKmh").textContent=sim?$("speed").textContent:(real??0);
- $("daSrc").textContent=sim?"km/h sim.":"km/h";
- const alert=$("radarAlertCue").textContent,near=alert.includes("km/h");
- $("daAlert").textContent=near?alert.replace("RADAR PE:","Punto guardado:"):"Sin alertas guardadas cerca";
- $("daLimit").style.display=near?"block":"none";
- $("daLimit").textContent=$("limitMetric").textContent;
- if(!route||!pos)return;
- const c=route.geometry.coordinates;
- let best=0,min=Infinity;
- c.forEach((p,i)=>{const d=dist(pos,p);if(d<min){min=d;best=i;}});
- const done=cum[best],total=cum[cum.length-1]||1,left=Math.max(0,total-done),sec=route.duration*left/total;
- let acc=0,next=null,at=0;
- for(const s of route.legs[0].steps){
-  if(acc>done+15){next=s;at=acc;break;}
-  acc+=s.distance;
- }
- const t=next?(TURN[next.maneuver.modifier]||TURN.straight):["◉","Destino"];
- const rb=next&&/roundabout|rotary/.test(next.maneuver.type);
- $("daIcon").textContent=rb?"⟳":t[0];
- $("daDist").textContent=fmt(next?at-done:left);
- $("daStreet").textContent=(rb?"Toma la rotonda":t[1])+(next&&next.name?" · "+next.name:"");
- $("daTrip").innerHTML="Llegada "+hm(new Date(now.getTime()+sec*1000))+"<br>"+Math.round(sec/60)+" min · "+fmt(left);
-}
-
-function gps(){
- $("gpsBtn").click();
- if(watch!==null||!navigator.geolocation)return;
- watch=navigator.geolocation.watchPosition(p=>{
-  const {longitude:x,latitude:y,speed}=p.coords;
-  real=speed==null?0:Math.round(speed*3.6);
-  if($("sceneStatus").textContent==="DRIVE ACTIVE"||!car)return;
-  car.setLngLat([x,y]);
-  if(moving)car._map.easeTo({center:[x,y],zoom:16.5,pitch:65});
- },()=>{$("daStreet").textContent="Activa el permiso de ubicación";},{enableHighAccuracy:true});
-}
-
-const actions={
- home:()=>{moving=true;if(car)car._map.easeTo({center:pos,zoom:16.5,pitch:65});},
- gps:()=>{moving=true;gps();},
- go:()=>$("simulateBtn").click(),
- stop:()=>$("stopBtn").click(),
- voz:()=>$("askBtn").click(),
- menu:()=>document.body.classList.toggle("da-menu")
-};
-$("daBar").addEventListener("click",e=>{const b=e.target.closest("button");if(b)actions[b.dataset.a]();});
-$("daTheme").onclick=()=>$("themeBtn").click();
-
-$("map").classList.add("da-map");
-document.body.appendChild($("map"));
-$("daSearch").append($("destination"),$("searchBtn"));
-$("destination").placeholder="¿A dónde vamos?";
-$("searchBtn").textContent="Ir";
-setInterval(tick,700);
-window.addEventListener("load",()=>window.dispatchEvent(new Event("resize")));
-})();
+$("importFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{customRadars=[...customRadars,...JSON.parse(r.result)];localStorage.setItem("driveai_mb_radars",JSON.stringify(customRadars));renderRadars();}catch(_){}};r.readAsText(f);};
 </script>
 </body>
 </html>
