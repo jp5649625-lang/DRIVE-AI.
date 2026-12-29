@@ -3,126 +3,124 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — Satélite 3D &amp; HUD</title>
+<title>DRIVE AI — ADAS Curvature &amp; Slope HUD</title>
 <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 *{box-sizing:border-box}
 :root{
- --cyan:#00e5ff;
- --emerald:#10f5a0;
- --rose:#f43f5e;
- --glass:rgba(6,16,30,.72);
- --glass-deep:rgba(4,11,21,.90);
- --line:rgba(0,229,255,.32);
- --text:#f4fbff;
- --muted:#8eb2cb;
+ --cyan:#2ee6d6;
+ --cyan-bright:#00f0ff;
+ --card-bg:rgba(28,33,36,.84);
+ --card-border:rgba(255,255,255,.18);
+ --text:#f4f8fa;
+ --muted:#a9b8c0;
 }
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0a0e12;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
 
 #map{position:fixed;inset:0;width:100%;height:100%;z-index:1}
 #cameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:2;background:#000}
-#projCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
-.holo-grid{
- position:fixed;inset:0;pointer-events:none;z-index:4;
- background:radial-gradient(circle at 50% 56%,transparent 64%,rgba(3,9,17,.26) 100%);
-}
+#adasCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 
+/* TARJETAS FLOTANTES ESTILO HERE ADAS (Curvature / Slope / Incline ahead) */
+.adas-layer{position:fixed;inset:0;pointer-events:none;z-index:12}
+.adas-group{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:6px;min-width:196px;transition:left .12s linear,top .12s linear}
+.adas-card{
+ background:var(--card-bg);border:1px solid var(--card-border);border-radius:6px;
+ backdrop-filter:blur(10px);box-shadow:0 10px 26px rgba(0,0,0,.45);overflow:hidden;
+}
+.adas-cap{
+ display:flex;align-items:center;gap:6px;padding:4px 10px;
+ background:rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.1);
+ font-size:10px;color:#cfd9df;letter-spacing:.3px;
+}
+.adas-body{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.adas-icon{
+ width:28px;height:28px;border-radius:4px;border:1px solid rgba(46,230,214,.45);
+ display:grid;place-items:center;color:var(--cyan);font-size:15px;flex-shrink:0;
+}
+.adas-sep{width:1px;height:24px;background:rgba(255,255,255,.16)}
+.adas-val{font-size:15px;font-weight:500;color:var(--cyan);white-space:nowrap}
+.adas-val b{color:#ffffff;font-weight:700;margin-left:5px}
+.adas-sub{font-size:12px;color:#ffffff;font-weight:600;margin-top:2px}
+
+/* BARRA SUPERIOR COMPACTA */
 .topbar{
- position:fixed;top:14px;left:14px;right:14px;z-index:20;
- display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;pointer-events:none;
+ position:fixed;top:12px;left:14px;right:14px;z-index:20;
+ display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;pointer-events:none;
 }
 .panel{
- background:var(--glass);border:1px solid var(--line);border-radius:16px;
- backdrop-filter:blur(14px);box-shadow:0 14px 36px rgba(0,0,0,.45);
+ background:rgba(16,22,28,.82);border:1px solid rgba(255,255,255,.16);border-radius:10px;
+ backdrop-filter:blur(12px);box-shadow:0 10px 28px rgba(0,0,0,.4);
 }
-.brand{pointer-events:auto;display:flex;align-items:center;gap:11px;padding:10px 16px}
-.brand-ring{
- width:28px;height:28px;border-radius:50%;border:2px solid var(--cyan);
- display:grid;place-items:center;font-size:11px;font-weight:900;color:var(--cyan);
-}
-.brand strong{font-size:14px;letter-spacing:2.4px}
+.brand{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:8px 14px}
+.brand-dot{width:10px;height:10px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+.brand strong{font-size:13px;letter-spacing:2px}
 .brand span{display:block;font-size:10px;color:var(--muted)}
 
-.nav-hud{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:10px 22px;max-width:780px;width:100%;margin:0 auto}
-.nav-step{display:flex;align-items:center;gap:12px;min-width:0}
-.nav-chevron{color:var(--cyan);font-size:22px;font-weight:900}
-.nav-step strong{font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nav-step span{font-size:12px;color:var(--emerald);font-weight:700}
-.nav-eta{text-align:right;white-space:nowrap}
-.nav-eta small{display:block;font-size:10px;color:var(--muted);text-transform:uppercase}
-.nav-eta b{font-size:17px}
+.nav-hud{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 18px;max-width:740px;width:100%;margin:0 auto}
+.nav-hud strong{font-size:14px}
+.nav-hud span{font-size:12px;color:var(--cyan);font-weight:700;margin-left:8px}
+.nav-eta{font-size:12px;color:var(--muted)}
+.nav-eta b{color:#fff;font-size:14px}
 
-.telemetry-top{display:flex;align-items:center;gap:16px;padding:10px 16px;white-space:nowrap}
+.telemetry-top{display:flex;align-items:center;gap:14px;padding:8px 14px;font-size:12px}
 .telemetry-top small{display:block;font-size:9px;color:var(--muted);text-transform:uppercase}
-.telemetry-top strong{font-size:13px}
 
-.rail-left{position:fixed;left:14px;top:92px;z-index:20;display:flex;flex-direction:column;gap:8px}
+/* RIEL IZQUIERDO */
+.rail-left{position:fixed;left:14px;top:76px;z-index:20;display:flex;flex-direction:column;gap:7px}
 .tool-btn{
- width:44px;height:44px;border-radius:13px;border:1px solid var(--line);
- background:var(--glass-deep);color:var(--text);font-size:14px;font-weight:800;cursor:pointer;
- display:grid;place-items:center;backdrop-filter:blur(10px);
+ width:40px;height:40px;border-radius:9px;border:1px solid rgba(255,255,255,.18);
+ background:rgba(16,22,28,.88);color:var(--text);font-size:14px;font-weight:700;cursor:pointer;
+ display:grid;place-items:center;backdrop-filter:blur(8px);
 }
-.tool-btn.active{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 18px rgba(0,229,255,.25)}
+.tool-btn.active{border-color:var(--cyan);color:var(--cyan)}
 
-.rail-right{position:fixed;right:14px;top:92px;z-index:20;width:248px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
-.holo-card{pointer-events:auto;padding:13px 15px}
-.holo-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
-.holo-head small{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);display:block}
-.holo-head strong{font-size:13px}
-.limit-ring{
- width:44px;height:44px;border-radius:50%;background:#fff;border:4px solid var(--rose);
- color:#0b1320;font-weight:900;font-size:15px;display:grid;place-items:center;flex-shrink:0;
-}
-.limit-ring.over{box-shadow:0 0 22px var(--rose)}
-.kv{display:flex;justify-content:space-between;font-size:12px;padding:6px 0;border-top:1px solid rgba(148,163,184,.16)}
-.kv span{color:var(--muted)}
-
+/* DOCK INFERIOR */
 .dock{
  position:fixed;left:14px;right:14px;bottom:14px;z-index:20;
- display:grid;grid-template-columns:190px 1fr auto;gap:16px;align-items:center;padding:12px 18px;
+ display:grid;grid-template-columns:170px 1fr auto;gap:14px;align-items:center;padding:10px 16px;
 }
 .speed-cluster{display:flex;align-items:baseline;gap:8px}
-.speed-cluster strong{font-size:38px;font-weight:900;line-height:1;color:var(--cyan)}
+.speed-cluster strong{font-size:34px;font-weight:800;line-height:1;color:var(--cyan)}
 .speed-cluster span{font-size:12px;color:var(--muted)}
 .speed-cluster small{display:block;font-size:10px;color:var(--muted)}
 
-.vector-track{height:10px;border-radius:999px;background:rgba(148,163,184,.16);overflow:hidden;border:1px solid rgba(0,229,255,.22)}
-.vector-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--emerald))}
-.vector-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:7px}
+.vector-track{height:8px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}
+.vector-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),#38bdf8)}
+.vector-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:5px}
 
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .btn{
- padding:9px 14px;border-radius:11px;border:1px solid var(--line);
- background:rgba(12,28,48,.88);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;
+ padding:8px 13px;border-radius:8px;border:1px solid rgba(255,255,255,.2);
+ background:rgba(24,32,40,.9);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;
 }
-.btn.primary{background:linear-gradient(135deg,#06b6d4,#0284c7);border-color:rgba(125,211,252,.55)}
-.btn.danger{background:rgba(159,18,57,.78);border-color:rgba(251,113,133,.55)}
+.btn.primary{background:#0d9488;border-color:var(--cyan)}
+.btn.danger{background:#9f1239;border-color:#fb7185}
 
+/* DRAWER */
 .drawer{
- position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:30;
- width:min(900px,94vw);max-height:66vh;overflow:auto;display:none;padding:16px;
+ position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:30;
+ width:min(880px,94vw);max-height:64vh;overflow:auto;display:none;padding:14px;
 }
 .drawer.open{display:block}
 .city-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:12px}
-.drawer input,.drawer select{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#071222;color:var(--text);font-size:12px}
+.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px}
+.drawer input,.drawer select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#0c1218;color:var(--text);font-size:12px}
 .radar-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
-.radar-card{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:11px;background:rgba(11,25,44,.86);border:1px solid var(--line);font-size:12px}
+.radar-card{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(24,32,40,.9);border:1px solid rgba(255,255,255,.14);font-size:12px}
 .radar-card small{display:block;color:var(--muted);font-size:11px}
 
 .toast{
- position:fixed;top:78px;left:50%;transform:translateX(-50%);z-index:25;
- padding:5px 14px;border-radius:999px;background:var(--glass-deep);border:1px solid var(--line);
- font-size:12px;color:#cffafe;
+ position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:25;
+ padding:4px 12px;border-radius:999px;background:rgba(16,22,28,.88);border:1px solid rgba(255,255,255,.18);
+ font-size:11px;color:#dffcf8;
 }
 
 @media(max-width:900px){
- .topbar{grid-template-columns:1fr;gap:8px}
- .rail-right{top:auto;bottom:112px;left:14px;right:14px;width:auto;flex-direction:row;overflow:auto}
- .holo-card{min-width:220px}
- .dock{grid-template-columns:1fr;gap:10px}
- .drawer{bottom:184px}
+ .topbar{grid-template-columns:1fr;gap:6px}
+ .adas-group{transform:translate(-50%,-50%) scale(.82)}
+ .dock{grid-template-columns:1fr;gap:8px}
 }
 </style>
 </head>
@@ -130,90 +128,116 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
 
 <div id="map"></div>
 <video id="cameraFeed" autoplay playsinline muted></video>
-<canvas id="projCanvas"></canvas>
-<div class="holo-grid"></div>
-<div class="toast" id="statusToast">Inicializando motor satelital en Ica / Huacachina...</div>
+<canvas id="adasCanvas"></canvas>
+
+<!-- TARJETAS DE TELEMETRÍA VIAL CONECTADAS A PUNTOS REALES DE LA RUTA -->
+<div class="adas-layer" id="adasLayer">
+ <!-- Nodo 1: Aceleración / Inclinación inmediata en el vehículo -->
+ <div class="adas-group" id="cardCar" style="left:21%;top:58%">
+  <div class="adas-card">
+   <div class="adas-cap">➤ Acceleration</div>
+   <div class="adas-body">
+    <div class="adas-icon">◔</div>
+    <div>
+     <div class="adas-val" id="inclineTitle">Incline ahead</div>
+     <div class="adas-sub" id="inclineDelta">8kph</div>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <!-- Nodo 2: Curvatura y pendiente intermedia -->
+ <div class="adas-group" id="cardMid" style="left:53%;top:51%">
+  <div class="adas-card">
+   <div class="adas-cap">➤ Road attributes</div>
+   <div class="adas-body">
+    <div class="adas-icon">⤻</div>
+    <div class="adas-sep"></div>
+    <div class="adas-val">Curvature <b id="midCurveVal">-15m</b></div>
+   </div>
+  </div>
+  <div class="adas-card">
+   <div class="adas-body">
+    <div class="adas-icon">⛰</div>
+    <div class="adas-sep"></div>
+    <div class="adas-val">Slope <b id="midSlopeVal">-2.2°</b></div>
+   </div>
+  </div>
+ </div>
+
+ <!-- Nodo 3: Curvatura y pendiente en el horizonte -->
+ <div class="adas-group" id="cardFar" style="left:77%;top:31%">
+  <div class="adas-card">
+   <div class="adas-cap">➤ Road attributes</div>
+   <div class="adas-body">
+    <div class="adas-icon">⤻</div>
+    <div class="adas-sep"></div>
+    <div class="adas-val">Curvature <b id="farCurveVal">957m</b></div>
+   </div>
+  </div>
+  <div class="adas-card">
+   <div class="adas-body">
+    <div class="adas-icon">⛰</div>
+    <div class="adas-sep"></div>
+    <div class="adas-val">Slope <b id="farSlopeVal">2.6°</b></div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<div class="toast" id="statusToast">ADAS 3D activo · Huacachina / Ica</div>
 
 <header class="topbar">
  <div class="panel brand">
-  <div class="brand-ring">AI</div>
-  <div><strong>DRIVE AI</strong><span>Satélite 3D &amp; HUD</span></div>
+  <div class="brand-dot"></div>
+  <div><strong>DRIVE AI</strong><span>ADAS Satélite 3D</span></div>
  </div>
  <div class="panel nav-hud">
-  <div class="nav-step">
-   <div class="nav-chevron">↱</div>
-   <div>
-    <strong id="routeTitle">Huacachina · Ica</strong>
-    <span id="routeDist">Listo para ruta</span>
-   </div>
-  </div>
-  <div class="nav-eta">
-   <small>Llegada estimada</small>
-   <b id="routeEta">-- · --:--</b>
-  </div>
+  <div><strong id="routeTitle">Huacachina · Ica → Carretera Sierra</strong><span id="routeDist">Listo</span></div>
+  <div class="nav-eta">ETA <b id="routeEta">-- · --:--</b></div>
  </div>
  <div class="panel telemetry-top">
   <div><small>Región</small><strong id="regionLabel">Costa</strong></div>
-  <div><small>Elevación</small><strong id="elevLabel">-- m</strong></div>
+  <div><small>Elevación</small><strong id="elevLabel">406 m</strong></div>
   <div><small>Clima</small><strong id="weatherLabel">--°C</strong></div>
  </div>
 </header>
 
 <aside class="rail-left">
- <button class="tool-btn active" id="drawerBtn" title="Buscar, ciudades y radares">☰</button>
+ <button class="tool-btn active" id="drawerBtn" title="Buscar, token Mapbox y radares">☰</button>
  <button class="tool-btn" id="gpsBtn" title="Mi ubicación GPS">◎</button>
  <button class="tool-btn" id="camBtn" title="Cámara real">📷</button>
  <button class="tool-btn active" id="terrainBtn" title="Relieve 3D DEM">⛰</button>
- <button class="tool-btn" id="projBtn" title="Cono de proyección">◈</button>
+ <button class="tool-btn active" id="adasBtn" title="Nodos ADAS Curvature/Slope">◈</button>
  <button class="tool-btn" id="voiceBtn" title="Voz">🔊</button>
-</aside>
-
-<aside class="rail-right">
- <div class="panel holo-card">
-  <div class="holo-head">
-   <div>
-    <small>Radar / Sensor</small>
-    <strong id="radarName">Sin alerta cercana</strong>
-   </div>
-   <div class="limit-ring" id="limitBadge">90</div>
-  </div>
-  <div class="kv"><span>Motor</span><strong id="engineLabel">Detectando</strong></div>
-  <div class="kv"><span>Distancia</span><strong id="radarDist">--</strong></div>
-  <div class="kv"><span>Viento</span><strong id="windLabel">-- km/h</strong></div>
-  <div class="kv"><span>Combustible</span><strong id="fuelLabel">78%</strong></div>
- </div>
 </aside>
 
 <section class="panel drawer" id="drawer">
  <div class="city-bar">
   <button class="btn" data-city="-75.7626,-14.0875,Huacachina Ica">Huacachina</button>
-  <button class="btn" data-city="-75.7286,-14.0678,Centro de Ica">Ica Centro</button>
+  <button class="btn" data-city="-75.7286,-14.0678,Ica Centro">Ica Centro</button>
+  <button class="btn" data-city="-75.205,-14.695,Subida Nazca - Puquio">Sierra Nazca</button>
   <button class="btn" data-city="-76.2504,-13.8333,Paracas">Paracas</button>
   <button class="btn" data-city="-77.0303,-12.1211,Miraflores Lima">Miraflores</button>
-  <button class="btn" data-city="-71.5375,-16.409,Arequipa">Arequipa</button>
   <button class="btn" data-city="-71.9675,-13.5319,Cusco">Cusco</button>
  </div>
  <div class="form-row">
-  <input id="mapboxTokenInput" placeholder="Token Mapbox (pk.eyJ1...) opcional">
+  <input id="mapboxTokenInput" placeholder="Token Mapbox (pk.eyJ1...) para relieve HD">
   <button class="btn primary" id="applyTokenBtn">Activar Mapbox 3D</button>
-  <input id="destInput" placeholder="Destino en Perú (ej. Lima, Ica, Nazca)">
-  <button class="btn primary" id="searchBtn">Calcular ruta</button>
+  <input id="destInput" placeholder="Destino en Perú (ej. Nazca, Ayacucho, Lima)">
+  <button class="btn primary" id="searchBtn">Calcular ruta ADAS</button>
  </div>
  <div class="form-row">
-  <input id="radarNameInput" placeholder="Nombre radar (ej. Km 300 Panamericana)">
+  <input id="radarNameInput" placeholder="Nombre radar (ej. Curva Km 310)">
   <select id="radarLimitInput">
    <option value="50">50 km/h</option><option value="60">60 km/h</option>
    <option value="80">80 km/h</option><option value="90" selected>90 km/h</option>
-   <option value="100">100 km/h</option>
   </select>
   <select id="radarTypeInput">
    <option value="fijo">Fijo</option><option value="movil">Móvil</option><option value="peaje">Peaje</option>
   </select>
-  <input id="fuelInput" type="range" min="0" max="100" value="78">
-  <button class="btn" id="saveRadarBtn">Guardar aquí</button>
- </div>
- <div class="form-row">
-  <button class="btn" id="pinRadarBtn">Marcar radar en mapa</button>
+  <button class="btn" id="saveRadarBtn">Guardar radar aquí</button>
+  <button class="btn" id="pinRadarBtn">Marcar en mapa</button>
   <button class="btn" id="exportBtn">Exportar JSON</button>
   <button class="btn" id="importBtn">Importar JSON</button>
  </div>
@@ -224,7 +248,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
 <footer class="panel dock">
  <div class="speed-cluster">
   <div><strong id="speedValue">0</strong><span>km/h</span></div>
-  <div><small id="headingValue">RUMBO N 0°</small><small id="gpsStatus">GPS SIM</small></div>
+  <div><small id="headingValue">RUMBO N 0°</small><small id="radarHudMini">Radar: --</small></div>
  </div>
  <div>
   <div class="vector-track"><div class="vector-fill" id="progressFill"></div></div>
@@ -244,19 +268,22 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040a12;col
 <script>
 const $=id=>document.getElementById(id);
 const toast=t=>{$("statusToast").textContent=t;};
-const ORIGIN=[-75.7626,-14.0875];
+const ORIGIN=[-75.7626,-14.0875]; // Huacachina / Ica
+const DEFAULT_ROUTE=[
+ [-75.7626,-14.0875],[-75.7580,-14.0840],[-75.7520,-14.0805],
+ [-75.7450,-14.0760],[-75.7380,-14.0715],[-75.7310,-14.0670],
+ [-75.7240,-14.0620],[-75.7160,-14.0575],[-75.7080,-14.0530]
+];
 const BASE_RADARS=[
  {id:"base-1",name:"Acceso Huacachina / Ica",coords:[-75.751,-14.079],limit:50,type:"fijo"},
  {id:"base-2",name:"Peaje Villacurí",coords:[-76.036,-13.685],limit:90,type:"peaje"},
- {id:"base-3",name:"Control Chincha",coords:[-76.135,-13.445],limit:90,type:"movil"},
- {id:"base-4",name:"Cañete Urbano",coords:[-76.386,-13.082],limit:60,type:"fijo"}
+ {id:"base-3",name:"Control Chincha",coords:[-76.135,-13.445],limit:90,type:"movil"}
 ];
 
-let customRadars=JSON.parse(localStorage.getItem("driveai_mb_radars")||"[]");
-let radarMarkers=[],pinMode=false,cameraOn=false,camStream=null,voiceOn=false,projOn=false,terrain3D=true;
-let simRunning=false,progress=0,speedKmh=0,currentCoords=[...ORIGIN],routeCoords=[],routeMeters=0,routeSeconds=0;
-let fuel=78,lastTick=0,lastRadarVoice=0,mapEngine=null,isMapbox=false,carMarker=null,destMarker=null;
-
+let customRadars=JSON.parse(localStorage.getItem("driveai_adas_radars")||"[]");
+let radarMarkers=[],pinMode=false,cameraOn=false,camStream=null,voiceOn=false,adasOn=true,terrain3D=true;
+let simRunning=false,progress=0,speedKmh=0,currentCoords=[...ORIGIN],routeCoords=[...DEFAULT_ROUTE],routeElevs=[];
+let routeMeters=6200,routeSeconds=360,lastTick=0,mapEngine=null,isMapbox=false,carMarker=null,destMarker=null;
 let mapboxToken=localStorage.getItem("driveai_mapbox_token")||"";
 $("mapboxTokenInput").value=mapboxToken;
 
@@ -265,116 +292,182 @@ function bearingDeg(a,b){
  const x=Math.cos(r(a[1]))*Math.sin(r(b[1]))-Math.sin(r(a[1]))*Math.cos(r(b[1]))*Math.cos(r(b[0]-a[0]));
  return ((Math.atan2(y,x)*180/Math.PI)+360)%360;
 }
-function haversineKm(a,b){
- const R=6371,r=d=>d*Math.PI/180;
+function haversineMeters(a,b){
+ const R=6371000,r=d=>d*Math.PI/180;
  const h=Math.sin(r(b[1]-a[1])/2)**2+Math.cos(r(a[1]))*Math.cos(r(b[1]))*Math.sin(r(b[0]-a[0])/2)**2;
  return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
 }
-function speak(msg,force=false){
- if((!voiceOn&&!force)||!("speechSynthesis" in window))return;
+function speak(msg){
+ if(!voiceOn||!("speechSynthesis" in window))return;
  speechSynthesis.cancel();
  const u=new SpeechSynthesisUtterance(msg);u.lang="es-ES";speechSynthesis.speak(u);
 }
 
-function makeMarkerEl(color,size=16){
- const el=document.createElement("div");
- el.style.cssText=`width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2.5px solid #fff;box-shadow:0 0 14px ${color}`;
- return el;
+/* CÁLCULO REAL DE CURVATURA (m) Y PENDIENTE (°) DESDE GEOMETRÍA + ELEVACIÓN DEM */
+function computeCurvatureMeters(p1,p2,p3){
+ if(!p1||!p2||!p3)return 950;
+ const d12=Math.max(1,haversineMeters(p1,p2));
+ const d23=Math.max(1,haversineMeters(p2,p3));
+ const b1=bearingDeg(p1,p2),b2=bearingDeg(p2,p3);
+ let diff=((b2-b1+540)%360)-180;
+ if(Math.abs(diff)<1.2)return 957;
+ const rad=Math.abs(diff)*Math.PI/180;
+ const radius=Math.round(((d12+d23)*0.5)/rad);
+ return diff<0?-Math.max(12,Math.min(999,radius)):Math.max(12,Math.min(999,radius));
 }
-function clearMarkers(){
- radarMarkers.forEach(m=>m.remove());radarMarkers=[];
- if(carMarker){carMarker.remove();carMarker=null;}
- if(destMarker){destMarker.remove();destMarker=null;}
+function computeSlopeDeg(idx){
+ if(routeElevs.length<2||idx>=routeCoords.length-1)return 0;
+ const i0=Math.max(0,Math.min(routeElevs.length-2,Math.floor((idx/routeCoords.length)*routeElevs.length)));
+ const e0=routeElevs[i0],e1=routeElevs[i0+1];
+ const dist=Math.max(15,haversineMeters(routeCoords[idx],routeCoords[Math.min(routeCoords.length-1,idx+1)]));
+ const deg=Math.atan2(e1-e0,dist)*180/Math.PI;
+ return Number(deg.toFixed(1));
+}
+
+async function sampleRouteElevations(){
+ if(routeCoords.length<2)return;
+ const step=Math.max(1,Math.floor(routeCoords.length/24));
+ const sampled=[];
+ for(let i=0;i<routeCoords.length;i+=step)sampled.push(routeCoords[i]);
+ try{
+  const lats=sampled.map(p=>p[1].toFixed(5)).join(",");
+  const lons=sampled.map(p=>p[0].toFixed(5)).join(",");
+  const d=await (await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lons}`)).json();
+  if(Array.isArray(d?.elevation))routeElevs=d.elevation;
+ }catch(_){}
+}
+
+/* CANVAS ADAS: CONECTORES BLANCOS, DIANAS CIRCULARES Y CURVAS DE NIVEL */
+const adasCanvas=$("adasCanvas"),aCtx=adasCanvas.getContext("2d");
+function resizeAdas(){adasCanvas.width=adasCanvas.clientWidth||innerWidth;adasCanvas.height=adasCanvas.clientHeight||innerHeight;}
+addEventListener("resize",resizeAdas);resizeAdas();
+
+function drawTargetRing(x,y,r=15){
+ aCtx.save();
+ aCtx.strokeStyle="rgba(255,255,255,0.92)";aCtx.lineWidth=1.8;
+ aCtx.beginPath();aCtx.arc(x,y,r,0,Math.PI*2);aCtx.stroke();
+ aCtx.strokeStyle="rgba(46,230,214,0.85)";aCtx.lineWidth=1.2;
+ aCtx.beginPath();aCtx.arc(x,y,r*0.58,0,Math.PI*2);aCtx.stroke();
+ aCtx.fillStyle="#ffffff";
+ aCtx.beginPath();aCtx.arc(x,y,3.2,0,Math.PI*2);aCtx.fill();
+ aCtx.restore();
+}
+
+function drawContourWaves(cx,cy,ts){
+ aCtx.save();
+ const pulse=(ts*0.00025)%1;
+ for(let i=1;i<=11;i++){
+  const rx=i*38+pulse*18;
+  const ry=i*21+pulse*10;
+  aCtx.strokeStyle=`rgba(255,255,255,${Math.max(0.04,0.22-i*0.015)})`;
+  aCtx.lineWidth=1;
+  aCtx.beginPath();
+  aCtx.ellipse(cx,cy,rx,ry,-0.32,Math.PI*1.05,Math.PI*1.92);
+  aCtx.stroke();
+ }
+ aCtx.restore();
+}
+
+function renderAdasOverlay(ts){
+ const w=adasCanvas.width,h=adasCanvas.height;
+ aCtx.clearRect(0,0,w,h);
+ $("adasLayer").style.display=adasOn?"block":"none";
+ if(!adasOn||!mapEngine||routeCoords.length<3)return;
+
+ const baseIdx=Math.min(routeCoords.length-3,Math.floor(progress*(routeCoords.length-3)));
+ const midIdx=Math.min(routeCoords.length-2,baseIdx+Math.max(1,Math.floor((routeCoords.length-baseIdx)*0.32)));
+ const farIdx=Math.min(routeCoords.length-1,baseIdx+Math.max(2,Math.floor((routeCoords.length-baseIdx)*0.78)));
+
+ const pCar=mapEngine.project(routeCoords[baseIdx]);
+ const pMid=mapEngine.project(routeCoords[midIdx]);
+ const pFar=mapEngine.project(routeCoords[farIdx]);
+
+ // Ondas topográficas alrededor del horizonte y curva intermedia
+ drawContourWaves(pFar.x,pFar.y,ts);
+ drawContourWaves(pMid.x,pMid.y,ts+1400);
+
+ // Posicionar las 3 tarjetas flotantes respecto a los puntos proyectados en el mapa
+ const carBox={x:Math.max(115,Math.min(w-120,pCar.x-135)),y:Math.max(145,Math.min(h-170,pCar.y-75))};
+ const midBox={x:Math.max(125,Math.min(w-125,pMid.x+145)),y:Math.max(150,Math.min(h-175,pMid.y-25))};
+ const farBox={x:Math.max(130,Math.min(w-130,pFar.x+165)),y:Math.max(120,Math.min(h-210,pFar.y+10))};
+
+ $("cardCar").style.left=carBox.x+"px";$("cardCar").style.top=carBox.y+"px";
+ $("cardMid").style.left=midBox.x+"px";$("cardMid").style.top=midBox.y+"px";
+ $("cardFar").style.left=farBox.x+"px";$("cardFar").style.top=farBox.y+"px";
+
+ // Líneas conectoras blancas con nodo en la tarjeta y diana en la carretera
+ const links=[
+  {from:{x:carBox.x+65,y:carBox.y+28},to:pCar},
+  {from:{x:midBox.x-98,y:midBox.y-26},to:pMid},
+  {from:{x:farBox.x-98,y:farBox.y-28},to:pFar}
+ ];
+ links.forEach(l=>{
+  aCtx.strokeStyle="rgba(255,255,255,0.82)";aCtx.lineWidth=1.4;
+  aCtx.beginPath();aCtx.moveTo(l.from.x,l.from.y);aCtx.lineTo(l.to.x,l.to.y);aCtx.stroke();
+  aCtx.fillStyle="#ffffff";aCtx.beginPath();aCtx.arc(l.from.x,l.from.y,3.2,0,Math.PI*2);aCtx.fill();
+  drawTargetRing(l.to.x,l.to.y,15);
+ });
+
+ // Actualizar valores numéricos reales de curvatura y pendiente
+ const midCurve=computeCurvatureMeters(routeCoords[Math.max(0,midIdx-1)],routeCoords[midIdx],routeCoords[Math.min(routeCoords.length-1,midIdx+1)]);
+ const farCurve=computeCurvatureMeters(routeCoords[Math.max(0,farIdx-1)],routeCoords[farIdx],routeCoords[Math.min(routeCoords.length-1,farIdx+1)]);
+ const midSlope=computeSlopeDeg(midIdx);
+ const farSlope=computeSlopeDeg(farIdx);
+
+ $("midCurveVal").textContent=`${midCurve}m`;
+ $("midSlopeVal").textContent=`${midSlope}°`;
+ $("farCurveVal").textContent=`${farCurve}m`;
+ $("farSlopeVal").textContent=`${farSlope}°`;
+ $("inclineTitle").textContent=midSlope>=0?"Incline ahead":"Decline ahead";
+ $("inclineDelta").textContent=`${Math.max(4,Math.round(Math.abs(midSlope)*4+6))}kph`;
+}
+
+/* MAPA SATELITAL 3D (MAPBOX SATELLITE STREETS + DEM / RESPALDO CLARITY) */
+function makeCarEl(){
+ const el=document.createElement("div");
+ el.style.cssText="width:20px;height:20px;border-radius:50%;background:#f43f5e;border:3px solid #fff;box-shadow:0 0 16px #2ee6d6";
+ return el;
 }
 function setCarMarker(pt,deg=0){
  const Lib=isMapbox?mapboxgl:maplibregl;
- if(!carMarker)carMarker=new Lib.Marker({element:makeMarkerEl("#00e5ff",22),rotationAlignment:"map"}).setLngLat(pt).addTo(mapEngine);
+ if(!carMarker)carMarker=new Lib.Marker({element:makeCarEl(),rotationAlignment:"map"}).setLngLat(pt).addTo(mapEngine);
  else carMarker.setLngLat(pt);
  carMarker.setRotation(deg);
 }
-function setDestMarker(pt){
- const Lib=isMapbox?mapboxgl:maplibregl;
- if(destMarker)destMarker.remove();
- destMarker=new Lib.Marker({element:makeMarkerEl("#10f5a0",18)}).setLngLat(pt).addTo(mapEngine);
-}
-function flyToCoords(coords,zoom=14.4,pitch=70,bearing=-15){
- if(!mapEngine)return;
- if(isMapbox)mapEngine.flyTo({center:coords,zoom,pitch,bearing,duration:1100});
- else mapEngine.flyTo({center:coords,zoom,pitch:62,bearing,duration:1100});
-}
-function easeToCoords(coords,zoom=15.4,pitch=72,bearing=0){
- if(!mapEngine)return;
- mapEngine.easeTo({center:coords,zoom,pitch:isMapbox?pitch:62,bearing,duration:260});
-}
-function fitRoute(coords){
- if(!mapEngine||!coords.length)return;
- const Lib=isMapbox?mapboxgl:maplibregl;
- const bounds=coords.reduce((b,p)=>b.extend(p),new Lib.LngLatBounds(coords[0],coords[0]));
- mapEngine.fitBounds(bounds,{padding:80,pitch:isMapbox?64:54,duration:900});
-}
-
 function drawRoute(coords){
  if(!mapEngine)return;
  const geojson={type:"Feature",geometry:{type:"LineString",coordinates:coords}};
  if(mapEngine.getSource("route-src")){mapEngine.getSource("route-src").setData(geojson);return;}
  mapEngine.addSource("route-src",{type:"geojson",data:geojson});
- mapEngine.addLayer({id:"route-glow",type:"line",source:"route-src",paint:{"line-color":"#00e5ff","line-width":12,"line-opacity":0.3}});
- mapEngine.addLayer({id:"route-core",type:"line",source:"route-src",paint:{"line-color":"#10f5a0","line-width":5}});
+ mapEngine.addLayer({id:"route-glow",type:"line",source:"route-src",paint:{"line-color":"#2ee6d6","line-width":14,"line-opacity":0.28}});
+ mapEngine.addLayer({id:"route-core",type:"line",source:"route-src",paint:{"line-color":"#3cf6e6","line-width":5.5}});
 }
-
+function applyTerrain(){
+ if(!mapEngine)return;
+ if(isMapbox)mapEngine.setTerrain(terrain3D?{source:"mapbox-dem",exaggeration:1.55}:null);
+ else if(mapEngine.getSource("dem"))mapEngine.setTerrain(terrain3D?{source:"dem",exaggeration:1.4}:null);
+ $("terrainBtn").classList.toggle("active",terrain3D);
+}
 function renderRadars(){
  if(!mapEngine)return;
  const Lib=isMapbox?mapboxgl:maplibregl;
  radarMarkers.forEach(m=>m.remove());radarMarkers=[];
  const all=[...BASE_RADARS,...customRadars];
  all.forEach(r=>{
-  const col=r.type==="peaje"?"#10f5a0":r.type==="movil"?"#f59e0b":"#f43f5e";
-  const popup=new Lib.Popup().setHTML(`<b>${r.name}</b><br>${r.limit} km/h`);
-  radarMarkers.push(new Lib.Marker({element:makeMarkerEl(col,13)}).setLngLat(r.coords).setPopup(popup).addTo(mapEngine));
+  const el=document.createElement("div");
+  el.style.cssText="width:12px;height:12px;border-radius:50%;background:#f59e0b;border:2px solid #fff";
+  radarMarkers.push(new Lib.Marker({element:el}).setLngLat(r.coords).setPopup(new Lib.Popup().setHTML(`<b>${r.name}</b><br>${r.limit} km/h`)).addTo(mapEngine));
  });
- const ranked=all.map(r=>({...r,km:haversineKm(currentCoords,r.coords)})).sort((a,b)=>a.km-b.km);
- const top=ranked[0];
- if(top){
-  $("radarName").textContent=top.name;$("radarDist").textContent=`${top.km.toFixed(1)} km`;
-  $("limitBadge").textContent=String(top.limit);$("limitBadge").classList.toggle("over",speedKmh>top.limit+3);
-  if(simRunning&&top.km<2.2&&performance.now()-lastRadarVoice>25000){
-   lastRadarVoice=performance.now();speak(`Radar ${top.name} a ${top.km.toFixed(1)} kilómetros, límite ${top.limit}.`);
-  }
- }
- $("radarList").innerHTML=ranked.slice(0,8).map(r=>`
-  <div class="radar-card">
-   <div><strong>${r.name}</strong><small>${r.type} · ${r.limit} km/h · ${r.km.toFixed(1)} km</small></div>
-   <div style="display:flex;gap:4px">
-    <button class="btn" data-go="${r.coords[0]},${r.coords[1]}">Ver</button>
-    ${r.custom?`<button class="btn danger" data-del="${r.id}">✕</button>`:""}
-   </div>
-  </div>`).join("");
- $("radarList").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const [lo,la]=b.dataset.go.split(",").map(Number);flyToCoords([lo,la],15.8,70,0);});
- $("radarList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{customRadars=customRadars.filter(x=>x.id!==b.dataset.del);localStorage.setItem("driveai_mb_radars",JSON.stringify(customRadars));renderRadars();});
-}
-
-function applyTerrain(){
- if(!mapEngine)return;
- if(isMapbox){
-  mapEngine.setTerrain(terrain3D?{source:"mapbox-dem",exaggeration:1.5}:null);
- }else if(mapEngine.getSource("dem")){
-  mapEngine.setTerrain(terrain3D?{source:"dem",exaggeration:1.35}:null);
- }
- $("terrainBtn").classList.toggle("active",terrain3D);
-}
-
-function bindMapClick(){
- mapEngine.on("click",e=>{
-  if(!pinMode)return;
-  const coords=[Number(e.lngLat.lng.toFixed(6)),Number(e.lngLat.lat.toFixed(6))];
-  customRadars.push({id:"usr-"+Date.now(),name:$("radarNameInput").value.trim()||"Radar en mapa",limit:Number($("radarLimitInput").value)||90,type:$("radarTypeInput").value,coords,custom:true});
-  localStorage.setItem("driveai_mb_radars",JSON.stringify(customRadars));
-  pinMode=false;$("pinRadarBtn").textContent="Marcar radar en mapa";renderRadars();toast("Radar guardado en el mapa");
- });
+ const ranked=all.map(r=>({...r,km:haversineMeters(currentCoords,r.coords)/1000})).sort((a,b)=>a.km-b.km);
+ if(ranked[0])$("radarHudMini").textContent=`Radar: ${ranked[0].name} (${ranked[0].km.toFixed(1)} km)`;
+ $("radarList").innerHTML=ranked.slice(0,6).map(r=>`<div class="radar-card"><div><strong>${r.name}</strong><small>${r.limit} km/h · ${r.km.toFixed(1)} km</small></div><button class="btn" data-go="${r.coords[0]},${r.coords[1]}">Ir</button></div>`).join("");
+ $("radarList").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const [lo,la]=b.dataset.go.split(",").map(Number);mapEngine.flyTo({center:[lo,la],zoom:15.5,pitch:74});});
 }
 
 function initEngine(){
- clearMarkers();
+ radarMarkers.forEach(m=>m.remove());radarMarkers=[];
+ if(carMarker){carMarker.remove();carMarker=null;}
+ if(destMarker){destMarker.remove();destMarker=null;}
  if(mapEngine){mapEngine.remove();mapEngine=null;}
  $("map").innerHTML="";
 
@@ -384,24 +477,17 @@ function initEngine(){
   mapEngine=new mapboxgl.Map({
    container:"map",
    style:"mapbox://styles/mapbox/satellite-streets-v12",
-   center:currentCoords,zoom:14.2,pitch:72,bearing:-15,antialias:true
+   center:currentCoords,zoom:15.0,pitch:76,bearing:42,antialias:true
   });
   mapEngine.addControl(new mapboxgl.NavigationControl({visualizePitch:true}),"bottom-right");
   mapEngine.on("style.load",()=>{
-   if(!mapEngine.getSource("mapbox-dem")){
-    mapEngine.addSource("mapbox-dem",{type:"raster-dem",url:"mapbox://mapbox.mapbox-terrain-dem-v1",tileSize:512,maxzoom:14});
-   }
+   mapEngine.addSource("mapbox-dem",{type:"raster-dem",url:"mapbox://mapbox.mapbox-terrain-dem-v1",tileSize:512,maxzoom:14});
    applyTerrain();
-   if(!mapEngine.getLayer("sky")){
-    mapEngine.addLayer({id:"sky",type:"sky",paint:{"sky-type":"atmosphere","sky-atmosphere-sun":[0,82],"sky-atmosphere-sun-intensity":12}});
-   }
-   setCarMarker(currentCoords,0);
-   if(routeCoords.length)drawRoute(routeCoords);
+   mapEngine.addLayer({id:"sky",type:"sky",paint:{"sky-type":"atmosphere","sky-atmosphere-sun":[0,80],"sky-atmosphere-sun-intensity":10}});
+   setCarMarker(currentCoords,42);
+   drawRoute(routeCoords);
    renderRadars();
   });
-  bindMapClick();
-  $("engineLabel").textContent="Mapbox 3D";
-  toast("Mapbox Satellite Streets 3D activo");
  }else{
   isMapbox=false;
   mapEngine=new maplibregl.Map({
@@ -414,59 +500,41 @@ function initEngine(){
     },
     layers:[{id:"clarity-layer",type:"raster",source:"clarity"}]
    },
-   center:currentCoords,zoom:14.4,pitch:60,bearing:-15
+   center:currentCoords,zoom:15.0,pitch:64,bearing:42
   });
   mapEngine.addControl(new maplibregl.NavigationControl({showCompass:true}),"bottom-right");
   mapEngine.on("load",()=>{
    applyTerrain();
-   setCarMarker(currentCoords,0);
-   if(routeCoords.length)drawRoute(routeCoords);
+   setCarMarker(currentCoords,42);
+   drawRoute(routeCoords);
    renderRadars();
   });
-  bindMapClick();
-  $("engineLabel").textContent="Clarity (Free)";
-  toast("Clarity activo en Huacachina / Ica");
  }
-}
-
-const projCanvas=$("projCanvas"),pCtx=projCanvas.getContext("2d");
-function resizeProj(){projCanvas.width=projCanvas.clientWidth||innerWidth;projCanvas.height=projCanvas.clientHeight||innerHeight;}
-addEventListener("resize",resizeProj);resizeProj();
-
-function drawProjection(ts){
- const w=projCanvas.width,h=projCanvas.height;
- pCtx.clearRect(0,0,w,h);
- if(!projOn)return;
- const cx=w*0.5,cy=h*0.66,sweep=(ts*0.0005)%1;
- const cone=pCtx.createLinearGradient(cx,cy,cx,h*0.24);
- cone.addColorStop(0,"rgba(0,229,255,.16)");cone.addColorStop(1,"rgba(0,229,255,0)");
- pCtx.fillStyle=cone;
- pCtx.beginPath();pCtx.moveTo(cx-22,cy);pCtx.lineTo(cx-w*0.32,h*0.24);pCtx.lineTo(cx+w*0.32,h*0.24);pCtx.lineTo(cx+22,cy);pCtx.closePath();pCtx.fill();
- const waveY=cy-(h*0.4)*sweep,waveHalf=24+(w*0.28)*sweep;
- pCtx.strokeStyle=`rgba(16,245,160,${(1-sweep)*0.45})`;pCtx.lineWidth=1.8;
- pCtx.beginPath();pCtx.moveTo(cx-waveHalf,waveY);pCtx.lineTo(cx+waveHalf,waveY);pCtx.stroke();
+ mapEngine.on("click",e=>{
+  if(!pinMode)return;
+  customRadars.push({id:"usr-"+Date.now(),name:$("radarNameInput").value.trim()||"Radar ADAS",limit:Number($("radarLimitInput").value)||90,type:$("radarTypeInput").value,coords:[Number(e.lngLat.lng.toFixed(6)),Number(e.lngLat.lat.toFixed(6))]});
+  localStorage.setItem("driveai_adas_radars",JSON.stringify(customRadars));
+  pinMode=false;$("pinRadarBtn").textContent="Marcar en mapa";renderRadars();
+ });
 }
 
 async function fetchEnvironment(){
  try{
   const [elevRes,wxRes]=await Promise.all([
    fetch(`https://api.open-meteo.com/v1/elevation?latitude=${currentCoords[1]}&longitude=${currentCoords[0]}`),
-   fetch(`https://api.open-meteo.com/v1/forecast?latitude=${currentCoords[1]}&longitude=${currentCoords[0]}&current=temperature_2m,wind_speed_10m`)
+   fetch(`https://api.open-meteo.com/v1/forecast?latitude=${currentCoords[1]}&longitude=${currentCoords[0]}&current=temperature_2m`)
   ]);
   const elevData=await elevRes.json(),wxData=await wxRes.json();
   const m=Math.round(elevData?.elevation?.[0]??406);
   $("elevLabel").textContent=`${m} m`;
-  $("regionLabel").textContent=m>=1200?"Sierra":(m<650&&currentCoords[0]>-75.2?"Selva":"Costa");
-  if(wxData?.current){
-   $("weatherLabel").textContent=`${Math.round(wxData.current.temperature_2m)}°C`;
-   $("windLabel").textContent=`${Math.round(wxData.current.wind_speed_10m)} km/h`;
-  }
+  $("regionLabel").textContent=m>=1200?"Sierra":"Costa";
+  if(wxData?.current)$("weatherLabel").textContent=`${Math.round(wxData.current.temperature_2m)}°C`;
  }catch(_){}
 }
 
 async function searchRoute(){
  const q=$("destInput").value.trim();if(!q)return;
- toast("Calculando ruta...");
+ toast("Calculando geometría ADAS...");
  const geo=await (await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q+", Peru"))).json();
  if(!geo.length){toast("Destino no encontrado");return;}
  const end=[+geo[0].lon,+geo[0].lat];
@@ -474,86 +542,80 @@ async function searchRoute(){
  if(!data.routes?.length){toast("Sin ruta");return;}
  const rt=data.routes[0];
  routeCoords=rt.geometry.coordinates;routeMeters=rt.distance;routeSeconds=rt.duration;progress=0;
- drawRoute(routeCoords);setDestMarker(end);
+ drawRoute(routeCoords);
+ await sampleRouteElevations();
  const km=(routeMeters/1000).toFixed(1),min=Math.max(1,Math.round(routeSeconds/60));
- $("routeTitle").textContent=q;$("routeDist").textContent=`${km} km`;
+ $("routeTitle").textContent=`Hacia ${q}`;$("routeDist").textContent=`${km} km`;
  $("routeEta").textContent=`${min} min · ${new Date(Date.now()+routeSeconds*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}`;
- fitRoute(routeCoords);
+ const brg=bearingDeg(routeCoords[0],routeCoords[Math.min(5,routeCoords.length-1)]);
+ mapEngine.flyTo({center:routeCoords[0],zoom:15.4,pitch:isMapbox?76:64,bearing:brg,duration:1000});
  $("drawer").classList.remove("open");
+ toast(`Ruta ADAS cargada: ${km} km`);
 }
 
 function tick(ts){
  requestAnimationFrame(tick);
  const dt=Math.min((ts-(lastTick||ts))/1000,.05);lastTick=ts;
- if(simRunning&&routeCoords.length>1){
-  progress=Math.min(1,progress+dt/45);
-  const idx=Math.min(routeCoords.length-1,Math.floor(progress*(routeCoords.length-1)));
+ if(simRunning&&routeCoords.length>2){
+  progress=Math.min(1,progress+dt/50);
+  const idx=Math.min(routeCoords.length-2,Math.floor(progress*(routeCoords.length-2)));
   const prev=routeCoords[Math.max(0,idx-1)],next=routeCoords[idx];
   currentCoords=next;
-  const brg=bearingDeg(prev,next);speedKmh=88;
+  const brg=bearingDeg(prev,next);speedKmh=84;
   setCarMarker(next,brg);
-  easeToCoords(next,15.6,72,brg);
+  mapEngine.easeTo({center:next,bearing:brg,pitch:isMapbox?76:64,zoom:15.5,duration:220});
   const dirs=["N","NE","E","SE","S","SO","O","NO"];
   $("headingValue").textContent=`RUMBO ${dirs[Math.round(brg/45)%8]} ${Math.round(brg)}°`;
-  fuel=Math.max(0,fuel-dt*.18);$("fuelLabel").textContent=`${Math.round(fuel)}%`;$("fuelInput").value=String(Math.round(fuel));
   renderRadars();
-  if(progress>=1){simRunning=false;speedKmh=0;speak("Ha llegado a su destino.",true);}
+  if(progress>=1){simRunning=false;speedKmh=0;speak("Destino alcanzado.");}
  }
- drawProjection(ts);
+ renderAdasOverlay(ts);
  $("speedValue").textContent=String(speedKmh);
  const pct=Math.round(progress*100);
  $("progressFill").style.width=`${pct}%`;$("progressPct").textContent=`${pct}% recorrido`;
- $("remainingLabel").textContent=`Restante: ${routeMeters>0?((1-progress)*routeMeters/1000).toFixed(1):"--"} km`;
+ $("remainingLabel").textContent=`Restante: ${((1-progress)*routeMeters/1000).toFixed(1)} km`;
 }
 requestAnimationFrame(tick);
 
 initEngine();
+sampleRouteElevations();
 fetchEnvironment();
 
-// Detección automática del GPS real al cargar
 navigator.geolocation?.getCurrentPosition(p=>{
  currentCoords=[p.coords.longitude,p.coords.latitude];
- $("gpsStatus").textContent="GPS ON";
- $("routeTitle").textContent="Mi ubicación actual";
  setCarMarker(currentCoords,0);
- flyToCoords(currentCoords,15.4,70,0);
- fetchEnvironment();
- renderRadars();
- toast("Ubicación GPS real detectada");
+ mapEngine.flyTo({center:currentCoords,zoom:15.4,pitch:isMapbox?76:64});
+ fetchEnvironment();renderRadars();
 });
 
 document.querySelectorAll("[data-city]").forEach(b=>b.onclick=()=>{
  const [lo,la,name]=b.dataset.city.split(",");
  currentCoords=[Number(lo),Number(la)];
- setCarMarker(currentCoords,0);flyToCoords(currentCoords,14.4,70,-15);
- $("routeTitle").textContent=name;fetchEnvironment();renderRadars();toast(`Vista: ${name}`);
+ setCarMarker(currentCoords,35);
+ mapEngine.flyTo({center:currentCoords,zoom:15.2,pitch:isMapbox?76:64,bearing:35,duration:1100});
+ $("routeTitle").textContent=name;fetchEnvironment();renderRadars();
 });
 
-$("applyTokenBtn").onclick=()=>{
- mapboxToken=$("mapboxTokenInput").value.trim();
- localStorage.setItem("driveai_mapbox_token",mapboxToken);
- initEngine();
-};
+$("applyTokenBtn").onclick=()=>{mapboxToken=$("mapboxTokenInput").value.trim();localStorage.setItem("driveai_mapbox_token",mapboxToken);initEngine();};
 $("drawerBtn").onclick=()=>$("drawer").classList.toggle("open");
 $("searchBtn").onclick=searchRoute;
 $("destInput").onkeydown=e=>{if(e.key==="Enter")searchRoute();};
-$("startBtn").onclick=()=>{if(!routeCoords.length){toast("Calcula una ruta primero");$("drawer").classList.add("open");return;}simRunning=true;speak("Iniciando navegación.");};
+$("startBtn").onclick=()=>{simRunning=true;speak("Iniciando telemetría ADAS.");};
 $("stopBtn").onclick=()=>{simRunning=false;speedKmh=0;};
-$("gpsBtn").onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{currentCoords=[p.coords.longitude,p.coords.latitude];$("gpsStatus").textContent="GPS ON";$("routeTitle").textContent="Mi ubicación actual";setCarMarker(currentCoords,0);flyToCoords(currentCoords,15.6,70,0);fetchEnvironment();renderRadars();});
+$("gpsBtn").onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{currentCoords=[p.coords.longitude,p.coords.latitude];setCarMarker(currentCoords,0);mapEngine.flyTo({center:currentCoords,zoom:15.5,pitch:isMapbox?76:64});fetchEnvironment();renderRadars();});
 $("camBtn").onclick=async()=>{
  const v=$("cameraFeed");
  if(!cameraOn){try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});v.srcObject=camStream;v.style.display="block";cameraOn=true;$("camBtn").classList.add("active");}catch(_){toast("Sin acceso a cámara");}}
  else{camStream?.getTracks().forEach(t=>t.stop());v.style.display="none";cameraOn=false;$("camBtn").classList.remove("active");}
 };
 $("terrainBtn").onclick=()=>{terrain3D=!terrain3D;applyTerrain();};
-$("projBtn").onclick=()=>{projOn=!projOn;$("projBtn").classList.toggle("active",projOn);};
+$("adasBtn").onclick=()=>{adasOn=!adasOn;$("adasBtn").classList.toggle("active",adasOn);};
 $("voiceBtn").onclick=()=>{voiceOn=!voiceOn;$("voiceBtn").classList.toggle("active",voiceOn);};
-$("pinRadarBtn").onclick=()=>{pinMode=!pinMode;$("pinRadarBtn").textContent=pinMode?"Toca el mapa...":"Marcar radar en mapa";};
-$("saveRadarBtn").onclick=()=>{customRadars.push({id:"usr-"+Date.now(),name:$("radarNameInput").value.trim()||"Radar",limit:Number($("radarLimitInput").value)||90,type:$("radarTypeInput").value,coords:[...currentCoords],custom:true});localStorage.setItem("driveai_mb_radars",JSON.stringify(customRadars));renderRadars();};
-$("fuelInput").oninput=e=>{fuel=Number(e.target.value);$("fuelLabel").textContent=`${fuel}%`;};
-$("exportBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(customRadars,null,2)],{type:"application/json"}));a.download="radares-peru.json";a.click();};
+$("pinRadarBtn").onclick=()=>{pinMode=!pinMode;$("pinRadarBtn").textContent=pinMode?"Toca el mapa...":"Marcar en mapa";};
+$("saveRadarBtn").onclick=()=>{customRadars.push({id:"usr-"+Date.now(),name:$("radarNameInput").value.trim()||"Radar",limit:Number($("radarLimitInput").value)||90,type:$("radarTypeInput").value,coords:[...currentCoords]});localStorage.setItem("driveai_adas_radars",JSON.stringify(customRadars));renderRadars();};
+$("exportBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(customRadars,null,2)],{type:"application/json"}));a.download="radares-adas.json";a.click();};
 $("importBtn").onclick=()=>$("importFile").click();
-$("importFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{customRadars=[...customRadars,...JSON.parse(r.result)];localStorage.setItem("driveai_mb_radars",JSON.stringify(customRadars));renderRadars();}catch(_){}};r.readAsText(f);};
+$("importFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{customRadars=[...customRadars,...JSON.parse(r.result)];localStorage.setItem("driveai_adas_radars",JSON.stringify(customRadars));renderRadars();}catch(_){}};r.readAsText(f);};
 </script>
 </body>
 </html>
