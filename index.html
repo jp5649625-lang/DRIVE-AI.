@@ -735,7 +735,6 @@ function drawDetectionsAndTerrainRings(){
  const w=arCanvas.width,h=arCanvas.height;
  aCtx.clearRect(0,0,w,h);
 
- // Anillos de contorno/radar suaves sobre el terreno cuando el mapa 3D está visible
  if(!cameraOn&&adasHudOn&&mapEngine){
   const p=mapEngine.project(currentCoords);
   aCtx.save();
@@ -751,16 +750,59 @@ function drawDetectionsAndTerrainRings(){
 
  if(!detections.length)return;
  const threshold=Number($("alertDistInput").value)||12;
+
  detections.forEach(d=>{
   const sx=w/(d.vw||w),sy=h/(d.vh||h);
   const x=d.x*sx,y=d.y*sy,bw=d.w*sx,bh=d.h*sy;
   const danger=d.dist<=threshold;
-  aCtx.strokeStyle=danger?"#f43f5e":"#14f1b8";
-  aCtx.lineWidth=3;aCtx.strokeRect(x,y,bw,bh);
-  aCtx.fillStyle=danger?"rgba(190,18,60,.88)":"rgba(6,24,22,.82)";
-  aCtx.fillRect(x,Math.max(0,y-24),Math.max(110,bw*0.7),24);
-  aCtx.fillStyle="#fff";aCtx.font="700 12px system-ui,sans-serif";
-  aCtx.fillText(`${d.label} · ${d.dist.toFixed(1)} m`,x+6,Math.max(15,y-8));
+  const col=danger?"#f43f5e":"#14f1b8";
+  const pad=Math.min(18,Math.max(10,bw*0.16));
+
+  aCtx.save();
+  // Relleno suave tipo visor AR
+  aCtx.fillStyle=danger?"rgba(244,63,94,.12)":"rgba(20,241,184,.09)";
+  aCtx.fillRect(x,y,bw,bh);
+
+  // Marco fino + esquinas marcadas
+  aCtx.strokeStyle=col;
+  aCtx.lineWidth=1.6;
+  aCtx.strokeRect(x,y,bw,bh);
+
+  aCtx.lineWidth=3.5;
+  // Esquinas superiores
+  aCtx.beginPath();
+  aCtx.moveTo(x,y+pad);aCtx.lineTo(x,y);aCtx.lineTo(x+pad,y);
+  aCtx.moveTo(x+bw-pad,y);aCtx.lineTo(x+bw,y);aCtx.lineTo(x+bw,y+pad);
+  // Esquinas inferiores
+  aCtx.moveTo(x,y+bh-pad);aCtx.lineTo(x,y+bh);aCtx.lineTo(x+pad,y+bh);
+  aCtx.moveTo(x+bw-pad,y+bh);aCtx.lineTo(x+bw,y+bh);aCtx.lineTo(x+bw,y+bh-pad);
+  aCtx.stroke();
+
+  // Línea guía punteada hacia la parte inferior del parabrisas
+  aCtx.setLineDash([6,6]);
+  aCtx.strokeStyle="rgba(20,241,184,.55)";
+  aCtx.lineWidth=1.5;
+  aCtx.beginPath();
+  aCtx.moveTo(x+bw/2,y+bh);
+  aCtx.lineTo(w*0.5,h*0.92);
+  aCtx.stroke();
+  aCtx.setLineDash([]);
+
+  // Etiqueta superior (clase) y distancia debajo del auto como en la captura
+  aCtx.fillStyle=danger?"rgba(190,18,60,.92)":"rgba(13,148,136,.9)";
+  aCtx.fillRect(x,Math.max(0,y-22),Math.min(bw,120),22);
+  aCtx.fillStyle="#fff";
+  aCtx.font="700 11px system-ui,sans-serif";
+  aCtx.fillText(d.label.toUpperCase(),x+6,Math.max(14,y-7));
+
+  const distTxt=`${d.dist.toFixed(1)} m`;
+  aCtx.font="800 14px system-ui,sans-serif";
+  const tw=aCtx.measureText(distTxt).width+14;
+  aCtx.fillStyle="rgba(6,16,24,.82)";
+  aCtx.fillRect(x+(bw-tw)/2,y+bh+4,tw,22);
+  aCtx.fillStyle=col;
+  aCtx.fillText(distTxt,x+(bw-tw)/2+7,y+bh+20);
+  aCtx.restore();
  });
 }
 
