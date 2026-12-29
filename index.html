@@ -389,57 +389,58 @@ function buildCar3DElement(){
  const [c1,c2]=($("carColorSelect")?.value||"#f43f5e,#9f1239").split(",");
  const el=document.createElement("div");
  el.className="car-3d-wrap";
+ el.style.cssText="width:96px;height:96px;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 14px 12px rgba(0,0,0,.78));";
  el.innerHTML=`
- <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+ <svg viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible">
   <defs>
-   <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+   <linearGradient id="hudBody" x1="0%" y1="0%" x2="100%" y2="100%">
     <stop offset="0%" stop-color="${c1}"/>
     <stop offset="55%" stop-color="${c2}"/>
     <stop offset="100%" stop-color="#07131f"/>
    </linearGradient>
-   <linearGradient id="glassGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-    <stop offset="0%" stop-color="#091522"/>
-    <stop offset="50%" stop-color="#1e3a5f"/>
+   <linearGradient id="hudGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+    <stop offset="0%" stop-color="#0b1a2b"/>
+    <stop offset="55%" stop-color="#22496d"/>
     <stop offset="100%" stop-color="#050b14"/>
    </linearGradient>
-   <radialGradient id="beamGrad" cx="50%" cy="100%" r="75%">
-    <stop offset="0%" stop-color="rgba(20,241,184,0.55)"/>
+   <radialGradient id="hudBeam" cx="50%" cy="100%" r="80%">
+    <stop offset="0%" stop-color="rgba(20,241,184,.58)"/>
     <stop offset="100%" stop-color="rgba(20,241,184,0)"/>
    </radialGradient>
   </defs>
-  <!-- Anillos ADAS alrededor del auto -->
-  <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1.3" stroke-dasharray="6 4"/>
-  <circle cx="60" cy="60" r="35" fill="none" stroke="#14f1b8" stroke-width="1.6"/>
-  <!-- Haz frontal -->
-  <polygon points="43,28 28,-4 56,-4" fill="url(#beamGrad)"/>
-  <polygon points="77,28 64,-4 92,-4" fill="url(#beamGrad)"/>
-  <!-- Sombra 3D -->
-  <rect x="37" y="29" width="52" height="72" rx="15" fill="rgba(0,0,0,0.56)"/>
+  <!-- Anillos de radar sobre el asfalto -->
+  <circle cx="70" cy="70" r="56" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="1.2" stroke-dasharray="5 5"/>
+  <circle cx="70" cy="70" r="42" fill="none" stroke="#14f1b8" stroke-width="1.5" stroke-opacity=".85"/>
+  <!-- Cono de luz frontal -->
+  <polygon points="52,36 30,-14 64,-14" fill="url(#hudBeam)"/>
+  <polygon points="88,36 76,-14 110,-14" fill="url(#hudBeam)"/>
+  <!-- Sombra proyectada -->
+  <rect x="46" y="40" width="54" height="76" rx="18" fill="rgba(0,0,0,.55)"/>
   <!-- Ruedas -->
-  <rect x="33" y="34" width="6" height="15" rx="2" fill="#0f172a"/>
-  <rect x="81" y="34" width="6" height="15" rx="2" fill="#0f172a"/>
-  <rect x="33" y="74" width="6" height="16" rx="2" fill="#0f172a"/>
-  <rect x="81" y="74" width="6" height="16" rx="2" fill="#0f172a"/>
-  <!-- Carrocería 3D -->
-  <rect x="36" y="24" width="48" height="74" rx="14" fill="url(#bodyGrad)" stroke="#ffffff" stroke-width="1.6"/>
-  <path d="M45 28 L48 45 M75 28 L72 45" stroke="rgba(255,255,255,0.45)" stroke-width="1.4" stroke-linecap="round"/>
-  <path d="M41 45 Q60 40 79 45 L75 58 Q60 55 45 58 Z" fill="url(#glassGrad)" stroke="rgba(255,255,255,0.35)" stroke-width="1"/>
-  <rect x="44" y="57" width="32" height="23" rx="6" fill="url(#bodyGrad)" stroke="rgba(255,255,255,0.5)" stroke-width="1.2"/>
-  <rect x="47" y="60" width="26" height="17" rx="4" fill="#0b192c" opacity="0.82"/>
-  <polygon points="36,48 29,51 36,53" fill="${c1}"/>
-  <polygon points="84,48 91,51 84,53" fill="${c1}"/>
-  <path d="M45 80 Q60 83 75 80 L78 89 Q60 92 42 89 Z" fill="url(#glassGrad)"/>
-  <path d="M39 28 Q45 24 51 27" stroke="#ffffff" stroke-width="3" stroke-linecap="round" fill="none"/>
-  <path d="M69 27 Q75 24 81 28" stroke="#ffffff" stroke-width="3" stroke-linecap="round" fill="none"/>
-  <rect x="39" y="94" width="13" height="3.2" rx="1.5" fill="#ff2a55"/>
-  <rect x="68" y="94" width="13" height="3.2" rx="1.5" fill="#ff2a55"/>
+  <rect x="41" y="44" width="7" height="17" rx="2.5" fill="#0f172a"/>
+  <rect x="92" y="44" width="7" height="17" rx="2.5" fill="#0f172a"/>
+  <rect x="41" y="84" width="7" height="17" rx="2.5" fill="#0f172a"/>
+  <rect x="92" y="84" width="7" height="17" rx="2.5" fill="#0f172a"/>
+  <!-- Carrocería -->
+  <rect x="45" y="34" width="50" height="80" rx="16" fill="url(#hudBody)" stroke="#ffffff" stroke-width="1.8"/>
+  <!-- Reflejo de capó -->
+  <path d="M55 39 L58 58 M85 39 L82 58" stroke="rgba(255,255,255,.45)" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- Parabrisas -->
+  <path d="M50 58 Q70 52 90 58 L86 72 Q70 68 54 72 Z" fill="url(#hudGlass)" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+  <!-- Techo panorámico -->
+  <rect x="53" y="71" width="34" height="24" rx="7" fill="url(#hudBody)" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+  <rect x="57" y="75" width="26" height="16" rx="4.5" fill="#091522" opacity=".82"/>
+  <!-- Espejos -->
+  <polygon points="45,60 37,63 45,66" fill="${c1}"/>
+  <polygon points="95,60 103,63 95,66" fill="${c1}"/>
+  <!-- Luneta trasera -->
+  <path d="M54 95 Q70 99 86 95 L89 105 Q70 109 51 105 Z" fill="url(#hudGlass)"/>
+  <!-- Faros LED y pilotos -->
+  <path d="M48 39 Q55 35 62 38" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+  <path d="M78 38 Q85 35 92 39" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+  <rect x="49" y="109" width="15" height="3.5" rx="1.6" fill="#ff2a55"/>
+  <rect x="76" y="109" width="15" height="3.5" rx="1.6" fill="#ff2a55"/>
  </svg>`;
- return el;
-}
-
-function makePinEl(color,size=16){
- const el=document.createElement("div");
- el.style.cssText=`width:${size}px;height:${size}px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 0 14px ${color}`;
  return el;
 }
 
@@ -451,7 +452,7 @@ function syncCarMarker(rebuild=false){
   carMarker=new Lib.Marker({
    element:buildCar3DElement(),
    rotationAlignment:"map",
-   pitchAlignment:"viewport"
+   pitchAlignment:"map"
   }).setLngLat(currentCoords).setRotation(headingDeg).addTo(mapEngine);
  }else{
   carMarker.setLngLat(currentCoords);
