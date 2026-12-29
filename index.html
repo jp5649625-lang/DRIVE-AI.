@@ -150,7 +150,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111a;col
 <aside class="steps-panel">
  <div class="route-banner">
   <strong id="etaMain">Listo</strong>
-  <span id="etaSub">Di "dónde hay un grifo"</span>
+  <span id="etaSub">Pregunta por voz o escribe</span>
  </div>
  <div class="step-item"><div class="step-arrow">🎙</div><div><b>Comandos</b><small>"clima", "hora", "cuánto falta"</small></div></div>
  <div class="step-item"><div class="step-arrow">🚗</div><div><b>IA Autos</b><small id="aiDetLabel">Inactiva</small></div></div>
@@ -205,6 +205,8 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111a;col
   <button class="btn primary" id="searchBtn">Calcular ruta</button>
  </div>
  <div class="form-row">
+  <input id="askInput" placeholder="Preguntar algo (ej. ¿qué es un eclipse? o clima)">
+  <button class="btn primary" id="askBtn">Preguntar</button>
   <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px">
    Alerta cercanía (m)
    <input id="alertDistInput" type="number" min="4" max="40" value="12">
@@ -240,7 +242,7 @@ const VEHICLE_CLASSES=new Set(["car","truck","bus","motorcycle"]);
 
 let currentCoords=[...ORIGIN],routeCoords=[],routeMeters=0,routeSeconds=0,progress=0,speedKmh=0;
 let simRunning=false,cameraOn=false,camStream=null,aiOn=false,aiModel=null,detections=[];
-let micOn=false,recognition=null,lastTick=0,lastAlertVoice=0,lastAiRun=0,gpsWatchId=null;
+let micOn=false,recognition=null,speakingLock=false,lastTick=0,lastAlertVoice=0,lastAiRun=0,gpsWatchId=null;
 let mapEngine=null,isMapbox=false,fuelMarkers=[],stationsCache=[];
 let mapboxToken=localStorage.getItem("driveai_mapbox_token")||"";
 $("mapboxTokenInput").value=mapboxToken;
@@ -248,8 +250,21 @@ $("mapboxTokenInput").value=mapboxToken;
 function speak(msg){
  if(!("speechSynthesis" in window))return;
  speechSynthesis.cancel();
- const u=new SpeechSynthesisUtterance(msg);u.lang="es-PE";speechSynthesis.speak(u);
+ speakingLock=true;
+ try{recognition?.stop();}catch(_){}
+ const u=new SpeechSynthesisUtterance(msg);
+ u.lang="es-PE";
+ const unlock=()=>{
+  setTimeout(()=>{
+   speakingLock=false;
+   if(micOn){try{recognition?.start();}catch(_){}}
+  },1200);
+ };
+ u.onend=unlock;
+ u.onerror=unlock;
+ speechSynthesis.speak(u);
 }
+
 function haversineKm(a,b){
  const R=6371,r=d=>d*Math.PI/180;
  const h=Math.sin(r(b[1]-a[1])/2)**2+Math.cos(r(a[1]))*Math.cos(r(b[1]))*Math.sin(r(b[0]-a[0])/2)**2;
@@ -258,12 +273,10 @@ function haversineKm(a,b){
 function updateNetworkSensor(){$("sNet").textContent=navigator.onLine?"ONLINE":"OFFLINE";}
 addEventListener("online",updateNetworkSensor);addEventListener("offline",updateNetworkSensor);updateNetworkSensor();
 
-/* SENSORES REALES: ORIENTACIÓN / BRÚJULA */
 addEventListener("deviceorientation",e=>{
  if(typeof e.alpha==="number")$("sOrient").textContent=`${Math.round(e.alpha)}°`;
 });
 
-/* SENSORES REALES: GPS */
 function startGpsWatch(){
  if(!navigator.geolocation){$("sGps").textContent="N/D";return;}
  if(gpsWatchId!==null)navigator.geolocation.clearWatch(gpsWatchId);
@@ -277,7 +290,6 @@ function startGpsWatch(){
  },()=>{$("sGps").textContent="DENEGADO";},{enableHighAccuracy:true,maximumAge:3000});
 }
 
-/* MAPA SATELITAL 3D */
 function initMap(){
  if(mapEngine){mapEngine.remove();mapEngine=null;}
  $("map").innerHTML="";
@@ -298,7 +310,6 @@ function initMap(){
  }
 }
 
-/* CÁMARA + IA COCO-SSD REAL */
 async function toggleCamera(){
  const v=$("cameraFeed");
  if(!cameraOn){
@@ -365,7 +376,6 @@ async function runDetection(ts){
  }
 }
 
-/* CANVAS DE CAJAS REALES */
 const arCanvas=$("arCanvas"),aCtx=arCanvas.getContext("2d");
 function resizeAr(){arCanvas.width=arCanvas.clientWidth||innerWidth;arCanvas.height=arCanvas.clientHeight||innerHeight;}
 addEventListener("resize",resizeAr);resizeAr();
@@ -388,7 +398,6 @@ function drawDetections(){
  });
 }
 
-/* CLIMA, RUTA Y GRIFOS REALES (OPEN-METEO, OSRM, OVERPASS) */
 async function fetchEnv(){
  try{
   const [eRes,wRes]=await Promise.all([
@@ -455,23 +464,56 @@ async function searchRoute(customDest){
  speak(`Ruta a ${q}: ${km} kilómetros.`);
 }
 
-/* COMANDOS DE VOZ EN ESPAÑOL */
+async function askGeneralQuestion(question){
+ const q=question.trim();if(!q)return;
+ $("lastVoiceText").textContent="Pregunta: "+q;
+ toast("Consultando...");
+ try{
+  const clean=encodeURIComponent(q.replace(/^(que es|quien es|dime|explicame|cuanto mide)\s+/i,""));
+  const res=await fetch(`https://es.wikipedia.org/api/rest_v1/page/summary/${clean}`);
+  if(res.ok){
+   const data=await res.json();
+   if(data.extract){
+    const shortAns=data.extract.split(". ").slice(0,2).join(". ");
+    toast(shortAns);speak(shortAns);return;
+   }
+  }
+ }catch(_){}
+ try{
+  const sRes=await fetch(`https://es.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=1&namespace=0&format=json&origin=*`);
+  const sData=await sRes.json();
+  const title=sData?.[1]?.[0];
+  if(title){
+   const sumRes=await fetch(`https://es.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
+   const sum=await sumRes.json();
+   if(sum.extract){
+    const shortAns=sum.extract.split(". ").slice(0,2).join(". ");
+    toast(shortAns);speak(shortAns);return;
+   }
+  }
+ }catch(_){}
+ speak("No encontré una respuesta rápida para esa pregunta.");
+}
+
 async function handleVoiceCommand(text){
- const cmd=text.toLowerCase().trim();
- $("lastVoiceText").textContent=cmd;
- if(cmd.includes("grifo")||cmd.includes("gasolina")||cmd.includes("combustible")){
-  $("drawer").classList.add("open");
-  await findFuelStations(true);return;
+ if(speakingLock)return;
+ const raw=text.trim();
+ const cmd=raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[¿?¡!.,]/g,"").trim();
+ $("lastVoiceText").textContent=raw;
+ if(cmd.length<2)return;
+
+ if(/\b(grifo|gasolina|combustible|servicentro)\b/.test(cmd)&&/\b(cerca|donde|hay|buscar)\b/.test(cmd)){
+  $("drawer").classList.add("open");await findFuelStations(true);return;
  }
- if(cmd.includes("clima")||cmd.includes("temperatura")||cmd.includes("calor")){
+ if(/\b(clima|temperatura|calor|frio)\b/.test(cmd)){
   const temp=await fetchEnv();
-  speak(temp!=null?`La temperatura actual es de ${Math.round(temp)} grados.`:`No pude leer el clima.`);return;
+  speak(temp!=null?`La temperatura actual es de ${Math.round(temp)} grados.`:"No pude leer el clima.");return;
  }
- if(cmd.includes("hora")){
+ if(/\b(hora|reloj)\b/.test(cmd)){
   const now=new Date().toLocaleTimeString("es-PE",{hour:"2-digit",minute:"2-digit"});
   speak(`Son las ${now}.`);return;
  }
- if(cmd.includes("cuánto falta")||cmd.includes("cuanto falta")||cmd.includes("distancia")||cmd.includes("destino")){
+ if(/\b(cuanto falta|faltan|distancia|destino)\b/.test(cmd)){
   if(routeMeters>0){
    const remKm=((1-progress)*routeMeters/1000).toFixed(1);
    const remMin=Math.max(1,Math.round((1-progress)*routeSeconds/60));
@@ -479,20 +521,20 @@ async function handleVoiceCommand(text){
   }else speak("Aún no tienes un destino activo.");
   return;
  }
- if(cmd.includes("activar cámara")||cmd.includes("activar camara")||cmd.includes("encender cámara")){
+ if(/(activar|encender|prender|abre).*(camara|video)/.test(cmd)){
   if(!cameraOn)await toggleCamera();speak("Cámara activada.");return;
  }
- if(cmd.includes("apagar cámara")||cmd.includes("apagar camara")){
+ if(/(apagar|cerrar|quitar|desactivar).*(camara|video)/.test(cmd)){
   if(cameraOn)await toggleCamera();speak("Cámara apagada.");return;
  }
- if(cmd.includes("iniciar")||cmd.includes("empezar")){simRunning=true;speak("Iniciando ruta.");return;}
- if(cmd.includes("detener")||cmd.includes("parar")){simRunning=false;speedKmh=0;speak("Detenido.");return;}
- if(cmd.includes("menú")||cmd.includes("menu")){$("drawer").classList.toggle("open");return;}
- if(cmd.startsWith("ir a ")||cmd.startsWith("llevar a ")){
-  const dest=cmd.replace(/^(ir a|llevar a)\s+/,"");
-  await searchRoute(dest);return;
- }
- speak("Comando no reconocido. Puedes preguntar el clima, la hora, cuánto falta o dónde hay un grifo.");
+ if(/\b(iniciar|empezar|arrancar)\b/.test(cmd)){simRunning=true;speak("Iniciando ruta.");return;}
+ if(/\b(detener|parar|pausar)\b/.test(cmd)){simRunning=false;speedKmh=0;speak("Detenido.");return;}
+ if(/\b(menu|ajustes|buscar)\b/.test(cmd)){$("drawer").classList.toggle("open");return;}
+
+ const destMatch=cmd.match(/^(?:ir a|llevar a|ruta a|navegar a)\s+(.+)/);
+ if(destMatch){await searchRoute(destMatch[1].trim());return;}
+
+ await askGeneralQuestion(raw);
 }
 
 function toggleMic(){
@@ -500,12 +542,16 @@ function toggleMic(){
  if(!SR){toast("Tu navegador no soporta reconocimiento de voz");$("sMic").textContent="N/D";return;}
  if(!micOn){
   recognition=new SR();recognition.lang="es-PE";recognition.interimResults=false;recognition.continuous=true;
-  recognition.onresult=e=>{const txt=e.results[e.results.length-1][0].transcript;handleVoiceCommand(txt);};
+  recognition.onresult=e=>{
+   if(speakingLock)return;
+   const txt=e.results[e.results.length-1][0].transcript;
+   handleVoiceCommand(txt);
+  };
   recognition.onerror=()=>{$("sMic").textContent="ERROR";};
-  recognition.onend=()=>{if(micOn)try{recognition.start();}catch(_){}};
+  recognition.onend=()=>{if(micOn&&!speakingLock)try{recognition.start();}catch(_){}};
   recognition.start();micOn=true;
   $("micBtn").classList.add("listen");$("sMic").textContent="ESCUCHANDO";
-  toast("Micrófono activo · Habla en español");
+  toast("Micrófono activo · Habla o pregunta");
  }else{
   micOn=false;recognition?.stop();
   $("micBtn").classList.remove("listen");$("sMic").textContent="OFF";
@@ -547,6 +593,8 @@ $("fuelBtn").onclick=()=>findFuelStations(true);
 $("findFuelBtn").onclick=()=>findFuelStations(true);
 $("searchBtn").onclick=()=>searchRoute();
 $("destInput").onkeydown=e=>{if(e.key==="Enter")searchRoute();};
+$("askBtn").onclick=()=>askGeneralQuestion($("askInput").value);
+$("askInput").onkeydown=e=>{if(e.key==="Enter")askGeneralQuestion($("askInput").value);};
 $("startBtn").onclick=()=>{simRunning=true;speak("Iniciando ruta.");};
 $("stopBtn").onclick=()=>{simRunning=false;speedKmh=0;};
 </script>
