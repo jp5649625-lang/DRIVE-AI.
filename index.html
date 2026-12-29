@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — AR HUD &amp; Satélite 3D</title>
+<title>DRIVE AI — AR HUD, IA Vehicular &amp; Voz</title>
 <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
@@ -11,69 +11,19 @@
 :root{
  --ar:#14f1b8;
  --ar-dim:rgba(20,241,184,.22);
- --cyan:#00e5ff;
+ --amber:#f59e0b;
  --rose:#f43f5e;
- --glass:rgba(8,18,28,.72);
+ --glass:rgba(8,18,28,.76);
  --line:rgba(20,241,184,.36);
  --text:#f4fbfb;
  --muted:#9ec2c6;
 }
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b11;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111a;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
 
 #map{position:fixed;inset:0;width:100%;height:100%;z-index:1}
-#cameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:2;background:#04090f}
+#cameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:2;background:transparent}
 #arCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 
-/* PANEL IZQUIERDO ESTILO STRADVISION */
-.steps-panel{
- position:fixed;left:18px;top:76px;z-index:15;width:236px;display:flex;flex-direction:column;gap:7px;pointer-events:none;
-}
-.route-banner{
- padding:10px 12px;border-radius:10px;background:rgba(16,185,129,.26);
- border:1px solid rgba(52,211,153,.65);backdrop-filter:blur(10px);
-}
-.route-banner strong{display:block;font-size:15px;letter-spacing:.4px}
-.route-banner span{font-size:11px;color:#d1fae5}
-.step-item{
- display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;
- background:rgba(8,20,28,.66);border:1px solid rgba(20,241,184,.22);backdrop-filter:blur(8px);
-}
-.step-arrow{font-size:18px;color:var(--ar);font-weight:900;width:22px;text-align:center}
-.step-item b{display:block;font-size:12px}
-.step-item small{font-size:10px;color:var(--muted)}
-
-/* HUD CENTRAL INFERIOR (VELOCIDAD, LÍMITE, GIRO) */
-.hud-center{
- position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:15;
- display:flex;align-items:center;gap:22px;padding:10px 22px;border-radius:14px;
- background:rgba(6,16,24,.72);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);
- pointer-events:none;
-}
-.hud-turn{text-align:center}
-.hud-turn b{display:block;font-size:20px;color:var(--ar)}
-.hud-turn small{font-size:11px;color:var(--muted)}
-.hud-speed{text-align:center}
-.hud-speed strong{font-size:38px;font-weight:900;line-height:1;color:#fff}
-.hud-speed span{display:block;font-size:10px;color:var(--muted);letter-spacing:1px}
-.limit-sign{
- width:46px;height:46px;border-radius:50%;background:#fff;border:5px solid var(--rose);
- color:#0b1320;display:grid;place-items:center;font-weight:900;font-size:16px;position:relative;
-}
-.limit-sign small{
- position:absolute;bottom:-15px;background:rgba(0,0,0,.78);color:#fff;
- padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700;
-}
-
-/* MINIMAPA EN ESQUINA SUPERIOR DERECHA */
-.minimap-box{
- position:fixed;right:14px;top:74px;z-index:15;width:210px;height:132px;
- border-radius:12px;overflow:hidden;border:1px solid var(--line);
- background:rgba(5,12,18,.88);box-shadow:0 12px 28px rgba(0,0,0,.5);display:none;
-}
-.minimap-box.open{display:block}
-#miniMap{width:100%;height:100%}
-
-/* BARRA SUPERIOR */
 .topbar{
  position:fixed;top:12px;left:14px;right:14px;z-index:20;
  display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;pointer-events:none;
@@ -92,16 +42,69 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b11;col
 .telemetry{display:flex;gap:14px;padding:8px 14px;font-size:12px}
 .telemetry small{display:block;font-size:9px;color:var(--muted)}
 
-/* RIEL IZQUIERDO */
-.rail-left{position:fixed;left:14px;top:248px;z-index:20;display:flex;flex-direction:column;gap:7px}
+.steps-panel{
+ position:fixed;left:18px;top:76px;z-index:15;width:236px;display:flex;flex-direction:column;gap:7px;pointer-events:none;
+}
+.route-banner{padding:10px 12px;border-radius:10px;background:rgba(16,185,129,.34);border:1px solid rgba(52,211,153,.75)}
+.route-banner strong{display:block;font-size:15px}
+.route-banner span{font-size:11px;color:#d1fae5}
+.step-item{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;background:rgba(8,20,28,.76);border:1px solid rgba(20,241,184,.25)}
+.step-arrow{font-size:18px;color:var(--ar);font-weight:900;width:22px;text-align:center}
+.step-item b{display:block;font-size:12px}
+.step-item small{font-size:10px;color:var(--muted)}
+
+.sensors-panel{
+ position:fixed;right:14px;top:76px;z-index:15;width:236px;padding:10px 12px;
+ font-size:11px;display:flex;flex-direction:column;gap:5px;pointer-events:none;
+}
+.sensors-panel strong{font-size:12px;color:var(--ar);letter-spacing:.6px}
+.s-row{display:flex;justify-content:space-between;gap:8px;border-top:1px solid rgba(255,255,255,.1);padding-top:4px}
+.s-row span{color:var(--muted)}
+
+.rail-left{position:fixed;left:14px;top:256px;z-index:20;display:flex;flex-direction:column;gap:7px}
 .tool-btn{
  width:40px;height:40px;border-radius:10px;border:1px solid var(--line);
- background:rgba(6,16,24,.88);color:var(--text);font-size:13px;font-weight:800;cursor:pointer;
+ background:rgba(6,16,24,.9);color:var(--text);font-size:12px;font-weight:800;cursor:pointer;
  display:grid;place-items:center;
 }
 .tool-btn.active{border-color:var(--ar);color:var(--ar);box-shadow:0 0 14px var(--ar-dim)}
+.tool-btn.listen{border-color:var(--amber);color:var(--amber);box-shadow:0 0 16px rgba(245,158,11,.35)}
 
-/* DOCK INFERIOR */
+.hud-center{
+ position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:15;
+ display:flex;align-items:center;gap:22px;padding:10px 22px;border-radius:14px;
+ background:rgba(6,16,24,.82);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(10px);
+ pointer-events:none;
+}
+.hud-turn{text-align:center}
+.hud-turn b{display:block;font-size:18px;color:var(--ar)}
+.hud-turn small{font-size:11px;color:var(--muted)}
+.hud-speed{text-align:center}
+.hud-speed strong{font-size:38px;font-weight:900;line-height:1;color:#fff}
+.hud-speed span{display:block;font-size:10px;color:var(--muted);letter-spacing:1px}
+.limit-sign{
+ width:46px;height:46px;border-radius:50%;background:#fff;border:5px solid var(--rose);
+ color:#0b1320;display:grid;place-items:center;font-weight:900;font-size:16px;position:relative;
+}
+.limit-sign small{position:absolute;bottom:-15px;background:rgba(0,0,0,.84);color:#fff;padding:1px 5px;border-radius:4px;font-size:9px;font-weight:700}
+
+.prox-banner{
+ position:fixed;left:50%;top:114px;transform:translateX(-50%);z-index:24;
+ padding:7px 16px;border-radius:999px;background:rgba(190,18,60,.92);border:1px solid #fda4af;
+ color:#fff;font-size:13px;font-weight:800;display:none;box-shadow:0 8px 24px rgba(244,63,94,.45);
+}
+
+.drawer{
+ position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:30;
+ width:min(900px,94vw);max-height:64vh;overflow:auto;display:none;padding:14px;
+}
+.drawer.open{display:block}
+.city-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px}
+.drawer input,.drawer select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#07121a;color:var(--text);font-size:12px}
+.station-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.station-card{padding:8px 10px;border-radius:8px;background:rgba(12,28,38,.88);border:1px solid rgba(20,241,184,.22);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+
 .dock{
  position:fixed;left:14px;right:14px;bottom:14px;z-index:20;
  display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;
@@ -109,29 +112,14 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b11;col
 .dock-meta{font-size:12px;color:var(--muted)}
 .dock-meta b{color:#fff}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
-.btn{
- padding:8px 13px;border-radius:8px;border:1px solid var(--line);
- background:rgba(12,28,38,.9);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;
-}
+.btn{padding:8px 13px;border-radius:8px;border:1px solid var(--line);background:rgba(12,28,38,.9);color:var(--text);font-size:12px;font-weight:700;cursor:pointer}
 .btn.primary{background:#0d9488;border-color:var(--ar)}
 .btn.danger{background:#9f1239;border-color:#fb7185}
+.toast{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(6,16,24,.9);border:1px solid var(--line);font-size:11px}
 
-/* DRAWER */
-.drawer{
- position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:30;
- width:min(860px,94vw);max-height:62vh;overflow:auto;display:none;padding:14px;
-}
-.drawer.open{display:block}
-.city-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px}
-.drawer input,.drawer select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#07121a;color:var(--text);font-size:12px}
-.toast{
- position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:25;
- padding:4px 12px;border-radius:999px;background:rgba(6,16,24,.88);border:1px solid var(--line);font-size:11px;
-}
 @media(max-width:900px){
  .topbar{grid-template-columns:1fr;gap:6px}
- .steps-panel{display:none}
+ .steps-panel,.sensors-panel{display:none}
  .hud-center{bottom:118px;gap:14px;padding:8px 14px}
 }
 </style>
@@ -141,12 +129,13 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b11;col
 <div id="map"></div>
 <video id="cameraFeed" autoplay playsinline muted></video>
 <canvas id="arCanvas"></canvas>
-<div class="toast" id="statusToast">AR HUD listo · Huacachina / Ica</div>
+<div class="prox-banner" id="proxBanner">⚠ VEHÍCULO MUY CERCA</div>
+<div class="toast" id="statusToast">DRIVE AI listo · Sensores y comandos de voz</div>
 
 <header class="topbar">
  <div class="panel brand">
   <div class="brand-dot"></div>
-  <div><strong>DRIVE AI</strong><span>AR HUD &amp; 3D</span></div>
+  <div><strong>DRIVE AI</strong><span>IA Vehicular &amp; Voz</span></div>
  </div>
  <div class="panel nav-top">
   <strong id="routeTitle">Huacachina · Ica</strong>
@@ -158,35 +147,39 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b11;col
  </div>
 </header>
 
-<aside class="steps-panel" id="stepsPanel">
+<aside class="steps-panel">
  <div class="route-banner">
-  <strong id="etaMain">4hr 38min</strong>
-  <span id="etaSub">Ruta activa · Guía AR</span>
+  <strong id="etaMain">Listo</strong>
+  <span id="etaSub">Di "dónde hay un grifo"</span>
  </div>
- <div class="step-item"><div class="step-arrow">↱</div><div><b>850 m</b><small>Carril central</small></div></div>
- <div class="step-item"><div class="step-arrow">↰</div><div><b>700 m</b><small>Preparar giro</small></div></div>
- <div class="step-item"><div class="step-arrow">↑</div><div><b>560 m</b><small>Mantener vía</small></div></div>
- <div class="step-item"><div class="step-arrow">↰</div><div><b>340 m</b><small>Desvío lateral</small></div></div>
- <div class="step-item"><div class="step-arrow">↶</div><div><b>10 m</b><small>Maniobra próxima</small></div></div>
+ <div class="step-item"><div class="step-arrow">🎙</div><div><b>Comandos</b><small>"clima", "hora", "cuánto falta"</small></div></div>
+ <div class="step-item"><div class="step-arrow">🚗</div><div><b>IA Autos</b><small id="aiDetLabel">Inactiva</small></div></div>
+ <div class="step-item"><div class="step-arrow">⛽</div><div><b>Grifos</b><small id="fuelStationsCount">Sin buscar</small></div></div>
+</aside>
+
+<aside class="panel sensors-panel">
+ <strong>SENSORES ACTIVOS</strong>
+ <div class="s-row"><span>GPS</span><b id="sGps">N/D</b></div>
+ <div class="s-row"><span>Cámara</span><b id="sCam">OFF</b></div>
+ <div class="s-row"><span>IA COCO-SSD</span><b id="sAi">OFF</b></div>
+ <div class="s-row"><span>Brújula</span><b id="sOrient">N/D</b></div>
+ <div class="s-row"><span>Micrófono</span><b id="sMic">OFF</b></div>
+ <div class="s-row"><span>Red</span><b id="sNet">ONLINE</b></div>
 </aside>
 
 <aside class="rail-left">
- <button class="tool-btn active" id="drawerBtn" title="Buscar, token y ajustes">☰</button>
- <button class="tool-btn active" id="camBtn" title="Cámara AR real">📷</button>
- <button class="tool-btn active" id="arOverlayBtn" title="Carriles y cajas AR">AR</button>
- <button class="tool-btn" id="miniBtn" title="Minimapa 3D">🗺</button>
+ <button class="tool-btn active" id="drawerBtn" title="Menú, destino y grifos">☰</button>
+ <button class="tool-btn" id="camBtn" title="Cámara trasera real">📷</button>
+ <button class="tool-btn" id="aiBtn" title="Detección real de autos">AI</button>
+ <button class="tool-btn" id="micBtn" title="Comando de voz">🎙</button>
  <button class="tool-btn" id="gpsBtn" title="GPS real">◎</button>
- <button class="tool-btn" id="voiceBtn" title="Voz">🔊</button>
+ <button class="tool-btn" id="fuelBtn" title="Buscar grifos cercanos">⛽</button>
 </aside>
-
-<div class="minimap-box" id="miniBox">
- <div id="miniMap"></div>
-</div>
 
 <div class="hud-center">
  <div class="hud-turn">
-  <b id="hudTurnArrow">↱ 75m</b>
-  <small id="hudTurnText">Siguiente giro</small>
+  <b id="hudTurnArrow">🎙 LISTO</b>
+  <small id="hudTurnText">Comando de voz</small>
  </div>
  <div class="hud-speed">
   <strong id="speedValue">0</strong>
@@ -194,7 +187,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b11;col
  </div>
  <div class="limit-sign">
   <span id="limitVal">90</span>
-  <small id="radarDistMini">Radar</small>
+  <small id="closestDistMini">-- m</small>
  </div>
 </div>
 
@@ -202,33 +195,32 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b11;col
  <div class="city-bar">
   <button class="btn" data-city="-75.7626,-14.0875,Huacachina Ica">Huacachina</button>
   <button class="btn" data-city="-75.7286,-14.0678,Ica Centro">Ica Centro</button>
-  <button class="btn" data-city="-76.2504,-13.8333,Paracas">Paracas</button>
+  <button class="btn" data-city="-76.228,-13.862,Antillas Paracas">Antillas Paracas</button>
   <button class="btn" data-city="-77.0303,-12.1211,Miraflores Lima">Miraflores</button>
  </div>
  <div class="form-row">
   <input id="mapboxTokenInput" placeholder="Token Mapbox (pk.eyJ1...) opcional">
   <button class="btn primary" id="applyTokenBtn">Activar Mapbox 3D</button>
-  <input id="destInput" placeholder="Destino en Perú (ej. Lima, Nazca, Cusco)">
+  <input id="destInput" placeholder="Destino en Perú (ej. Lima, Paracas, Nazca)">
   <button class="btn primary" id="searchBtn">Calcular ruta</button>
  </div>
  <div class="form-row">
   <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px">
-   Distancia objetivo (m)
-   <input id="targetDistInput" type="range" min="8" max="60" value="21">
+   Alerta cercanía (m)
+   <input id="alertDistInput" type="number" min="4" max="40" value="12">
   </label>
-  <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px">
-   Límite vía
-   <select id="limitSelect">
-    <option value="50">50</option><option value="60">60</option><option value="80">80</option>
-    <option value="90" selected>90</option><option value="100">100</option>
-   </select>
-  </label>
+  <select id="limitSelect">
+   <option value="50">50 km/h</option><option value="60">60 km/h</option><option value="80">80 km/h</option>
+   <option value="90" selected>90 km/h</option><option value="100">100 km/h</option>
+  </select>
+  <button class="btn" id="findFuelBtn">Buscar grifos cerca</button>
  </div>
+ <div class="station-list" id="stationList"></div>
 </section>
 
 <footer class="panel dock">
  <div class="dock-meta">
-  Progreso: <b id="pctLabel">0%</b> · Restante: <b id="remLabel">--</b> · <span id="camStatus">Cámara: OFF</span>
+  Estado: <b id="dockState">Mapa 3D</b> · Restante: <b id="remLabel">--</b> · Última voz: <span id="lastVoiceText">—</span>
  </div>
  <div class="actions">
   <button class="btn primary" id="startBtn">▶ Iniciar</button>
@@ -238,150 +230,286 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b11;col
 
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const toast=t=>{$("statusToast").textContent=t;};
 const ORIGIN=[-75.7626,-14.0875];
+const VEHICLE_CLASSES=new Set(["car","truck","bus","motorcycle"]);
+
 let currentCoords=[...ORIGIN],routeCoords=[],routeMeters=0,routeSeconds=0,progress=0,speedKmh=0;
-let simRunning=false,cameraOn=false,camStream=null,arOverlayOn=true,voiceOn=false,lastTick=0;
-let mapEngine=null,miniEngine=null,isMapbox=false;
+let simRunning=false,cameraOn=false,camStream=null,aiOn=false,aiModel=null,detections=[];
+let micOn=false,recognition=null,lastTick=0,lastAlertVoice=0,lastAiRun=0,gpsWatchId=null;
+let mapEngine=null,isMapbox=false,fuelMarkers=[],stationsCache=[];
 let mapboxToken=localStorage.getItem("driveai_mapbox_token")||"";
 $("mapboxTokenInput").value=mapboxToken;
 
 function speak(msg){
- if(!voiceOn||!("speechSynthesis" in window))return;
+ if(!("speechSynthesis" in window))return;
  speechSynthesis.cancel();
- const u=new SpeechSynthesisUtterance(msg);u.lang="es-ES";speechSynthesis.speak(u);
+ const u=new SpeechSynthesisUtterance(msg);u.lang="es-PE";speechSynthesis.speak(u);
+}
+function haversineKm(a,b){
+ const R=6371,r=d=>d*Math.PI/180;
+ const h=Math.sin(r(b[1]-a[1])/2)**2+Math.cos(r(a[1]))*Math.cos(r(b[1]))*Math.sin(r(b[0]-a[0])/2)**2;
+ return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+function updateNetworkSensor(){$("sNet").textContent=navigator.onLine?"ONLINE":"OFFLINE";}
+addEventListener("online",updateNetworkSensor);addEventListener("offline",updateNetworkSensor);updateNetworkSensor();
+
+/* SENSORES REALES: ORIENTACIÓN / BRÚJULA */
+addEventListener("deviceorientation",e=>{
+ if(typeof e.alpha==="number")$("sOrient").textContent=`${Math.round(e.alpha)}°`;
+});
+
+/* SENSORES REALES: GPS */
+function startGpsWatch(){
+ if(!navigator.geolocation){$("sGps").textContent="N/D";return;}
+ if(gpsWatchId!==null)navigator.geolocation.clearWatch(gpsWatchId);
+ gpsWatchId=navigator.geolocation.watchPosition(p=>{
+  currentCoords=[p.coords.longitude,p.coords.latitude];
+  $("sGps").textContent=`±${Math.round(p.coords.accuracy)}m`;
+  if(typeof p.coords.speed==="number"&&!Number.isNaN(p.coords.speed)&&p.coords.speed>=0){
+   speedKmh=Math.round(p.coords.speed*3.6);
+  }
+  mapEngine?.easeTo({center:currentCoords,duration:300});
+ },()=>{$("sGps").textContent="DENEGADO";},{enableHighAccuracy:true,maximumAge:3000});
 }
 
-/* CANVAS AR: CARRILES, FLECHAS EN ASFALTO, CHEVRONES Y CAJA DE DISTANCIA */
-const arCanvas=$("arCanvas"),aCtx=arCanvas.getContext("2d");
-function resizeAr(){arCanvas.width=arCanvas.clientWidth||innerWidth;arCanvas.height=arCanvas.clientHeight||innerHeight;}
-addEventListener("resize",resizeAr);resizeAr();
-
-function drawArScene(ts){
- const w=arCanvas.width,h=arCanvas.height;
- aCtx.clearRect(0,0,w,h);
- if(!arOverlayOn)return;
-
- const horizonY=h*0.44;
- const baseY=h*0.96;
- const flow=(ts*0.00045)%1;
-
- // Si no hay cámara activa, dibujar asfalto base de referencia para que el modo AR se vea completo
- if(!cameraOn){
-  const roadGrad=aCtx.createLinearGradient(0,horizonY,0,baseY);
-  roadGrad.addColorStop(0,"rgba(14,24,34,.35)");
-  roadGrad.addColorStop(1,"rgba(9,15,22,.92)");
-  aCtx.fillStyle=roadGrad;
-  aCtx.beginPath();
-  aCtx.moveTo(w*0.42,horizonY);aCtx.lineTo(w*0.64,horizonY);
-  aCtx.lineTo(w*0.94,baseY);aCtx.lineTo(w*0.06,baseY);
-  aCtx.closePath();aCtx.fill();
- }
-
- // Carril guía luminoso en perspectiva
- aCtx.save();
- aCtx.fillStyle="rgba(20,241,184,0.22)";
- aCtx.beginPath();
- aCtx.moveTo(w*0.45,horizonY);aCtx.lineTo(w*0.56,horizonY);
- aCtx.lineTo(w*0.72,baseY);aCtx.lineTo(w*0.24,baseY);
- aCtx.closePath();aCtx.fill();
-
- // Bordes de carril
- aCtx.strokeStyle="rgba(20,241,184,0.85)";aCtx.lineWidth=3;
- aCtx.beginPath();aCtx.moveTo(w*0.45,horizonY);aCtx.lineTo(w*0.24,baseY);aCtx.stroke();
- aCtx.strokeStyle="rgba(250,204,21,0.82)";
- aCtx.beginPath();aCtx.moveTo(w*0.56,horizonY);aCtx.lineTo(w*0.72,baseY);aCtx.stroke();
-
- // Flechas animadas en el asfalto
- for(let i=0;i<5;i++){
-  const t=(i/5+flow)%1;
-  const y=horizonY+(baseY-horizonY)*(t*t);
-  const cx=w*(0.505-t*0.04);
-  const sc=0.35+t*1.2;
-  aCtx.strokeStyle=`rgba(20,241,184,${0.25+t*0.7})`;
-  aCtx.lineWidth=3*sc;
-  aCtx.beginPath();
-  aCtx.moveTo(cx-12*sc,y+10*sc);aCtx.lineTo(cx,y-6*sc);aCtx.lineTo(cx+12*sc,y+10*sc);
-  aCtx.stroke();
- }
-
- // Chevrones laterales derechos (estilo StradVision)
- for(let i=0;i<7;i++){
-  const t=i/7;
-  const y=horizonY+(baseY-horizonY)*t;
-  const x=w*(0.65+t*0.24);
-  const sc=0.4+t*1.0;
-  aCtx.fillStyle=`rgba(20,241,184,${0.25+t*0.65})`;
-  aCtx.beginPath();
-  aCtx.moveTo(x,y-10*sc);aCtx.lineTo(x+14*sc,y);aCtx.lineTo(x,y+10*sc);
-  aCtx.lineTo(x+6*sc,y);aCtx.closePath();aCtx.fill();
- }
-
- // Recuadro de seguimiento frontal (simulación HUD, NO detección IA real)
- const distM=Number($("targetDistInput").value)||21;
- const boxW=Math.max(92,Math.min(180,2600/distM));
- const boxH=boxW*0.68;
- const bx=w*0.54-boxW*0.5;
- const by=horizonY+h*0.06-boxH*0.35;
- aCtx.strokeStyle="#14f1b8";aCtx.lineWidth=2.4;
- aCtx.strokeRect(bx,by,boxW,boxH);
- aCtx.fillStyle="rgba(6,24,22,.72)";
- aCtx.fillRect(bx+boxW*0.22,by+boxH-2,boxW*0.56,22);
- aCtx.fillStyle="#e6fff8";aCtx.font="700 13px system-ui,sans-serif";aCtx.textAlign="center";
- aCtx.fillText(`${distM.toFixed(1)} m`,bx+boxW*0.5,by+boxH+15);
- aCtx.restore();
-}
-
-function initMaps(){
+/* MAPA SATELITAL 3D */
+function initMap(){
  if(mapEngine){mapEngine.remove();mapEngine=null;}
- if(miniEngine){miniEngine.remove();miniEngine=null;}
- $("map").innerHTML="";$("miniMap").innerHTML="";
-
+ $("map").innerHTML="";
  if(mapboxToken&&mapboxToken.startsWith("pk.")){
-  isMapbox=true;
-  mapboxgl.accessToken=mapboxToken;
-  mapEngine=new mapboxgl.Map({container:"map",style:"mapbox://styles/mapbox/satellite-streets-v12",center:currentCoords,zoom:14.8,pitch:72,bearing:-15});
-  miniEngine=new mapboxgl.Map({container:"miniMap",style:"mapbox://styles/mapbox/satellite-streets-v12",center:currentCoords,zoom:12.5,interactive:false});
+  isMapbox=true;mapboxgl.accessToken=mapboxToken;
+  mapEngine=new mapboxgl.Map({container:"map",style:"mapbox://styles/mapbox/satellite-streets-v12",center:currentCoords,zoom:14.8,pitch:68,bearing:-15});
   mapEngine.on("style.load",()=>{
    mapEngine.addSource("mapbox-dem",{type:"raster-dem",url:"mapbox://mapbox.mapbox-terrain-dem-v1",tileSize:512,maxzoom:14});
    mapEngine.setTerrain({source:"mapbox-dem",exaggeration:1.45});
   });
  }else{
   isMapbox=false;
-  const style={version:8,sources:{clarity:{type:"raster",tiles:["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18}},layers:[{id:"c",type:"raster",source:"clarity"}]};
-  mapEngine=new maplibregl.Map({container:"map",style,center:currentCoords,zoom:14.8,pitch:58});
-  miniEngine=new maplibregl.Map({container:"miniMap",style,center:currentCoords,zoom:12.5,interactive:false});
+  mapEngine=new maplibregl.Map({
+   container:"map",
+   style:{version:8,sources:{clarity:{type:"raster",tiles:["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18}},layers:[{id:"c",type:"raster",source:"clarity"}]},
+   center:currentCoords,zoom:14.8,pitch:56
+  });
  }
 }
 
+/* CÁMARA + IA COCO-SSD REAL */
+async function toggleCamera(){
+ const v=$("cameraFeed");
+ if(!cameraOn){
+  try{
+   camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+   v.srcObject=camStream;await v.play();
+   if(v.videoWidth===0)throw new Error("no video");
+   v.style.display="block";cameraOn=true;
+   $("camBtn").classList.add("active");$("sCam").textContent="ON";$("dockState").textContent="Cámara + IA";
+   toast("Cámara trasera activa");
+  }catch(_){
+   camStream?.getTracks().forEach(t=>t.stop());camStream=null;
+   v.style.display="none";cameraOn=false;
+   $("camBtn").classList.remove("active");$("sCam").textContent="N/D";
+   toast("Sin cámara disponible · Se mantiene el mapa");
+  }
+ }else{
+  camStream?.getTracks().forEach(t=>t.stop());camStream=null;
+  v.style.display="none";cameraOn=false;aiOn=false;detections=[];
+  $("camBtn").classList.remove("active");$("aiBtn").classList.remove("active");
+  $("sCam").textContent="OFF";$("sAi").textContent="OFF";$("aiDetLabel").textContent="Inactiva";
+  $("dockState").textContent="Mapa 3D";
+ }
+}
+
+async function toggleAi(){
+ if(!aiOn){
+  if(!cameraOn)await toggleCamera();
+  if(!cameraOn)return;
+  toast("Cargando modelo COCO-SSD...");
+  if(!aiModel&&window.cocoSsd)aiModel=await cocoSsd.load({base:"lite_mobilenet_v2"});
+  aiOn=true;$("aiBtn").classList.add("active");$("sAi").textContent="ACTIVO";
+  $("aiDetLabel").textContent="Escaneando...";speak("Detección de vehículos activada.");
+ }else{
+  aiOn=false;detections=[];$("aiBtn").classList.remove("active");
+  $("sAi").textContent="OFF";$("aiDetLabel").textContent="Inactiva";$("proxBanner").style.display="none";
+ }
+}
+
+async function runDetection(ts){
+ if(!aiOn||!aiModel||!cameraOn||ts-lastAiRun<260)return;
+ lastAiRun=ts;
+ const v=$("cameraFeed");
+ if(v.readyState<2)return;
+ const raw=await aiModel.detect(v);
+ const vw=v.videoWidth||1;
+ detections=raw.filter(d=>VEHICLE_CLASSES.has(d.class)&&d.score>=0.48).map(d=>{
+  const [x,y,w,h]=d.bbox;
+  const estMeters=Math.max(2,Math.min(120,(1.8*vw*0.62)/Math.max(18,w)));
+  return {label:d.class,score:d.score,x,y,w,h,dist:estMeters,vw:v.videoWidth,vh:v.videoHeight};
+ });
+ $("aiDetLabel").textContent=detections.length?`${detections.length} vehículo(s)`:"Sin autos";
+ const closest=detections.reduce((m,d)=>!m||d.dist<m.dist?d:m,null);
+ const threshold=Number($("alertDistInput").value)||12;
+ if(closest){
+  $("closestDistMini").textContent=`${closest.dist.toFixed(1)} m`;
+  if(closest.dist<=threshold){
+   $("proxBanner").style.display="block";
+   $("proxBanner").textContent=`⚠ VEHÍCULO MUY CERCA · ${closest.dist.toFixed(1)} m`;
+   if(ts-lastAlertVoice>4500){lastAlertVoice=ts;speak("Vehículo muy cerca");}
+  }else $("proxBanner").style.display="none";
+ }else{
+  $("closestDistMini").textContent="-- m";$("proxBanner").style.display="none";
+ }
+}
+
+/* CANVAS DE CAJAS REALES */
+const arCanvas=$("arCanvas"),aCtx=arCanvas.getContext("2d");
+function resizeAr(){arCanvas.width=arCanvas.clientWidth||innerWidth;arCanvas.height=arCanvas.clientHeight||innerHeight;}
+addEventListener("resize",resizeAr);resizeAr();
+
+function drawDetections(){
+ const w=arCanvas.width,h=arCanvas.height;
+ aCtx.clearRect(0,0,w,h);
+ if(!detections.length)return;
+ const threshold=Number($("alertDistInput").value)||12;
+ detections.forEach(d=>{
+  const sx=w/(d.vw||w),sy=h/(d.vh||h);
+  const x=d.x*sx,y=d.y*sy,bw=d.w*sx,bh=d.h*sy;
+  const danger=d.dist<=threshold;
+  aCtx.strokeStyle=danger?"#f43f5e":"#14f1b8";
+  aCtx.lineWidth=3;aCtx.strokeRect(x,y,bw,bh);
+  aCtx.fillStyle=danger?"rgba(190,18,60,.88)":"rgba(6,24,22,.82)";
+  aCtx.fillRect(x,Math.max(0,y-24),Math.max(110,bw*0.7),24);
+  aCtx.fillStyle="#fff";aCtx.font="700 12px system-ui,sans-serif";
+  aCtx.fillText(`${d.label} · ${d.dist.toFixed(1)} m`,x+6,Math.max(15,y-8));
+ });
+}
+
+/* CLIMA, RUTA Y GRIFOS REALES (OPEN-METEO, OSRM, OVERPASS) */
 async function fetchEnv(){
  try{
   const [eRes,wRes]=await Promise.all([
    fetch(`https://api.open-meteo.com/v1/elevation?latitude=${currentCoords[1]}&longitude=${currentCoords[0]}`),
-   fetch(`https://api.open-meteo.com/v1/forecast?latitude=${currentCoords[1]}&longitude=${currentCoords[0]}&current=temperature_2m`)
+   fetch(`https://api.open-meteo.com/v1/forecast?latitude=${currentCoords[1]}&longitude=${currentCoords[0]}&current=temperature_2m,weather_code`)
   ]);
   const e=await eRes.json(),w=await wRes.json();
   if(e?.elevation?.[0]!=null)$("elevLabel").textContent=`${Math.round(e.elevation[0])} m`;
   if(w?.current?.temperature_2m!=null)$("weatherLabel").textContent=`${Math.round(w.current.temperature_2m)}°C`;
- }catch(_){}
+  return w?.current?.temperature_2m??null;
+ }catch(_){return null;}
 }
 
-async function searchRoute(){
- const q=$("destInput").value.trim();if(!q)return;
- toast("Calculando ruta...");
+async function findFuelStations(announce=false){
+ toast("Buscando grifos cercanos...");
+ const [lon,lat]=currentCoords;
+ const query=`[out:json][timeout:12];node["amenity"="fuel"](around:10000,${lat},${lon});out body 12;`;
+ try{
+  const res=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:query});
+  const data=await res.json();
+  stationsCache=(data.elements||[]).map(el=>({
+   name:el.tags?.name||el.tags?.brand||"Grifo / Estación",
+   coords:[el.lon,el.lat],
+   km:haversineKm(currentCoords,[el.lon,el.lat])
+  })).sort((a,b)=>a.km-b.km);
+
+  fuelMarkers.forEach(m=>m.remove());fuelMarkers=[];
+  const Lib=isMapbox?mapboxgl:maplibregl;
+  stationsCache.slice(0,8).forEach(s=>{
+   const el=document.createElement("div");
+   el.style.cssText="width:14px;height:14px;border-radius:50%;background:#f59e0b;border:2px solid #fff";
+   fuelMarkers.push(new Lib.Marker({element:el}).setLngLat(s.coords).setPopup(new Lib.Popup().setHTML(`<b>${s.name}</b><br>${s.km.toFixed(1)} km`)).addTo(mapEngine));
+  });
+  $("fuelStationsCount").textContent=`${stationsCache.length} cerca`;
+  $("stationList").innerHTML=stationsCache.slice(0,6).map(s=>`<div class="station-card"><div><strong>${s.name}</strong><br><small>${s.km.toFixed(1)} km</small></div><button class="btn" data-go="${s.coords[0]},${s.coords[1]}">Ver</button></div>`).join("");
+  $("stationList").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const [lo,la]=b.dataset.go.split(",").map(Number);mapEngine?.flyTo({center:[lo,la],zoom:15.5});});
+
+  if(announce){
+   if(stationsCache.length){
+    const top=stationsCache[0];
+    speak(`El grifo más cercano es ${top.name} a ${top.km.toFixed(1)} kilómetros.`);
+   }else speak("No encontré grifos registrados en un radio de 10 kilómetros.");
+  }
+ }catch(_){
+  toast("Error consultando grifos");
+  if(announce)speak("No pude consultar los grifos en este momento.");
+ }
+}
+
+async function searchRoute(customDest){
+ const q=(customDest||$("destInput").value).trim();if(!q)return;
+ $("destInput").value=q;
  const geo=await (await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q+", Peru"))).json();
- if(!geo.length){toast("Destino no encontrado");return;}
+ if(!geo.length){speak("No encontré ese destino.");return;}
  const end=[+geo[0].lon,+geo[0].lat];
  const data=await (await fetch(`https://router.project-osrm.org/route/v1/driving/${currentCoords[0]},${currentCoords[1]};${end[0]},${end[1]}?overview=full&geometries=geojson`)).json();
- if(!data.routes?.length){toast("Sin ruta");return;}
+ if(!data.routes?.length)return;
  const rt=data.routes[0];
  routeCoords=rt.geometry.coordinates;routeMeters=rt.distance;routeSeconds=rt.duration;progress=0;
  const km=(routeMeters/1000).toFixed(1),min=Math.round(routeSeconds/60);
  $("routeTitle").textContent=`Hacia ${q}`;$("routeDist").textContent=`${km} km`;
- $("etaMain").textContent=min>=60?`${Math.floor(min/60)}hr ${min%60}min`:`${min} min`;
+ $("etaMain").textContent=min>=60?`${Math.floor(min/60)}h ${min%60}m`:`${min} min`;
  $("drawer").classList.remove("open");
+ speak(`Ruta a ${q}: ${km} kilómetros.`);
+}
+
+/* COMANDOS DE VOZ EN ESPAÑOL */
+async function handleVoiceCommand(text){
+ const cmd=text.toLowerCase().trim();
+ $("lastVoiceText").textContent=cmd;
+ if(cmd.includes("grifo")||cmd.includes("gasolina")||cmd.includes("combustible")){
+  $("drawer").classList.add("open");
+  await findFuelStations(true);return;
+ }
+ if(cmd.includes("clima")||cmd.includes("temperatura")||cmd.includes("calor")){
+  const temp=await fetchEnv();
+  speak(temp!=null?`La temperatura actual es de ${Math.round(temp)} grados.`:`No pude leer el clima.`);return;
+ }
+ if(cmd.includes("hora")){
+  const now=new Date().toLocaleTimeString("es-PE",{hour:"2-digit",minute:"2-digit"});
+  speak(`Son las ${now}.`);return;
+ }
+ if(cmd.includes("cuánto falta")||cmd.includes("cuanto falta")||cmd.includes("distancia")||cmd.includes("destino")){
+  if(routeMeters>0){
+   const remKm=((1-progress)*routeMeters/1000).toFixed(1);
+   const remMin=Math.max(1,Math.round((1-progress)*routeSeconds/60));
+   speak(`Faltan ${remKm} kilómetros, unos ${remMin} minutos.`);
+  }else speak("Aún no tienes un destino activo.");
+  return;
+ }
+ if(cmd.includes("activar cámara")||cmd.includes("activar camara")||cmd.includes("encender cámara")){
+  if(!cameraOn)await toggleCamera();speak("Cámara activada.");return;
+ }
+ if(cmd.includes("apagar cámara")||cmd.includes("apagar camara")){
+  if(cameraOn)await toggleCamera();speak("Cámara apagada.");return;
+ }
+ if(cmd.includes("iniciar")||cmd.includes("empezar")){simRunning=true;speak("Iniciando ruta.");return;}
+ if(cmd.includes("detener")||cmd.includes("parar")){simRunning=false;speedKmh=0;speak("Detenido.");return;}
+ if(cmd.includes("menú")||cmd.includes("menu")){$("drawer").classList.toggle("open");return;}
+ if(cmd.startsWith("ir a ")||cmd.startsWith("llevar a ")){
+  const dest=cmd.replace(/^(ir a|llevar a)\s+/,"");
+  await searchRoute(dest);return;
+ }
+ speak("Comando no reconocido. Puedes preguntar el clima, la hora, cuánto falta o dónde hay un grifo.");
+}
+
+function toggleMic(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){toast("Tu navegador no soporta reconocimiento de voz");$("sMic").textContent="N/D";return;}
+ if(!micOn){
+  recognition=new SR();recognition.lang="es-PE";recognition.interimResults=false;recognition.continuous=true;
+  recognition.onresult=e=>{const txt=e.results[e.results.length-1][0].transcript;handleVoiceCommand(txt);};
+  recognition.onerror=()=>{$("sMic").textContent="ERROR";};
+  recognition.onend=()=>{if(micOn)try{recognition.start();}catch(_){}};
+  recognition.start();micOn=true;
+  $("micBtn").classList.add("listen");$("sMic").textContent="ESCUCHANDO";
+  toast("Micrófono activo · Habla en español");
+ }else{
+  micOn=false;recognition?.stop();
+  $("micBtn").classList.remove("listen");$("sMic").textContent="OFF";
+ }
 }
 
 function tick(ts){
@@ -392,54 +520,34 @@ function tick(ts){
   const idx=Math.min(routeCoords.length-1,Math.floor(progress*(routeCoords.length-1)));
   currentCoords=routeCoords[idx];speedKmh=Number($("limitSelect").value)||90;
   mapEngine?.easeTo({center:currentCoords,duration:220});
-  miniEngine?.jumpTo({center:currentCoords});
-  if(progress>=1){simRunning=false;speedKmh=0;speak("Destino alcanzado.");}
+  if(progress>=1){simRunning=false;speedKmh=0;speak("Ha llegado a su destino.");}
  }
- drawArScene(ts);
+ runDetection(ts);
+ drawDetections();
  $("speedValue").textContent=String(speedKmh);
  $("limitVal").textContent=$("limitSelect").value;
- const pct=Math.round(progress*100);
- $("pctLabel").textContent=`${pct}%`;
- $("remLabel").textContent=`${routeMeters>0?((1-progress)*routeMeters/1000).toFixed(1):"--"} km`;
+ $("remLabel").textContent=routeMeters>0?`${((1-progress)*routeMeters/1000).toFixed(1)} km`:"--";
 }
 requestAnimationFrame(tick);
 
-async function toggleCamera(forceOn){
- const v=$("cameraFeed");
- if(forceOn||!cameraOn){
-  try{
-   camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
-   v.srcObject=camStream;v.style.display="block";cameraOn=true;
-   $("camBtn").classList.add("active");$("camStatus").textContent="Cámara: ON";
-  }catch(_){
-   cameraOn=false;v.style.display="none";$("camBtn").classList.remove("active");
-   $("camStatus").textContent="Cámara: SIM";toast("Sin cámara activa · Vista AR simulada");
-  }
- }else{
-  camStream?.getTracks().forEach(t=>t.stop());v.style.display="none";cameraOn=false;
-  $("camBtn").classList.remove("active");$("camStatus").textContent="Cámara: OFF";
- }
-}
-
-initMaps();fetchEnv();toggleCamera(true);
+initMap();fetchEnv();startGpsWatch();
 
 document.querySelectorAll("[data-city]").forEach(b=>b.onclick=()=>{
  const [lo,la,name]=b.dataset.city.split(",");
- currentCoords=[Number(lo),Number(la)];
- $("routeTitle").textContent=name;
- mapEngine?.flyTo({center:currentCoords,zoom:14.8});miniEngine?.jumpTo({center:currentCoords});
- fetchEnv();
+ currentCoords=[Number(lo),Number(la)];$("routeTitle").textContent=name;
+ mapEngine?.flyTo({center:currentCoords,zoom:14.8});fetchEnv();
 });
-$("applyTokenBtn").onclick=()=>{mapboxToken=$("mapboxTokenInput").value.trim();localStorage.setItem("driveai_mapbox_token",mapboxToken);initMaps();};
+$("applyTokenBtn").onclick=()=>{mapboxToken=$("mapboxTokenInput").value.trim();localStorage.setItem("driveai_mapbox_token",mapboxToken);initMap();};
 $("drawerBtn").onclick=()=>$("drawer").classList.toggle("open");
-$("camBtn").onclick=()=>toggleCamera(false);
-$("arOverlayBtn").onclick=()=>{arOverlayOn=!arOverlayOn;$("arOverlayBtn").classList.toggle("active",arOverlayOn);};
-$("miniBtn").onclick=()=>$("miniBox").classList.toggle("open");
-$("gpsBtn").onclick=()=>navigator.geolocation?.getCurrentPosition(p=>{currentCoords=[p.coords.longitude,p.coords.latitude];mapEngine?.flyTo({center:currentCoords,zoom:15});miniEngine?.jumpTo({center:currentCoords});fetchEnv();});
-$("voiceBtn").onclick=()=>{voiceOn=!voiceOn;$("voiceBtn").classList.toggle("active",voiceOn);};
-$("searchBtn").onclick=searchRoute;
+$("camBtn").onclick=toggleCamera;
+$("aiBtn").onclick=toggleAi;
+$("micBtn").onclick=toggleMic;
+$("gpsBtn").onclick=startGpsWatch;
+$("fuelBtn").onclick=()=>findFuelStations(true);
+$("findFuelBtn").onclick=()=>findFuelStations(true);
+$("searchBtn").onclick=()=>searchRoute();
 $("destInput").onkeydown=e=>{if(e.key==="Enter")searchRoute();};
-$("startBtn").onclick=()=>{simRunning=true;speak("Iniciando guía AR.");};
+$("startBtn").onclick=()=>{simRunning=true;speak("Iniciando ruta.");};
 $("stopBtn").onclick=()=>{simRunning=false;speedKmh=0;};
 </script>
 </body>
