@@ -469,28 +469,27 @@ function drawRouteOnMap(){
   mapEngine.addLayer({
    id:"route-asphalt",type:"line",source:"route-src",
    layout:{"line-cap":"round","line-join":"round"},
-   paint:{"line-color":"#0b1218","line-width":18,"line-opacity":0.92}
+   paint:{"line-color":"#08141c","line-width":18,"line-opacity":0.82}
   });
   mapEngine.addLayer({
-   id:"route-shoulder",type:"line",source:"route-src",
+   id:"route-halo",type:"line",source:"route-src",
    layout:{"line-cap":"round","line-join":"round"},
-   paint:{"line-color":"#e2e8f0","line-width":14,"line-opacity":0.35}
+   paint:{"line-color":"#00e5ff","line-width":13,"line-blur":4,"opacity":0.55}
   });
   mapEngine.addLayer({
-   id:"route-glow",type:"line",source:"route-src",
+   id:"route-ribbon",type:"line",source:"route-src",
    layout:{"line-cap":"round","line-join":"round"},
-   paint:{"line-color":"#14f1b8","line-width":12,"line-blur":5,"line-opacity":0.45}
+   paint:{"line-color":"#10d990","line-width":7.5}
   });
   mapEngine.addLayer({
-   id:"route-line",type:"line",source:"route-src",
+   id:"route-center-dash",type:"line",source:"route-src",
    layout:{"line-cap":"round","line-join":"round"},
-   paint:{"line-color":"#22f5c8","line-width":5.5}
+   paint:{"line-color":"#d1fae5","line-width":2,"line-dasharray":[1.2,2.2],"opacity":0.85}
   });
  };
  if(mapEngine.isStyleLoaded())apply();
  else mapEngine.once("load",apply);
 }
-
 /* CÁLCULO DE CURVATURA Y PENDIENTE EN PUNTOS PRÓXIMOS DE LA RUTA */
 async function computeAdasRoadMetrics(){
  if(routeCoords.length<6)return;
