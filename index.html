@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DRIVE AI — AR HUD, IA Vehicular &amp; Voz</title>
+<title>DRIVE AI — Mapbox 3D, Auto 3D &amp; Voz</title>
 <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
@@ -23,6 +23,14 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111a;col
 #map{position:fixed;inset:0;width:100%;height:100%;z-index:1}
 #cameraFeed{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:2;background:transparent}
 #arCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+
+/* VEHÍCULO 3D SOBRE EL MAPA */
+.car-3d-wrap{
+ width:68px;height:68px;display:grid;place-items:center;
+ filter:drop-shadow(0 12px 10px rgba(0,0,0,0.75));
+ pointer-events:none;
+}
+.car-3d-wrap svg{width:100%;height:100%;overflow:visible}
 
 .topbar{
  position:fixed;top:12px;left:14px;right:14px;z-index:20;
@@ -130,12 +138,12 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111a;col
 <video id="cameraFeed" autoplay playsinline muted></video>
 <canvas id="arCanvas"></canvas>
 <div class="prox-banner" id="proxBanner">⚠ VEHÍCULO MUY CERCA</div>
-<div class="toast" id="statusToast">DRIVE AI listo · Sensores y comandos de voz</div>
+<div class="toast" id="statusToast">DRIVE AI · Mapbox 3D + Auto 3D &amp; Voz</div>
 
 <header class="topbar">
  <div class="panel brand">
   <div class="brand-dot"></div>
-  <div><strong>DRIVE AI</strong><span>IA Vehicular &amp; Voz</span></div>
+  <div><strong>DRIVE AI</strong><span>Auto 3D &amp; Voz</span></div>
  </div>
  <div class="panel nav-top">
   <strong id="routeTitle">Huacachina · Ica</strong>
@@ -168,7 +176,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111a;col
 </aside>
 
 <aside class="rail-left">
- <button class="tool-btn active" id="drawerBtn" title="Menú, destino y grifos">☰</button>
+ <button class="tool-btn active" id="drawerBtn" title="Menú, Mapbox, destino y grifos">☰</button>
  <button class="tool-btn" id="camBtn" title="Cámara trasera real">📷</button>
  <button class="tool-btn" id="aiBtn" title="Detección real de autos">AI</button>
  <button class="tool-btn" id="micBtn" title="Comando de voz">🎙</button>
@@ -215,6 +223,12 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111a;col
    <option value="50">50 km/h</option><option value="60">60 km/h</option><option value="80">80 km/h</option>
    <option value="90" selected>90 km/h</option><option value="100">100 km/h</option>
   </select>
+  <select id="carColorSelect" title="Color del vehículo 3D">
+   <option value="#00e5ff,#0284c7" selected>Auto Cian Deportivo</option>
+   <option value="#f8fafc,#94a3b8">Auto Blanco Perla</option>
+   <option value="#f43f5e,#9f1239">Auto Rojo Racing</option>
+   <option value="#f59e0b,#b45309">Auto Dorado</option>
+  </select>
   <button class="btn" id="findFuelBtn">Buscar grifos cerca</button>
  </div>
  <div class="station-list" id="stationList"></div>
@@ -222,7 +236,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111a;col
 
 <footer class="panel dock">
  <div class="dock-meta">
-  Estado: <b id="dockState">Mapa 3D</b> · Restante: <b id="remLabel">--</b> · Última voz: <span id="lastVoiceText">—</span>
+  Estado: <b id="dockState">Auto 3D · Mapbox/Satélite</b> · Restante: <b id="remLabel">--</b> · Última voz: <span id="lastVoiceText">—</span>
  </div>
  <div class="actions">
   <button class="btn primary" id="startBtn">▶ Iniciar</button>
@@ -286,6 +300,7 @@ addEventListener("deviceorientation",e=>{
  if(typeof e.alpha==="number"){
   headingDeg=Math.round(e.alpha);
   $("sOrient").textContent=`${headingDeg}°`;
+  if(carMarker)carMarker.setRotation(headingDeg);
  }
 });
 
@@ -308,24 +323,81 @@ async function reverseGeocode(force=false){
  return currentPlace;
 }
 
-function makeMarkerEl(color,size=16){
+/* MODELO DE VEHÍCULO 3D (SVG CON VOLUMEN, CABINA, FAROS LED, LUCES TRASERAS Y SOMBRA) */
+function buildCar3DElement(){
+ const [c1,c2]=($("carColorSelect")?.value||"#00e5ff,#0284c7").split(",");
+ const el=document.createElement("div");
+ el.className="car-3d-wrap";
+ el.innerHTML=`
+ <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+   <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="${c1}"/>
+    <stop offset="55%" stop-color="${c2}"/>
+    <stop offset="100%" stop-color="#07131f"/>
+   </linearGradient>
+   <linearGradient id="glassGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+    <stop offset="0%" stop-color="#091522"/>
+    <stop offset="50%" stop-color="#1e3a5f"/>
+    <stop offset="100%" stop-color="#050b14"/>
+   </linearGradient>
+   <radialGradient id="beamGrad" cx="50%" cy="100%" r="75%">
+    <stop offset="0%" stop-color="rgba(224,242,254,0.65)"/>
+    <stop offset="100%" stop-color="rgba(224,242,254,0)"/>
+   </radialGradient>
+  </defs>
+  <polygon points="33,18 18,-14 46,-14" fill="url(#beamGrad)"/>
+  <polygon points="67,18 54,-14 82,-14" fill="url(#beamGrad)"/>
+  <rect x="27" y="19" width="52" height="72" rx="15" fill="rgba(0,0,0,0.52)"/>
+  <rect x="23" y="24" width="6" height="15" rx="2" fill="#0f172a"/>
+  <rect x="71" y="24" width="6" height="15" rx="2" fill="#0f172a"/>
+  <rect x="23" y="64" width="6" height="16" rx="2" fill="#0f172a"/>
+  <rect x="71" y="64" width="6" height="16" rx="2" fill="#0f172a"/>
+  <rect x="26" y="14" width="48" height="74" rx="14" fill="url(#bodyGrad)" stroke="#ffffff" stroke-width="1.6"/>
+  <path d="M35 18 L38 35 M65 18 L62 35" stroke="rgba(255,255,255,0.45)" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M31 35 Q50 30 69 35 L65 48 Q50 45 35 48 Z" fill="url(#glassGrad)" stroke="rgba(255,255,255,0.35)" stroke-width="1"/>
+  <rect x="34" y="47" width="32" height="23" rx="6" fill="url(#bodyGrad)" stroke="rgba(255,255,255,0.5)" stroke-width="1.2"/>
+  <rect x="37" y="50" width="26" height="17" rx="4" fill="#0b192c" opacity="0.82"/>
+  <polygon points="26,38 19,41 26,43" fill="${c1}"/>
+  <polygon points="74,38 81,41 74,43" fill="${c1}"/>
+  <path d="M35 70 Q50 73 65 70 L68 79 Q50 82 32 79 Z" fill="url(#glassGrad)"/>
+  <path d="M29 18 Q35 14 41 17" stroke="#ffffff" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M59 17 Q65 14 71 18" stroke="#ffffff" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <rect x="29" y="84" width="13" height="3.2" rx="1.5" fill="#ff2a55"/>
+  <rect x="58" y="84" width="13" height="3.2" rx="1.5" fill="#ff2a55"/>
+ </svg>`;
+ return el;
+}
+
+function makePinEl(color,size=16){
  const el=document.createElement("div");
  el.style.cssText=`width:${size}px;height:${size}px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 0 14px ${color}`;
  return el;
 }
-function syncCarMarker(){
+
+function syncCarMarker(rebuild=false){
  if(!mapEngine)return;
  const Lib=isMapbox?mapboxgl:maplibregl;
- if(!carMarker)carMarker=new Lib.Marker({element:makeMarkerEl("#14f1b8",20)}).setLngLat(currentCoords).addTo(mapEngine);
- else carMarker.setLngLat(currentCoords);
+ if(rebuild&&carMarker){carMarker.remove();carMarker=null;}
+ if(!carMarker){
+  carMarker=new Lib.Marker({
+   element:buildCar3DElement(),
+   rotationAlignment:"map",
+   pitchAlignment:"viewport"
+  }).setLngLat(currentCoords).setRotation(headingDeg).addTo(mapEngine);
+ }else{
+  carMarker.setLngLat(currentCoords);
+  carMarker.setRotation(headingDeg);
+ }
 }
+
 function drawRouteOnMap(){
  if(!mapEngine||!routeCoords.length)return;
  const geo={type:"Feature",geometry:{type:"LineString",coordinates:routeCoords}};
  const apply=()=>{
   if(mapEngine.getSource("route-src")){mapEngine.getSource("route-src").setData(geo);return;}
   mapEngine.addSource("route-src",{type:"geojson",data:geo});
-  mapEngine.addLayer({id:"route-glow",type:"line",source:"route-src",paint:{"line-color":"#14f1b8","line-width":11,"line-opacity":0.32}});
+  mapEngine.addLayer({id:"route-glow",type:"line",source:"route-src",paint:{"line-color":"#14f1b8","line-width":12,"line-opacity":0.32}});
   mapEngine.addLayer({id:"route-line",type:"line",source:"route-src",paint:{"line-color":"#14f1b8","line-width":5}});
  };
  if(mapEngine.isStyleLoaded())apply();
@@ -367,22 +439,35 @@ function initMap(){
  if(destMarker){destMarker.remove();destMarker=null;}
  if(mapEngine){mapEngine.remove();mapEngine=null;}
  $("map").innerHTML="";
+
  if(mapboxToken&&mapboxToken.startsWith("pk.")){
   isMapbox=true;mapboxgl.accessToken=mapboxToken;
-  mapEngine=new mapboxgl.Map({container:"map",style:"mapbox://styles/mapbox/satellite-streets-v12",center:currentCoords,zoom:14.8,pitch:68,bearing:-15});
+  mapEngine=new mapboxgl.Map({container:"map",style:"mapbox://styles/mapbox/satellite-streets-v12",center:currentCoords,zoom:15.4,pitch:68,bearing:-15});
   mapEngine.on("style.load",()=>{
    mapEngine.addSource("mapbox-dem",{type:"raster-dem",url:"mapbox://mapbox.mapbox-terrain-dem-v1",tileSize:512,maxzoom:14});
    mapEngine.setTerrain({source:"mapbox-dem",exaggeration:1.45});
-   syncCarMarker();drawRouteOnMap();
+   syncCarMarker(true);drawRouteOnMap();
   });
+  $("dockState").textContent="Auto 3D · Mapbox 3D";
  }else{
   isMapbox=false;
   mapEngine=new maplibregl.Map({
    container:"map",
-   style:{version:8,sources:{clarity:{type:"raster",tiles:["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18}},layers:[{id:"c",type:"raster",source:"clarity"}]},
-   center:currentCoords,zoom:14.8,pitch:56
+   style:{
+    version:8,
+    sources:{
+     clarity:{type:"raster",tiles:["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18},
+     dem:{type:"raster-dem",tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],encoding:"terrarium",tileSize:256,maxzoom:14}
+    },
+    layers:[{id:"clarity-layer",type:"raster",source:"clarity"}]
+   },
+   center:currentCoords,zoom:15.4,pitch:60,bearing:0
   });
-  mapEngine.on("load",()=>{syncCarMarker();drawRouteOnMap();});
+  mapEngine.on("load",()=>{
+   mapEngine.setTerrain({source:"dem",exaggeration:1.35});
+   syncCarMarker(true);drawRouteOnMap();
+  });
+  $("dockState").textContent="Auto 3D · Clarity gratis";
  }
 }
 
@@ -407,7 +492,7 @@ async function toggleCamera(){
   v.style.display="none";cameraOn=false;aiOn=false;detections=[];
   $("camBtn").classList.remove("active");$("aiBtn").classList.remove("active");
   $("sCam").textContent="OFF";$("sAi").textContent="OFF";$("aiDetLabel").textContent="Inactiva";
-  $("dockState").textContent="Mapa 3D";
+  $("dockState").textContent=isMapbox?"Auto 3D · Mapbox 3D":"Auto 3D · Clarity gratis";
  }
 }
 
@@ -506,8 +591,7 @@ async function findFuelStations(announce=false){
   fuelMarkers.forEach(m=>m.remove());fuelMarkers=[];
   const Lib=isMapbox?mapboxgl:maplibregl;
   stationsCache.slice(0,8).forEach(s=>{
-   const el=makeMarkerEl("#f59e0b",13);
-   fuelMarkers.push(new Lib.Marker({element:el}).setLngLat(s.coords).setPopup(new Lib.Popup().setHTML(`<b>${s.name}</b><br>${s.km.toFixed(1)} km`)).addTo(mapEngine));
+   fuelMarkers.push(new Lib.Marker({element:makePinEl("#f59e0b",13)}).setLngLat(s.coords).setPopup(new Lib.Popup().setHTML(`<b>${s.name}</b><br>${s.km.toFixed(1)} km`)).addTo(mapEngine));
   });
   $("fuelStationsCount").textContent=`${stationsCache.length} cerca`;
   $("stationList").innerHTML=stationsCache.slice(0,6).map(s=>`<div class="station-card"><div><strong>${s.name}</strong><br><small>${s.km.toFixed(1)} km</small></div><button class="btn" data-go="${s.coords[0]},${s.coords[1]}">Ver</button></div>`).join("");
@@ -538,9 +622,13 @@ async function searchRoute(customDest){
  routeSteps=rt.legs?.[0]?.steps||[];
  routeMeters=rt.distance;routeSeconds=rt.duration;progress=0;
 
+ if(routeCoords.length>1){
+  headingDeg=Math.round(bearingBetween(routeCoords[0],routeCoords[1]));
+  syncCarMarker();
+ }
  const Lib=isMapbox?mapboxgl:maplibregl;
  if(destMarker)destMarker.remove();
- destMarker=new Lib.Marker({element:makeMarkerEl("#f43f5e",18)}).setLngLat(end).addTo(mapEngine);
+ destMarker=new Lib.Marker({element:makePinEl("#f43f5e",18)}).setLngLat(end).addTo(mapEngine);
  drawRouteOnMap();
  updateRouteProgressUI();
 
@@ -684,7 +772,7 @@ function tick(ts){
   speedKmh=Number($("limitSelect").value)||90;
   syncCarMarker();
   updateRouteProgressUI();
-  mapEngine?.easeTo({center:currentCoords,duration:220});
+  mapEngine?.easeTo({center:currentCoords,bearing:headingDeg,duration:220});
   if(progress>=1){simRunning=false;speedKmh=0;speak("Ha llegado a su destino.");}
  }
  runDetection(ts);
@@ -700,10 +788,11 @@ initMap();fetchEnv();reverseGeocode(true);startGpsWatch();
 document.querySelectorAll("[data-city]").forEach(b=>b.onclick=()=>{
  const [lo,la,name]=b.dataset.city.split(",");
  currentCoords=[Number(lo),Number(la)];$("routeTitle").textContent=name;
- syncCarMarker();mapEngine?.flyTo({center:currentCoords,zoom:14.8});
+ syncCarMarker();mapEngine?.flyTo({center:currentCoords,zoom:15.4,pitch:isMapbox?68:60});
  fetchEnv();reverseGeocode(true);
 });
 $("applyTokenBtn").onclick=()=>{mapboxToken=$("mapboxTokenInput").value.trim();localStorage.setItem("driveai_mapbox_token",mapboxToken);initMap();};
+$("carColorSelect").onchange=()=>syncCarMarker(true);
 $("drawerBtn").onclick=()=>$("drawer").classList.toggle("open");
 $("camBtn").onclick=toggleCamera;
 $("aiBtn").onclick=toggleAi;
