@@ -505,5 +505,160 @@ $("exportBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.creat
 $("importBtn").onclick=()=>$("importFile").click();
 $("importFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{customRadars=[...customRadars,...JSON.parse(r.result)];localStorage.setItem("driveai_peru_radars",JSON.stringify(customRadars));renderRadars();}catch(_){}};r.readAsText(f);};
 </script>
+ <!-- DRIVE AI · MODO AUTO: pega todo este bloque justo antes de </body> -->
+<style>
+body{overflow:hidden;background:#000}
+header{display:none}
+#map.da-map{position:fixed!important;inset:52px 0 72px 0;width:100%!important;height:auto!important;border:0;border-radius:0;z-index:1}
+main{position:fixed;inset:52px 0 72px 0;max-width:none;margin:0;overflow:auto;background:#050b15;z-index:30;visibility:hidden}
+body.da-menu main{visibility:visible}
+.da{position:fixed;z-index:20;color:#fff;font-family:system-ui,Roboto,sans-serif}
+.da button{width:auto;font-family:inherit}
+#daTop,#daBar{left:0;right:0;background:#05080d;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
+#daTop{top:0;height:52px;font-size:20px}
+#daBar{bottom:0;height:72px;justify-content:space-around;padding:0 4px}
+#daBar button,#daTop button{background:#161d27;border:0;border-radius:22px;padding:9px 13px;font-size:12px}
+#daBar button.on{background:#0b84c9}
+#daCard{top:64px;left:12px;width:250px;border-radius:12px;overflow:hidden;background:#0a5c8f;box-shadow:0 8px 24px #0008}
+#daCard .r{display:flex;align-items:center;gap:12px;padding:12px 14px 4px;font-size:30px}
+#daIcon{font-size:40px;line-height:1}
+#daStreet{padding:0 14px 12px;font-size:16px}
+#daAlert{padding:8px 14px;background:#08405f;font-size:13px}
+#daSearch{top:64px;right:56px;display:flex;gap:6px;width:min(330px,calc(100% - 340px))}
+#daSearch input{background:#05080dee;border-radius:22px;font-size:14px}
+#daSearch button{border-radius:22px}
+#daTrip{left:12px;bottom:84px;background:#05080dee;border-radius:10px;padding:10px 16px;font-size:16px;line-height:1.5}
+#daSpeed{right:20px;bottom:88px;width:82px;height:82px;border-radius:50%;background:#1c222bee;border:3px solid #05080d;text-align:center}
+#daSpeed b{display:block;font-size:32px;margin-top:12px;line-height:1}
+#daSpeed small{font-size:10px}
+#daLimit{position:absolute;right:-12px;top:-30px;width:50px;height:50px;border-radius:50%;background:#fff;color:#000;border:5px solid #d71920;font-weight:800;font-size:17px;line-height:40px;display:none}
+@media(max-width:700px){
+ #daSearch{top:auto;bottom:178px;left:12px;right:12px;width:auto}
+ #daCard{width:210px}#daCard .r{font-size:23px}
+ #daBar button{padding:8px;font-size:10px}
+}
+</style>
+
+<div class="da" id="daTop"><span>DRIVE AI</span><span id="daClock"></span><button id="daTheme">Día / noche</button></div>
+<div class="da" id="daCard">
+ <div class="r"><span id="daIcon">↑</span><span id="daDist">--</span></div>
+ <div id="daStreet">Busca un destino</div>
+ <div id="daAlert">Sin alertas guardadas cerca</div>
+</div>
+<div class="da" id="daSearch"></div>
+<div class="da" id="daTrip">--:--<br>Sin ruta</div>
+<div class="da" id="daSpeed"><div id="daLimit"></div><b id="daKmh">0</b><small id="daSrc">km/h</small></div>
+<div class="da" id="daBar">
+ <button data-a="home">⌂ Centrar</button>
+ <button data-a="gps">◎ GPS</button>
+ <button data-a="go">▶ Simular</button>
+ <button data-a="stop">■ Parar</button>
+ <button data-a="voz">🎙 Preguntar</button>
+ <button data-a="menu">▦ Menú y 3D</button>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let car=null,pos=null,route=null,cum=[],real=null,watch=null,moving=false;
+
+const dist=(a,b)=>{const k=Math.PI/180,x=(b[0]-a[0])*k*Math.cos((a[1]+b[1])*k/2),y=(b[1]-a[1])*k;return Math.hypot(x,y)*6371000;};
+const fmt=m=>m<1000?Math.max(0,Math.round(m/10)*10)+" m":(m/1000).toFixed(1)+" km";
+
+/* Captura el marcador del auto sin tocar tu código */
+const set=maplibregl.Marker.prototype.setLngLat;
+maplibregl.Marker.prototype.setLngLat=function(p){
+ if(this.getElement().querySelector('circle[r="29"]')){car=this;pos=Array.isArray(p)?p:[p.lng,p.lat];}
+ return set.call(this,p);
+};
+
+/* Captura las maniobras que OSRM ya te envía */
+const realFetch=window.fetch.bind(window);
+window.fetch=async(...args)=>{
+ const res=await realFetch(...args);
+ if(String(args[0]).includes("router.project-osrm.org")){
+  res.clone().json().then(d=>{
+   const r=d.routes&&d.routes[0];if(!r)return;
+   route=r;cum=[0];
+   const c=r.geometry.coordinates;
+   for(let i=1;i<c.length;i++)cum.push(cum[i-1]+dist(c[i-1],c[i]));
+   setTimeout(drawFallback,3000);
+  }).catch(()=>{});
+ }
+ return res;
+};
+function drawFallback(){
+ const map=car&&car._map;if(!map||!route)return;
+ try{
+  if(!map.getLayer("route-line")){
+   if(!map.getSource("route"))map.addSource("route",{type:"geojson",data:{type:"Feature",geometry:route.geometry,properties:{}}});
+   map.addLayer({id:"route-line",type:"line",source:"route",paint:{"line-color":"#00bfff"}});
+  }
+  map.setPaintProperty("route-line","line-width",9);
+ }catch(_){}
+}
+
+const TURN={left:["←","Gira a la izquierda"],right:["→","Gira a la derecha"],"slight left":["↖","Mantente a la izquierda"],"slight right":["↗","Mantente a la derecha"],"sharp left":["↙","Giro cerrado a la izquierda"],"sharp right":["↘","Giro cerrado a la derecha"],uturn:["↶","Da la vuelta"],straight:["↑","Sigue recto"]};
+
+function tick(){
+ const now=new Date(),hm=d=>d.toLocaleTimeString("es-PE",{hour:"2-digit",minute:"2-digit"});
+ $("daClock").textContent=hm(now);
+ const sim=$("sceneStatus").textContent==="DRIVE ACTIVE";
+ $("daKmh").textContent=sim?$("speed").textContent:(real??0);
+ $("daSrc").textContent=sim?"km/h sim.":"km/h";
+ const alert=$("radarAlertCue").textContent,near=alert.includes("km/h");
+ $("daAlert").textContent=near?alert.replace("RADAR PE:","Punto guardado:"):"Sin alertas guardadas cerca";
+ $("daLimit").style.display=near?"block":"none";
+ $("daLimit").textContent=$("limitMetric").textContent;
+ if(!route||!pos)return;
+ const c=route.geometry.coordinates;
+ let best=0,min=Infinity;
+ c.forEach((p,i)=>{const d=dist(pos,p);if(d<min){min=d;best=i;}});
+ const done=cum[best],total=cum[cum.length-1]||1,left=Math.max(0,total-done),sec=route.duration*left/total;
+ let acc=0,next=null,at=0;
+ for(const s of route.legs[0].steps){
+  if(acc>done+15){next=s;at=acc;break;}
+  acc+=s.distance;
+ }
+ const t=next?(TURN[next.maneuver.modifier]||TURN.straight):["◉","Destino"];
+ const rb=next&&/roundabout|rotary/.test(next.maneuver.type);
+ $("daIcon").textContent=rb?"⟳":t[0];
+ $("daDist").textContent=fmt(next?at-done:left);
+ $("daStreet").textContent=(rb?"Toma la rotonda":t[1])+(next&&next.name?" · "+next.name:"");
+ $("daTrip").innerHTML="Llegada "+hm(new Date(now.getTime()+sec*1000))+"<br>"+Math.round(sec/60)+" min · "+fmt(left);
+}
+
+function gps(){
+ $("gpsBtn").click();
+ if(watch!==null||!navigator.geolocation)return;
+ watch=navigator.geolocation.watchPosition(p=>{
+  const {longitude:x,latitude:y,speed}=p.coords;
+  real=speed==null?0:Math.round(speed*3.6);
+  if($("sceneStatus").textContent==="DRIVE ACTIVE"||!car)return;
+  car.setLngLat([x,y]);
+  if(moving)car._map.easeTo({center:[x,y],zoom:16.5,pitch:65});
+ },()=>{$("daStreet").textContent="Activa el permiso de ubicación";},{enableHighAccuracy:true});
+}
+
+const actions={
+ home:()=>{moving=true;if(car)car._map.easeTo({center:pos,zoom:16.5,pitch:65});},
+ gps:()=>{moving=true;gps();},
+ go:()=>$("simulateBtn").click(),
+ stop:()=>$("stopBtn").click(),
+ voz:()=>$("askBtn").click(),
+ menu:()=>document.body.classList.toggle("da-menu")
+};
+$("daBar").addEventListener("click",e=>{const b=e.target.closest("button");if(b)actions[b.dataset.a]();});
+$("daTheme").onclick=()=>$("themeBtn").click();
+
+$("map").classList.add("da-map");
+document.body.appendChild($("map"));
+$("daSearch").append($("destination"),$("searchBtn"));
+$("destination").placeholder="¿A dónde vamos?";
+$("searchBtn").textContent="Ir";
+setInterval(tick,700);
+window.addEventListener("load",()=>window.dispatchEvent(new Event("resize")));
+})();
+</script>
 </body>
 </html>
