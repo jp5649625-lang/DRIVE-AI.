@@ -613,13 +613,17 @@ function initMap(){
 
  if(mapboxToken&&mapboxToken.startsWith("pk.")){
   isMapbox=true;mapboxgl.accessToken=mapboxToken;
-  mapEngine=new mapboxgl.Map({container:"map",style:"mapbox://styles/mapbox/satellite-streets-v12",center:currentCoords,zoom:15.4,pitch:68,bearing:-15});
+  mapEngine=new mapboxgl.Map({
+   container:"map",
+   style:"mapbox://styles/mapbox/satellite-streets-v12",
+   center:currentCoords,zoom:15.4,pitch:68,bearing:-15
+  });
   mapEngine.on("style.load",()=>{
    mapEngine.addSource("mapbox-dem",{type:"raster-dem",url:"mapbox://mapbox.mapbox-terrain-dem-v1",tileSize:512,maxzoom:14});
    mapEngine.setTerrain({source:"mapbox-dem",exaggeration:1.6});
    syncCarMarker(true);drawRouteOnMap();
   });
-  $("dockState").textContent="ADAS 3D · Mapbox 3D";
+  $("dockState").textContent="ADAS 3D · Mapbox Satélite (actual)";
  }else{
   isMapbox=false;
   mapEngine=new maplibregl.Map({
@@ -627,10 +631,26 @@ function initMap(){
    style:{
     version:8,
     sources:{
-     clarity:{type:"raster",tiles:["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:18},
-     dem:{type:"raster-dem",tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],encoding:"terrarium",tileSize:256,maxzoom:14}
+     esriSat:{
+      type:"raster",
+      tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      tileSize:256,maxzoom:19
+     },
+     clarityFallback:{
+      type:"raster",
+      tiles:["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      tileSize:256,maxzoom:18
+     },
+     dem:{
+      type:"raster-dem",
+      tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+      encoding:"terrarium",tileSize:256,maxzoom:14
+     }
     },
-    layers:[{id:"clarity-layer",type:"raster",source:"clarity"}]
+    layers:[
+     {id:"esri-sat-layer",type:"raster",source:"esriSat"},
+     {id:"clarity-layer",type:"raster",source:"clarityFallback",paint:{"raster-opacity":0.25}}
+    ]
    },
    center:currentCoords,zoom:15.4,pitch:64,bearing:0
   });
@@ -638,7 +658,7 @@ function initMap(){
    mapEngine.setTerrain({source:"dem",exaggeration:1.55});
    syncCarMarker(true);drawRouteOnMap();
   });
-  $("dockState").textContent="ADAS 3D · Clarity gratis";
+  $("dockState").textContent="ADAS 3D · Esri World Imagery (actual)";
  }
 }
 
